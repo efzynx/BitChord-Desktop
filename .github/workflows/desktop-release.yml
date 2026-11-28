@@ -292,6 +292,7 @@ jobs:
       VERSION: ${{ needs.prepare-release.outputs.version }}
       TAG_NAME: ${{ needs.prepare-release.outputs.tag_name }}
       RELEASE_TITLE: BitChord Desktop ${{ needs.prepare-release.outputs.tag_name }}
+      IS_PRERELEASE: ${{ inputs.prerelease == true || github.event.inputs.prerelease == 'true' || needs.prepare-release.outputs.is_prerelease == 'true' }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -317,11 +318,16 @@ jobs:
 
       - name: Generate Release Notes Body
         run: |
-          cat << 'EOF' > release-notes.md
+          : > release-notes.md
+          if [ "$IS_PRERELEASE" != "true" ]; then
+            cat << 'EOF' >> release-notes.md
           <p align="center">
             <img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/banners/banner-v1.10.0-bd.webp" alt="BitChord Desktop Release Banner" width="100%" />
           </p>
 
+          EOF
+          fi
+          cat << 'EOF' >> release-notes.md
           # ${{ env.RELEASE_TITLE }}
 
           BitChord Desktop is an aesthetic, high-performance desktop music player for Linux and Windows powered by Compose Multiplatform and native FFmpeg 7.1.
