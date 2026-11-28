@@ -392,14 +392,14 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: ${{ env.RELEASE_TITLE }}
           body_path: release-notes.md
-          draft: ${{ github.event.inputs.draft || false }}
-          prerelease: ${{ github.event.inputs.prerelease || needs.prepare-release.outputs.is_prerelease == 'true' }}
+          draft: ${{ inputs.draft == true || github.event.inputs.draft == 'true' }}
+          prerelease: ${{ inputs.prerelease == true || github.event.inputs.prerelease == 'true' || needs.prepare-release.outputs.is_prerelease == 'true' }}
           files: |
             release-assets/*
           generate_release_notes: true
 
       - name: Update README.md Download Links (Stable Release)
-        if: needs.prepare-release.outputs.is_prerelease == 'false' && !(github.event.inputs.draft == true)
+        if: needs.prepare-release.outputs.is_prerelease == 'false' && inputs.draft != true && github.event.inputs.draft != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -428,7 +428,7 @@ jobs:
   publish-linux-repo:
     name: Publish APT & DNF Metadata (BitChord-linux-repo)
     needs: [prepare-release, build-linux, publish-release]
-    if: needs.prepare-release.outputs.should_release == 'true' && !(github.event.inputs.draft == true)
+    if: needs.prepare-release.outputs.should_release == 'true' && inputs.draft != true && github.event.inputs.draft != 'true'
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.prepare-release.outputs.version }}
@@ -535,7 +535,7 @@ jobs:
   publish-aur:
     name: Publish AUR Package (bitchord-desktop-bin)
     needs: [prepare-release, build-linux, publish-release]
-    if: needs.prepare-release.outputs.should_release == 'true' && !(github.event.inputs.draft == true) && (needs.prepare-release.outputs.is_prerelease == 'false' || github.event.inputs.publish_aur == true)
+    if: needs.prepare-release.outputs.should_release == 'true' && inputs.draft != true && github.event.inputs.draft != 'true' && (needs.prepare-release.outputs.is_prerelease == 'false' || inputs.publish_aur == true || github.event.inputs.publish_aur == 'true')
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.prepare-release.outputs.version }}
@@ -595,6 +595,7 @@ jobs:
           ./desktopApp/packaging/aur/generate-aur.sh "$AUR_DIR" "$VERSION" "$TAR_SHA256"
 
           cd "$AUR_DIR"
+          git checkout -B master
           git config user.name "$AUR_USER"
           git config user.email "${AUR_USER}@users.noreply.github.com"
           if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
