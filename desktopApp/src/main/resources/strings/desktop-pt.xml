@@ -541,4 +541,8 @@
     <string name="d_spectrum_guide_transcode_body">Se as cores terminam numa linha reta horizontal por volta de 16–19 kHz e acima fica tudo preto, a origem provavelmente era MP3 ou AAC.</string>
     <string name="d_spectrum_guide_caveat_title">Curva comparativa e gravações acústicas</string>
     <string name="d_spectrum_guide_caveat_body">Em Comparar, a curva mais alta entre 16–22+ kHz preserva mais detalhes. Áudios acústicos, jazz e analógicos antigos decaem suavemente mesmo sendo originais.</string>
+    <string name="d_install_arch_label">Pacote Arch Linux (.pkg.tar.zst / AUR)</string>
+    <string name="d_install_arch_desc">Pacote nativo do Arch Linux ou AUR (/opt/bitchord)</string>
+    <string name="d_uninstall_arch_hint">Execute \'sudo pacman -R bitchord\' no terminal.</string>
+    <string name="d_update_package_manager_hint">Instalado como pacote do sistema. Atualize pelo terminal: %1$s</string>
 </resources>

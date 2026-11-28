@@ -551,4 +551,8 @@
     <string name="d_spectrum_guide_transcode_body">Jika warna terpotong lurus seperti dinding datar di kisaran 16–19 kHz dan bagian atasnya hitam polos, file tersebut kemungkinan berasal dari MP3 atau AAC.</string>
     <string name="d_spectrum_guide_caveat_title">Kurva Bandingkan &amp; Rekaman Akustik / Lama</string>
     <string name="d_spectrum_guide_caveat_body">Di tab Bandingkan, garis yang lebih tinggi di area 16–22+ kHz menyimpan detail frekuensi tinggi lebih utuh. Rekaman akustik, jazz, atau pita analog lama memang wajar melandai halus meski asli.</string>
+    <string name="d_install_arch_label">Paket Arch Linux (.pkg.tar.zst / AUR)</string>
+    <string name="d_install_arch_desc">Paket native Arch Linux atau AUR (/opt/bitchord)</string>
+    <string name="d_uninstall_arch_hint">Jalankan \'sudo pacman -R bitchord\' di terminal.</string>
+    <string name="d_update_package_manager_hint">Terpasang lewat package manager sistem. Perbarui melalui terminal: %1$s</string>
 </resources>

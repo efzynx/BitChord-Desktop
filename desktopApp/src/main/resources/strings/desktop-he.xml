@@ -541,4 +541,8 @@
     <string name="d_spectrum_guide_transcode_body">אם הצבעים נעצרים בקו ישר חדות סביב 16–19 kHz ומעליו שחור לגמרי, סביר שהקובץ הומר מ-MP3 או AAC.</string>
     <string name="d_spectrum_guide_caveat_title">עקומת השוואה והקלטות אקוסטיות</string>
     <string name="d_spectrum_guide_caveat_body">בהשוואה, עקומה גבוהה יותר ב-16–22+ kHz שומרת על יותר פרטים. הקלטות אקוסטיות, ג\'אז או מאסטרים ישנים דועכים טבעית גם כשהם מקוריים.</string>
+    <string name="d_install_arch_label">חבילת Arch Linux ‏(.pkg.tar.zst / AUR)</string>
+    <string name="d_install_arch_desc">חבילת Arch Linux מקורית או AUR ‏(/opt/bitchord)</string>
+    <string name="d_uninstall_arch_hint">הרץ \'sudo pacman -R bitchord\' במסוף.</string>
+    <string name="d_update_package_manager_hint">מותקן כחבילת מערכת. עדכן דרך המסוף: %1$s</string>
 </resources>

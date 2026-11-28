@@ -541,4 +541,8 @@
     <string name="d_spectrum_guide_transcode_body">Если цвета резко обрываются по прямой линии в районе 16–19 кГц, а выше сплошная чернота — трек почти наверняка перекодирован из MP3 или AAC.</string>
     <string name="d_spectrum_guide_caveat_title">График сравнения и акустические записи</string>
     <string name="d_spectrum_guide_caveat_body">При сравнении более высокая кривая в зоне 16–22+ кГц сохраняет больше деталей. Акустика, джаз и винтажные аналоговые записи затухают раньше естественным путём.</string>
+    <string name="d_install_arch_label">Пакет Arch Linux (.pkg.tar.zst / AUR)</string>
+    <string name="d_install_arch_desc">Нативный пакет Arch Linux или AUR (/opt/bitchord)</string>
+    <string name="d_uninstall_arch_hint">Выполните \'sudo pacman -R bitchord\' в терминале.</string>
+    <string name="d_update_package_manager_hint">Установлено как системный пакет. Обновите через терминал: %1$s</string>
 </resources>

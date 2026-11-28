@@ -376,6 +376,24 @@ private fun UpdateStatusCard(
 
                         Spacer(Modifier.height(14.dp))
 
+                        DesktopSystemInfo.installType.upgradeHint?.let { hint ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(DesktopInk.copy(alpha = 0.05f))
+                                    .border(0.5.dp, DesktopCardEdge, RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                            ) {
+                                Text(
+                                    text = hint,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopInk.copy(alpha = 0.90f),
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
+                        }
+
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (!update.downloadUrl.isNullOrBlank()) {
                                 DesktopGlassPillButton(

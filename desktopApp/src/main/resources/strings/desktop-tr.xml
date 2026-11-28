@@ -541,4 +541,8 @@
     <string name="d_spectrum_guide_transcode_body">Renkler 16–19 kHz civarında cetvelle çizilmiş gibi düz kesilip üstü tamamen siyah kalıyorsa kaynak muhtemelen MP3 veya AAC\'dir.</string>
     <string name="d_spectrum_guide_caveat_title">Karşılaştırma eğrisi ve akustik kayıtlar</string>
     <string name="d_spectrum_guide_caveat_body">Karşılaştırmada 16–22+ kHz arasında daha yüksek olan eğri daha çok detay taşır. Akustik, caz veya eski analog kayıtlar orijinal olsa da doğal olarak erken düşebilir.</string>
+    <string name="d_install_arch_label">Arch Linux Paketi (.pkg.tar.zst / AUR)</string>
+    <string name="d_install_arch_desc">Yerel Arch Linux paketi veya AUR (/opt/bitchord)</string>
+    <string name="d_uninstall_arch_hint">Uçbirimde \'sudo pacman -R bitchord\' komutunu çalıştırın.</string>
+    <string name="d_update_package_manager_hint">Sistem paketi olarak kurulu. Uçbirimden güncelleyin: %1$s</string>
 </resources>

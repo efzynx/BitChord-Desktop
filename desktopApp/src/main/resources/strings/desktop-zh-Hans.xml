@@ -541,4 +541,8 @@
     <string name="d_spectrum_guide_transcode_body">如果彩色区域在 16–19 kHz 附近像被一刀切平且上方全黑，说明该文件大概率是由 MP3 或 AAC 转码而来。</string>
     <string name="d_spectrum_guide_caveat_title">对比曲线与原声/老录音说明</string>
     <string name="d_spectrum_guide_caveat_body">在对比图中，16–22+ kHz 区间位置越高的曲线保留了越完整的高频细节。原声乐器、爵士或老式模拟母带即使为真无损也会自然提前衰减。</string>
+    <string name="d_install_arch_label">Arch Linux 软件包 (.pkg.tar.zst / AUR)</string>
+    <string name="d_install_arch_desc">Arch Linux 原生软件包或 AUR (/opt/bitchord)</string>
+    <string name="d_uninstall_arch_hint">在终端中运行 \'sudo pacman -R bitchord\'。</string>
+    <string name="d_update_package_manager_hint">已通过系统包管理器安装。请在终端更新：%1$s</string>
 </resources>

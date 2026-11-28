@@ -20,6 +20,10 @@ on:
         description: 'Publish as pre-release'
         type: boolean
         default: false
+      publish_aur:
+        description: 'Force push AUR package update even for pre-release builds'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -88,7 +92,7 @@ jobs:
           fi
 
   build-linux:
-    name: Build Linux Packages (AppImage, DEB, RPM, Tar.gz)
+    name: Build Linux Packages (AppImage, DEB, RPM, Arch, Tar.gz)
     needs: prepare-release
     if: needs.prepare-release.outputs.should_release == 'true'
     runs-on: ubuntu-latest
@@ -114,12 +118,17 @@ jobs:
       - name: Install Packaging Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y fakeroot dpkg-dev rpm wget file libfuse2
+          sudo apt-get install -y fakeroot dpkg-dev apt-utils createrepo-c gnupg rpm wget file libfuse2 zstd libarchive-tools
 
       - name: Grant Execute Permission for Gradle & Scripts
         run: |
           chmod +x gradlew
           chmod +x desktopApp/packaging/appimage.sh
+          chmod +x desktopApp/packaging/arch/build-arch-pkg.sh
+          chmod +x desktopApp/packaging/linux-repo/normalize-deb.sh
+          chmod +x desktopApp/packaging/linux-repo/build-rpm-pkg.sh
+          chmod +x desktopApp/packaging/linux-repo/update-linux-repo.sh
+          chmod +x desktopApp/packaging/aur/generate-aur.sh
 
       - name: Display Target Version
         run: |
@@ -127,7 +136,7 @@ jobs:
 
       - name: Build Linux Distributable & Packages
         run: |
-          ./gradlew :desktopApp:createDistributable :desktopApp:packageDeb :desktopApp:packageRpm -Pbitchord.version="${{ env.VERSION }}" --no-daemon
+          ./gradlew :desktopApp:createDistributable :desktopApp:packageDeb :desktopApp:packageArchPkg -Pbitchord.version="${{ env.VERSION }}" --no-daemon
 
       - name: Package Linux Tar.gz Portable
         run: |
@@ -144,15 +153,35 @@ jobs:
             dist/linux/BitChord-${{ env.VERSION }}-x86_64.AppImage \
             "$PWD/appimagetool"
 
-      - name: Collect DEB and RPM packages
+      - name: Collect DEB, RPM, and Arch packages
+        env:
+          LINUX_PKG_GPG_PRIVATE_KEY_BASE64: ${{ secrets.LINUX_PKG_GPG_PRIVATE_KEY_BASE64 }}
+          LINUX_PKG_GPG_PASSPHRASE: ${{ secrets.LINUX_PKG_GPG_PASSPHRASE }}
+          LINUX_PKG_GPG_KEY_ID: ${{ secrets.LINUX_PKG_GPG_KEY_ID }}
         run: |
           mkdir -p dist/linux
           for f in $(find desktopApp/build/compose/binaries -name "*.deb"); do
-            cp "$f" "dist/linux/bitchord_${{ env.VERSION }}_amd64.deb"
+            ./desktopApp/packaging/linux-repo/normalize-deb.sh "$f" "dist/linux/bitchord_${{ env.VERSION }}_amd64.deb" "${{ env.VERSION }}"
           done
-          for f in $(find desktopApp/build/compose/binaries -name "*.rpm"); do
-            cp "$f" "dist/linux/bitchord-${{ env.VERSION }}.x86_64.rpm"
-          done
+          ./desktopApp/packaging/linux-repo/build-rpm-pkg.sh \
+            desktopApp/build/compose/binaries/main/app/BitChord \
+            "dist/linux/bitchord-${{ env.VERSION }}.x86_64.rpm" \
+            "${{ env.VERSION }}"
+          if [ -n "${LINUX_PKG_GPG_PRIVATE_KEY_BASE64:-}" ] && [ -n "${LINUX_PKG_GPG_KEY_ID:-}" ]; then
+            echo "$LINUX_PKG_GPG_PRIVATE_KEY_BASE64" | base64 --decode > /tmp/rpm-signing.key
+            gpg --batch --import /tmp/rpm-signing.key
+            rm -f /tmp/rpm-signing.key
+            cat > ~/.rpmmacros <<EOF
+          %_signature gpg
+          %_gpg_name ${LINUX_PKG_GPG_KEY_ID}
+          %__gpg /usr/bin/gpg
+          %__gpg_sign_cmd %{__gpg} gpg --batch --yes --no-armor --pinentry-mode loopback --passphrase "${LINUX_PKG_GPG_PASSPHRASE:-}" --digest-algo sha256 -u "%{_gpg_name}" -sbo %{__signature_filename} %{__plaintext_filename}
+          EOF
+            rpmsign --addsign "dist/linux/bitchord-${{ env.VERSION }}.x86_64.rpm"
+          else
+            echo "LINUX_PKG_GPG_PRIVATE_KEY_BASE64 or LINUX_PKG_GPG_KEY_ID not set; leaving RPM unsigned."
+          fi
+          cp desktopApp/build/distributions/*.pkg.tar.zst dist/linux/
           ls -lh dist/linux/
 
       - name: Upload Linux Artifacts
@@ -308,6 +337,7 @@ jobs:
           | **Linux** | AppImage | `BitChord-*-x86_64.AppImage` | Universal Linux standalone executable (chmod +x & run) |
           | **Linux** | DEB | `bitchord_*.deb` | Debian, Ubuntu, Linux Mint, Pop!_OS package |
           | **Linux** | RPM | `bitchord-*.rpm` | Fedora, RHEL, openSUSE package |
+          | **Linux** | Arch | `bitchord-*-x86_64.pkg.tar.zst` | Arch Linux, EndeavourOS, CachyOS, Manjaro native package |
           | **Linux** | Tar.gz | `BitChord-*-linux-x64.tar.gz` | Portable archive, extract and execute `./BitChord/bin/BitChord` |
           | **Windows** | Setup EXE | `BitChord-*.exe` | Modern per-user installer |
           | **Windows** | MSI | `BitChord-*.msi` | Windows Installer package |
@@ -377,3 +407,184 @@ jobs:
             git commit -m "chore(release): update direct download links in README to ${{ env.TAG_NAME }} [skip ci]"
             git push origin main
           fi
+
+  publish-linux-repo:
+    name: Publish APT & DNF Metadata (BitChord-linux-repo)
+    needs: [prepare-release, build-linux, publish-release]
+    if: needs.prepare-release.outputs.should_release == 'true' && !(github.event.inputs.draft == true)
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.prepare-release.outputs.version }}
+      TAG_NAME: ${{ needs.prepare-release.outputs.tag_name }}
+      IS_PRE: ${{ needs.prepare-release.outputs.is_prerelease }}
+      PUSH_TOKEN: ${{ secrets.LINUX_REPO_PUSH_TOKEN }}
+      GPG_PRIVATE_KEY_B64: ${{ secrets.LINUX_PKG_GPG_PRIVATE_KEY_BASE64 }}
+      GPG_PASSPHRASE: ${{ secrets.LINUX_PKG_GPG_PASSPHRASE }}
+      GPG_KEY_ID: ${{ secrets.LINUX_PKG_GPG_KEY_ID }}
+      REPO_BASE_URL: ${{ vars.LINUX_REPO_BASE_URL || 'https://pkg-bitchord.efzyn.my.id' }}
+    steps:
+      - name: Check Required Linux Repo Secrets
+        id: guard
+        run: |
+          if [ -z "$PUSH_TOKEN" ] || [ -z "$GPG_PRIVATE_KEY_B64" ] || [ -z "$GPG_KEY_ID" ]; then
+            echo "Skipping BitChord-linux-repo update: configure LINUX_REPO_PUSH_TOKEN, LINUX_PKG_GPG_PRIVATE_KEY_BASE64, and LINUX_PKG_GPG_KEY_ID secrets first."
+            echo "ready=false" >> $GITHUB_OUTPUT
+          else
+            echo "ready=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Checkout BitChord-Desktop
+        if: steps.guard.outputs.ready == 'true'
+        uses: actions/checkout@v4
+
+      - name: Download Linux Artifacts
+        if: steps.guard.outputs.ready == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: bitchord-linux-packages
+          path: linux-artifacts/
+
+      - name: Install Repo Metadata Tools
+        if: steps.guard.outputs.ready == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev apt-utils createrepo-c gnupg rpm gzip
+
+      - name: Import GPG Key
+        if: steps.guard.outputs.ready == 'true'
+        run: |
+          echo "$GPG_PRIVATE_KEY_B64" | base64 --decode > /tmp/pkg-signing.key
+          gpg --batch --import /tmp/pkg-signing.key
+          rm -f /tmp/pkg-signing.key
+
+      - name: Update & Push BitChord-linux-repo (gh-pages)
+        if: steps.guard.outputs.ready == 'true'
+        run: |
+          chmod +x desktopApp/packaging/linux-repo/update-linux-repo.sh
+          WORK_REPO=/tmp/bitchord-linux-repo
+          rm -rf "$WORK_REPO"
+          if git clone --depth 1 --branch gh-pages "https://x-access-token:${PUSH_TOKEN}@github.com/efzynx/BitChord-linux-repo.git" "$WORK_REPO" 2>/dev/null; then
+            echo "Checked out existing gh-pages branch."
+          else
+            git clone "https://x-access-token:${PUSH_TOKEN}@github.com/efzynx/BitChord-linux-repo.git" "$WORK_REPO"
+            cd "$WORK_REPO"
+            git checkout --orphan gh-pages
+            git rm -rf . >/dev/null 2>&1 || true
+            cd -
+          fi
+
+          DEB_FILE="linux-artifacts/bitchord_${VERSION}_amd64.deb"
+          RPM_FILE="linux-artifacts/bitchord-${VERSION}.x86_64.rpm"
+          CHANNEL="stable"
+          if [ "$IS_PRE" = "true" ]; then
+            CHANNEL="beta"
+          fi
+
+          ./desktopApp/packaging/linux-repo/update-linux-repo.sh \
+            --repo-dir "$WORK_REPO" \
+            --channel "$CHANNEL" \
+            --tag "$TAG_NAME" \
+            --version "$VERSION" \
+            --deb "$DEB_FILE" \
+            --rpm "$RPM_FILE" \
+            --gpg-key-id "$GPG_KEY_ID" \
+            --gpg-passphrase "$GPG_PASSPHRASE" \
+            --base-url "$REPO_BASE_URL"
+
+          # Keep beta channel at parity when publishing a newer stable release.
+          if [ "$CHANNEL" = "stable" ]; then
+            ./desktopApp/packaging/linux-repo/update-linux-repo.sh \
+              --repo-dir "$WORK_REPO" \
+              --channel "beta" \
+              --tag "$TAG_NAME" \
+              --version "$VERSION" \
+              --deb "$DEB_FILE" \
+              --rpm "$RPM_FILE" \
+              --gpg-key-id "$GPG_KEY_ID" \
+              --gpg-passphrase "$GPG_PASSPHRASE" \
+              --base-url "$REPO_BASE_URL"
+          fi
+
+          cd "$WORK_REPO"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          # Keep repository compact under GitHub limits with a single orphan commit.
+          git checkout --orphan gh-pages-clean
+          git add -A
+          git commit -m "chore(repo): publish ${CHANNEL} metadata for ${TAG_NAME}"
+          git branch -M gh-pages
+          git push --force origin gh-pages
+
+  publish-aur:
+    name: Publish AUR Package (bitchord-desktop-bin)
+    needs: [prepare-release, build-linux, publish-release]
+    if: needs.prepare-release.outputs.should_release == 'true' && !(github.event.inputs.draft == true) && (needs.prepare-release.outputs.is_prerelease == 'false' || github.event.inputs.publish_aur == true)
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.prepare-release.outputs.version }}
+      TAG_NAME: ${{ needs.prepare-release.outputs.tag_name }}
+      AUR_KEY_B64: ${{ secrets.AUR_SSH_PRIVATE_KEY_BASE64 }}
+      AUR_KEY_PASS: ${{ secrets.AUR_SSH_PASSPHRASE }}
+      AUR_USER: ${{ secrets.AUR_USERNAME }}
+    steps:
+      - name: Check Required AUR Secrets
+        id: guard
+        run: |
+          if [ -z "$AUR_KEY_B64" ] || [ -z "$AUR_USER" ]; then
+            echo "Skipping AUR publish: configure AUR_SSH_PRIVATE_KEY_BASE64 and AUR_USERNAME secrets first."
+            echo "ready=false" >> $GITHUB_OUTPUT
+          else
+            echo "ready=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Checkout BitChord-Desktop
+        if: steps.guard.outputs.ready == 'true'
+        uses: actions/checkout@v4
+
+      - name: Download Linux Artifacts
+        if: steps.guard.outputs.ready == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: bitchord-linux-packages
+          path: linux-artifacts/
+
+      - name: Generate & Push PKGBUILD to AUR
+        if: steps.guard.outputs.ready == 'true'
+        run: |
+          chmod +x desktopApp/packaging/aur/generate-aur.sh
+          TAR_SHA256="$(sha256sum "linux-artifacts/BitChord-${VERSION}-linux-x64.tar.gz" | awk '{print $1}')"
+
+          mkdir -p ~/.ssh
+          echo "$AUR_KEY_B64" | base64 --decode > ~/.ssh/aur
+          chmod 600 ~/.ssh/aur
+          ssh-keyscan -t ed25519,rsa aur.archlinux.org >> ~/.ssh/known_hosts 2>/dev/null || true
+
+          if [ -n "${AUR_KEY_PASS:-}" ]; then
+            cat > /tmp/aur-askpass.sh <<'ASKPASS'
+          #!/bin/sh
+          printf '%s\n' "$AUR_KEY_PASS"
+          ASKPASS
+            chmod 700 /tmp/aur-askpass.sh
+            export SSH_ASKPASS=/tmp/aur-askpass.sh
+            export SSH_ASKPASS_REQUIRE=force
+            export DISPLAY=:0
+          fi
+
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes"
+          AUR_DIR=/tmp/aur-bitchord-desktop-bin
+          rm -rf "$AUR_DIR"
+          git clone "ssh://aur@aur.archlinux.org/bitchord-desktop-bin.git" "$AUR_DIR"
+
+          ./desktopApp/packaging/aur/generate-aur.sh "$AUR_DIR" "$VERSION" "$TAR_SHA256"
+
+          cd "$AUR_DIR"
+          git config user.name "$AUR_USER"
+          git config user.email "${AUR_USER}@users.noreply.github.com"
+          if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
+            echo "AUR package is already up to date."
+          else
+            git add PKGBUILD .SRCINFO bitchord.desktop bitchord.png
+            git commit -m "Update bitchord-desktop-bin to ${VERSION}"
+            git push origin master
+          fi
+          rm -f ~/.ssh/aur /tmp/aur-askpass.sh

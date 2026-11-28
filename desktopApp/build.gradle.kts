@@ -715,6 +715,39 @@ val packageAppImage by tasks.registering {
     }
 }
 
+val packageArchPkg by tasks.registering {
+    group = "distribution"
+    description = "Packages BitChord as a native Arch Linux .pkg.tar.zst package."
+    dependsOn("createDistributable")
+    onlyIf { targetOs == "linux" }
+
+    doLast {
+        val appDir = layout.buildDirectory.dir("compose/binaries/main/app/BitChord").get().asFile
+        check(File(appDir, "bin/BitChord").canExecute()) { "Linux launcher not found in ${appDir.absolutePath}" }
+
+        val archVer = Regex("""-([A-Za-z]+)\.?([0-9]*)""")
+            .replace(appVersion.removePrefix("v")) { m -> m.groupValues[1] + m.groupValues[2] }
+            .replace('-', '_')
+        val outDir = layout.buildDirectory.dir("distributions").get().asFile.apply { mkdirs() }
+        val outFile = File(outDir, "bitchord-$archVer-1-x86_64.pkg.tar.zst")
+
+        val script = project.file("packaging/arch/build-arch-pkg.sh")
+        script.setExecutable(true)
+
+        logger.lifecycle("Packaging Arch Linux package (${outFile.name})...")
+        val proc = ProcessBuilder(
+            script.absolutePath,
+            appDir.absolutePath,
+            outFile.absolutePath,
+            appVersion,
+        ).inheritIO().start()
+
+        val exitCode = proc.waitFor()
+        check(exitCode == 0) { "Arch package build failed with exit code $exitCode" }
+        logger.lifecycle("Arch package created: ${outFile.absolutePath}")
+    }
+}
+
 val composeMainClass = "com.music.bitchord.desktop.MainKt"
 
 compose.desktop {
@@ -807,7 +840,7 @@ compose.desktop {
                 iconFile.set(project.file("packaging/icons/AppIcon.png"))
                 menuGroup = "Audio"
                 appCategory = "AudioVideo;Audio;Player"
-                debMaintainer = "85984486+AbhiTheModder@users.noreply.github.com"
+                debMaintainer = "efzynx <efzynx@users.noreply.github.com>"
                 rpmLicenseType = "GPL-3.0"
             }
 

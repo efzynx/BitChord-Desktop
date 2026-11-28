@@ -189,15 +189,18 @@ internal object DesktopUpdateChecker {
     /**
      * Memilih URL installer yang paling sesuai dengan metode instalasi dan OS pengguna.
      */
-    private fun preferredInstallerUrl(assets: List<ReleaseAsset>): String? {
+    internal fun preferredInstallerUrl(
+        assets: List<ReleaseAsset>,
+        type: InstallType = DesktopSystemInfo.installType,
+    ): String? {
         if (assets.isEmpty()) return null
-        val type = DesktopSystemInfo.installType
 
         // Cari berdasarkan jenis instalasi saat ini
         val preferred = when (type) {
             InstallType.APPIMAGE -> assets.firstOrNull { it.name.endsWith(".AppImage", ignoreCase = true) }
             InstallType.DEB -> assets.firstOrNull { it.name.endsWith(".deb", ignoreCase = true) }
             InstallType.RPM -> assets.firstOrNull { it.name.endsWith(".rpm", ignoreCase = true) }
+            InstallType.ARCH -> assets.firstOrNull { it.name.endsWith(".pkg.tar.zst", ignoreCase = true) }
             InstallType.WINDOWS_PORTABLE -> assets.firstOrNull { it.name.contains("windows-portable", ignoreCase = true) || it.name.endsWith(".zip", ignoreCase = true) }
             InstallType.WINDOWS_INSTALLED -> assets.firstOrNull { it.name.endsWith("-setup.exe", ignoreCase = true) || it.name.endsWith(".exe", ignoreCase = true) || it.name.endsWith(".msi", ignoreCase = true) }
             else -> null
@@ -245,5 +248,21 @@ internal object DesktopUpdateChecker {
             return l.preReleaseSuffix > c.preReleaseSuffix
         }
         return false
+    }
+
+    /** Formats pre-release versions for Arch PKGBUILD/.PKGINFO (`1.10.1-rc.1` -> `1.10.1rc1`). */
+    internal fun formatArchPkgVersion(raw: String): String {
+        val clean = raw.removePrefix("v").trim()
+        return Regex("""-([A-Za-z]+)\.?([0-9]*)""")
+            .replace(clean) { m -> m.groupValues[1] + m.groupValues[2] }
+            .replace('-', '_')
+    }
+
+    /** Formats pre-release versions for Debian/RPM repositories (`1.10.1-rc.1` -> `1.10.1~rc.1`). */
+    internal fun formatDebRpmVersion(raw: String): String {
+        val clean = raw.removePrefix("v").trim()
+        val dash = clean.indexOf('-')
+        if (dash < 0) return clean
+        return clean.substring(0, dash) + "~" + clean.substring(dash + 1)
     }
 }

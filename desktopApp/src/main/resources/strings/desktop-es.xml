@@ -541,4 +541,8 @@
     <string name="d_spectrum_guide_transcode_body">Si el color termina de golpe en una línea horizontal recta en 16–19 kHz y arriba todo es negro, seguramente viene de un MP3 o AAC.</string>
     <string name="d_spectrum_guide_caveat_title">Curva comparativa y grabaciones acústicas</string>
     <string name="d_spectrum_guide_caveat_body">Al comparar, la curva más alta en 16–22+ kHz conserva más detalle. Las grabaciones acústicas, de jazz o cintas antiguas caen suavemente de forma natural.</string>
+    <string name="d_install_arch_label">Paquete Arch Linux (.pkg.tar.zst / AUR)</string>
+    <string name="d_install_arch_desc">Paquete nativo de Arch Linux o AUR (/opt/bitchord)</string>
+    <string name="d_uninstall_arch_hint">Ejecuta \'sudo pacman -R bitchord\' en la terminal.</string>
+    <string name="d_update_package_manager_hint">Instalado como paquete del sistema. Actualiza desde la terminal: %1$s</string>
 </resources>

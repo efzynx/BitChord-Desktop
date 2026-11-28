@@ -1,0 +1,54 @@
+pkgname=bitchord-desktop-bin
+pkgver=__PKGVER__
+pkgrel=1
+pkgdesc="Aesthetic YouTube Music desktop player with lossless audio, lyrics, and spectrum inspector"
+arch=('x86_64')
+url="https://github.com/efzynx/BitChord-Desktop"
+license=('GPL-3.0-or-later')
+depends=(
+    'alsa-lib'
+    'freetype2'
+    'gtk3'
+    'hicolor-icon-theme'
+    'libglvnd'
+    'libx11'
+    'libxext'
+    'libxi'
+    'libxrender'
+    'libxtst'
+    'xdg-utils'
+    'zlib'
+)
+provides=('bitchord')
+conflicts=('bitchord')
+options=('!strip')
+source_x86_64=(
+    "BitChord-__RAW_VERSION__-linux-x64.tar.gz::https://github.com/efzynx/BitChord-Desktop/releases/download/v__RAW_VERSION__/BitChord-__RAW_VERSION__-linux-x64.tar.gz"
+    "bitchord.desktop"
+    "bitchord.png"
+)
+sha256sums_x86_64=(
+    '__TAR_SHA256__'
+    '__DESKTOP_SHA256__'
+    '__ICON_SHA256__'
+)
+
+package() {
+    install -dm755 "${pkgdir}/opt/bitchord"
+    cp -a "${srcdir}/BitChord/." "${pkgdir}/opt/bitchord/"
+
+    chmod 755 "${pkgdir}/opt/bitchord/bin/BitChord"
+    if [ -f "${pkgdir}/opt/bitchord/bin/party-server" ]; then
+        chmod 755 "${pkgdir}/opt/bitchord/bin/party-server"
+    fi
+    find "${pkgdir}/opt/bitchord" -type f -name "*.so*" -exec chmod 755 {} +
+    if [ -d "${pkgdir}/opt/bitchord/lib/runtime" ]; then
+        find "${pkgdir}/opt/bitchord/lib/runtime" -type f \( -path "*/bin/*" -o -name "jspawnhelper" -o -name "*.so*" \) -exec chmod 755 {} +
+    fi
+
+    install -dm755 "${pkgdir}/usr/bin"
+    ln -s /opt/bitchord/bin/BitChord "${pkgdir}/usr/bin/bitchord"
+
+    install -Dm644 "${srcdir}/bitchord.desktop" "${pkgdir}/usr/share/applications/bitchord.desktop"
+    install -Dm644 "${srcdir}/bitchord.png" "${pkgdir}/usr/share/icons/hicolor/512x512/apps/bitchord.png"
+}

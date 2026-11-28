@@ -553,4 +553,8 @@
     <string name="d_spectrum_guide_transcode_body">If colors stop along a flat straight line around 16–19 kHz with solid black above it, the track likely started as a lossy MP3 or AAC file.</string>
     <string name="d_spectrum_guide_caveat_title">Compare curve &amp; Acoustic recordings</string>
     <string name="d_spectrum_guide_caveat_body">In Compare, a higher curve between 16–22+ kHz retains more high-frequency detail. Acoustic, jazz, or vintage analog tracks naturally roll off softly even when genuine.</string>
+    <string name="d_install_arch_label">Arch Linux Package (.pkg.tar.zst / AUR)</string>
+    <string name="d_install_arch_desc">Arch Linux native package or AUR (/opt/bitchord)</string>
+    <string name="d_uninstall_arch_hint">Run \'sudo pacman -R bitchord\' in the terminal.</string>
+    <string name="d_update_package_manager_hint">Installed as a system package. Update cleanly with: %1$s</string>
 </resources>

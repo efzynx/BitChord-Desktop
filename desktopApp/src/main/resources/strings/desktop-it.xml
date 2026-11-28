@@ -541,4 +541,8 @@
     <string name="d_spectrum_guide_transcode_body">Se i colori si fermano su una linea dritta attorno a 16–19 kHz con nero totale sopra, il brano deriva probabilmente da MP3 o AAC.</string>
     <string name="d_spectrum_guide_caveat_title">Curva di confronto e registrazioni acustiche</string>
     <string name="d_spectrum_guide_caveat_body">In Confronta, la curva più alta tra 16–22+ kHz conserva più dettagli. Brani acustici, jazz o analogici d\'epoca decadono naturalmente prima.</string>
+    <string name="d_install_arch_label">Pacchetto Arch Linux (.pkg.tar.zst / AUR)</string>
+    <string name="d_install_arch_desc">Pacchetto nativo Arch Linux o AUR (/opt/bitchord)</string>
+    <string name="d_uninstall_arch_hint">Esegui \'sudo pacman -R bitchord\' nel terminale.</string>
+    <string name="d_update_package_manager_hint">Installato come pacchetto di sistema. Aggiorna dal terminale: %1$s</string>
 </resources>

@@ -591,6 +591,7 @@ fun BitChordDesktopApp() {
             text = {
                 Text(
                     "BitChord ${update.version} is out — you have ${DesktopUpdateChecker.currentVersion}." +
+                        (DesktopSystemInfo.installType.upgradeHint?.let { "\n\n$it" } ?: "") +
                         (update.notes?.takeIf { it.isNotBlank() }?.let { "\n\n${it.take(600)}" } ?: ""),
                 )
             },

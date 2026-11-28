@@ -25,6 +25,7 @@ on:
           - appimage
           - deb
           - rpm
+          - arch
           - tar.gz
           - all
       windows_package:
@@ -95,12 +96,15 @@ jobs:
       - name: Install Packaging Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y fakeroot dpkg-dev rpm wget file libfuse2
+          sudo apt-get install -y fakeroot dpkg-dev rpm wget file libfuse2 zstd libarchive-tools
 
       - name: Grant Execute Permission for Gradle & Scripts
         run: |
           chmod +x gradlew
           chmod +x desktopApp/packaging/appimage.sh
+          chmod +x desktopApp/packaging/arch/build-arch-pkg.sh
+          chmod +x desktopApp/packaging/linux-repo/normalize-deb.sh
+          chmod +x desktopApp/packaging/linux-repo/build-rpm-pkg.sh
 
       - name: Build Selected Linux Gradle Tasks
         run: |
@@ -108,8 +112,9 @@ jobs:
           case "${{ env.PKG }}" in
             appimage|tar.gz) TASKS=":desktopApp:createDistributable" ;;
             deb)             TASKS=":desktopApp:packageDeb" ;;
-            rpm)             TASKS=":desktopApp:packageRpm" ;;
-            all)             TASKS=":desktopApp:createDistributable :desktopApp:packageDeb :desktopApp:packageRpm" ;;
+            rpm)             TASKS=":desktopApp:createDistributable" ;;
+            arch)            TASKS=":desktopApp:packageArchPkg" ;;
+            all)             TASKS=":desktopApp:createDistributable :desktopApp:packageDeb :desktopApp:packageArchPkg" ;;
             *)               echo "Unsupported linux_package: ${{ env.PKG }}"; exit 1 ;;
           esac
           ./gradlew $TASKS -Pbitchord.version="${{ env.VERSION }}" --no-daemon
@@ -138,7 +143,7 @@ jobs:
         run: |
           mkdir -p dist/linux-deb
           for f in $(find desktopApp/build/compose/binaries -name "*.deb"); do
-            cp "$f" "dist/linux-deb/bitchord_${{ env.VERSION }}_amd64.deb"
+            ./desktopApp/packaging/linux-repo/normalize-deb.sh "$f" "dist/linux-deb/bitchord_${{ env.VERSION }}_amd64.deb" "${{ env.VERSION }}"
           done
           ls -lh dist/linux-deb/
 
@@ -146,10 +151,18 @@ jobs:
         if: env.PKG == 'rpm' || env.PKG == 'all'
         run: |
           mkdir -p dist/linux-rpm
-          for f in $(find desktopApp/build/compose/binaries -name "*.rpm"); do
-            cp "$f" "dist/linux-rpm/bitchord-${{ env.VERSION }}.x86_64.rpm"
-          done
+          ./desktopApp/packaging/linux-repo/build-rpm-pkg.sh \
+            desktopApp/build/compose/binaries/main/app/BitChord \
+            "dist/linux-rpm/bitchord-${{ env.VERSION }}.x86_64.rpm" \
+            "${{ env.VERSION }}"
           ls -lh dist/linux-rpm/
+
+      - name: Collect Arch Package
+        if: env.PKG == 'arch' || env.PKG == 'all'
+        run: |
+          mkdir -p dist/linux-arch
+          cp desktopApp/build/distributions/*.pkg.tar.zst dist/linux-arch/
+          ls -lh dist/linux-arch/
 
       - name: Upload Linux AppImage Artifact
         if: env.PKG == 'appimage' || env.PKG == 'all'
@@ -181,6 +194,14 @@ jobs:
         with:
           name: bitchord-linux-tar
           path: dist/linux-tar/*
+          retention-days: 14
+
+      - name: Upload Linux Arch Artifact
+        if: env.PKG == 'arch' || env.PKG == 'all'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bitchord-linux-arch
+          path: dist/linux-arch/*
           retention-days: 14
 
   build-windows:

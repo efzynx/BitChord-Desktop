@@ -541,4 +541,8 @@
     <string name="d_spectrum_guide_transcode_body">16–19 kHz 付近で色が定規で引いたように水平に途切れ、その上が真っ黒な場合は MP3 や AAC 由来の可能性が高いです。</string>
     <string name="d_spectrum_guide_caveat_title">比較カーブとアコースティック／旧譜録音について</string>
     <string name="d_spectrum_guide_caveat_body">比較グラフでは 16–22+ kHz で上にある曲線ほど高域情報を保持しています。生演奏・ジャズ・旧譜は本物でも自然に早めの減衰になることがあります。</string>
+    <string name="d_install_arch_label">Arch Linux パッケージ (.pkg.tar.zst / AUR)</string>
+    <string name="d_install_arch_desc">Arch Linux ネイティブパッケージまたは AUR (/opt/bitchord)</string>
+    <string name="d_uninstall_arch_hint">ターミナルで \'sudo pacman -R bitchord\' を実行してください。</string>
+    <string name="d_update_package_manager_hint">システムパッケージとしてインストールされています。端末で更新: %1$s</string>
 </resources>
