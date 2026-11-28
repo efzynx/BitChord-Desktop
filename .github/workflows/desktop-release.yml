@@ -171,14 +171,30 @@ jobs:
             echo "$LINUX_PKG_GPG_PRIVATE_KEY_BASE64" | base64 --decode > /tmp/rpm-signing.key
             gpg --batch --import /tmp/rpm-signing.key
             rm -f /tmp/rpm-signing.key
+
+            if [ -n "${LINUX_PKG_GPG_PASSPHRASE:-}" ]; then
+              printf '%s' "$LINUX_PKG_GPG_PASSPHRASE" > /tmp/rpm-gpg-pass
+              chmod 600 /tmp/rpm-gpg-pass
+              cat > /tmp/gpg-rpm-wrapper.sh <<'EOF'
+          #!/usr/bin/env bash
+          exec /usr/bin/gpg --batch --yes --pinentry-mode loopback --passphrase-file /tmp/rpm-gpg-pass "$@"
+          EOF
+            else
+              cat > /tmp/gpg-rpm-wrapper.sh <<'EOF'
+          #!/usr/bin/env bash
+          exec /usr/bin/gpg --batch --yes --pinentry-mode loopback "$@"
+          EOF
+            fi
+            chmod 700 /tmp/gpg-rpm-wrapper.sh
+
             cat > ~/.rpmmacros <<EOF
           %_signature gpg
           %_gpg_name ${LINUX_PKG_GPG_KEY_ID}
-          %__gpg /usr/bin/gpg
+          %__gpg /tmp/gpg-rpm-wrapper.sh
           %__gpg_check_password_cmd /bin/true
-          %__gpg_sign_cmd %{__gpg} --batch --yes --no-armor --pinentry-mode loopback --passphrase "${LINUX_PKG_GPG_PASSPHRASE:-}" --digest-algo sha256 -u "%{_gpg_name}" -sbo %{__signature_filename} %{__plaintext_filename}
           EOF
             rpmsign --addsign "dist/linux/bitchord-${{ env.VERSION }}.x86_64.rpm"
+            rm -f /tmp/rpm-gpg-pass /tmp/gpg-rpm-wrapper.sh
           else
             echo "LINUX_PKG_GPG_PRIVATE_KEY_BASE64 or LINUX_PKG_GPG_KEY_ID not set; leaving RPM unsigned."
           fi
