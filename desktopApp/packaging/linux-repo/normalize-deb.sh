@@ -40,6 +40,8 @@ saw_homepage = False
 saw_section = False
 
 for line in lines:
+    if not line.strip():
+        continue
     if line.startswith("Version:"):
         out.append(f"Version: {deb_ver}")
     elif line.startswith("Maintainer:"):
