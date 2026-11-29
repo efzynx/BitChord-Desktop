@@ -9,17 +9,39 @@ enum class InstallType {
     APPIMAGE,
     DEB,
     RPM,
+    ARCH,
     LOCAL_USER,
     WINDOWS_INSTALLED,
     WINDOWS_PORTABLE,
     STANDALONE,
     DEV;
 
+    val isSystemPackageManaged: Boolean
+        get() = this == DEB || this == RPM || this == ARCH
+
+    val upgradeCommand: String?
+        get() = when (this) {
+            DEB -> "sudo apt update && sudo apt upgrade"
+            RPM -> "sudo dnf upgrade bitchord"
+            ARCH -> "yay -Syu  # or sudo pacman -Syu"
+            else -> null
+        }
+
+    val upgradeHint: String?
+        get() = upgradeCommand?.let { cmd ->
+            DesktopStrings.format(
+                "d_update_package_manager_hint",
+                cmd,
+                fallback = "Installed as a system package. Update cleanly with: %1\$s",
+            )
+        }
+
     val label: String
         get() = when (this) {
             APPIMAGE -> DesktopStrings["d_install_appimage_label", "AppImage (Linux)"]
             DEB -> DesktopStrings["d_install_deb_label", "Debian Package (.deb)"]
             RPM -> DesktopStrings["d_install_rpm_label", "RedHat Package (.rpm)"]
+            ARCH -> DesktopStrings["d_install_arch_label", "Arch Linux Package (.pkg.tar.zst / AUR)"]
             LOCAL_USER -> DesktopStrings["d_install_local_label", "Local User Install (~/.local)"]
             WINDOWS_INSTALLED -> DesktopStrings["d_install_win_installed_label", "Windows Installer (.exe / .msi)"]
             WINDOWS_PORTABLE -> DesktopStrings["d_install_win_portable_label", "Windows Portable (.zip)"]
@@ -32,6 +54,7 @@ enum class InstallType {
             APPIMAGE -> DesktopStrings["d_install_appimage_desc", "Standalone portable Linux package (.AppImage)"]
             DEB -> DesktopStrings["d_install_deb_desc", "Debian / Ubuntu installation package (.deb)"]
             RPM -> DesktopStrings["d_install_rpm_desc", "Fedora / RHEL / openSUSE package (.rpm)"]
+            ARCH -> DesktopStrings["d_install_arch_desc", "Arch Linux native package or AUR (/opt/bitchord)"]
             LOCAL_USER -> DesktopStrings["d_install_local_desc", "Installed in user directory via install-desktop.sh"]
             WINDOWS_INSTALLED -> DesktopStrings["d_install_win_installed_desc", "Installed on Windows via installer (.exe / .msi)"]
             WINDOWS_PORTABLE -> DesktopStrings["d_install_win_portable_desc", "Standalone portable Windows archive (extracted from .zip)"]
@@ -44,6 +67,7 @@ enum class InstallType {
             APPIMAGE -> DesktopStrings["d_uninstall_appimage_hint", "Simply delete the .AppImage file from your system."]
             DEB -> DesktopStrings["d_uninstall_deb_hint", "Run 'sudo apt remove bitchord' in the terminal."]
             RPM -> DesktopStrings["d_uninstall_rpm_hint", "Run 'sudo dnf remove bitchord' in the terminal."]
+            ARCH -> DesktopStrings["d_uninstall_arch_hint", "Run 'sudo pacman -R bitchord' in the terminal."]
             LOCAL_USER -> DesktopStrings["d_uninstall_local_hint", "Run 'scripts/uninstall-desktop.sh' from the project directory, or delete ~/.local/share/bitchord."]
             WINDOWS_INSTALLED -> DesktopStrings["d_uninstall_win_installed_hint", "Open Windows Settings > Apps > Installed apps, search for 'BitChord', and select Uninstall."]
             WINDOWS_PORTABLE -> DesktopStrings["d_uninstall_win_portable_hint", "Simply delete this BitChord folder. No registry residue remains."]
@@ -63,7 +87,7 @@ internal object DesktopSystemInfo {
     val javaVersion: String = System.getProperty("java.version").orEmpty()
     val javaVendor: String = System.getProperty("java.vendor").orEmpty()
     val appVersion: String = DesktopUpdateChecker.currentVersion
-    const val BASE_UPSTREAM_VERSION = "1.9.1"
+    const val BASE_UPSTREAM_VERSION = "1.10.1"
 
     val repoUrl: String = "https://github.com/efzynx/BitChord-Desktop"
 
@@ -215,10 +239,16 @@ internal object DesktopSystemInfo {
             val progFiles = System.getenv("ProgramFiles").orEmpty()
             val progFilesX86 = System.getenv("ProgramFiles(x86)").orEmpty()
             val localAppData = System.getenv("LOCALAPPDATA").orEmpty()
+            val appRootDir = File(appPath).parentFile?.parentFile
+            val hasCustomInstallerLayout = appRootDir != null && (
+                File(appRootDir, "unins000.exe").isFile ||
+                    (File(appRootDir, "BitChord.exe").isFile && File(appRootDir, "runtime").isDirectory)
+                )
             when {
                 (progFiles.isNotBlank() && appPath.contains(progFiles, ignoreCase = true)) ||
                     (progFilesX86.isNotBlank() && appPath.contains(progFilesX86, ignoreCase = true)) ||
-                    (localAppData.isNotBlank() && appPath.contains("$localAppData\\Programs", ignoreCase = true)) -> {
+                    (localAppData.isNotBlank() && appPath.contains("$localAppData\\Programs", ignoreCase = true)) ||
+                    hasCustomInstallerLayout -> {
                     InstallType.WINDOWS_INSTALLED
                 }
                 appPath.contains("build\\classes") || appPath.contains("build\\libs") -> {
@@ -230,15 +260,49 @@ internal object DesktopSystemInfo {
             }
         } else if (DesktopPlatform.isLinux) {
             val userHome = System.getProperty("user.home").orEmpty()
-            when {
-                File("/var/lib/dpkg/info/bitchord.list").isFile -> InstallType.DEB
-                appPath.contains("$userHome/.local/share/bitchord") -> InstallType.LOCAL_USER
-                appPath.contains("/usr/") || appPath.contains("/opt/") -> InstallType.STANDALONE
-                appPath.contains("build/classes") || appPath.contains("build/libs") -> InstallType.DEV
-                else -> InstallType.STANDALONE
-            }
+            detectLinuxInstallType(
+                appPath = appPath,
+                userHome = userHome,
+                hasDpkgRecord = File("/var/lib/dpkg/info/bitchord.list").isFile,
+                hasArchPacmanRecord = hasPacmanPackageDir(File("/var/lib/pacman/local")),
+                hasRpmRecord = isRpmBitchordInstalled(appPath),
+            )
         } else {
             InstallType.STANDALONE
         }
+    }
+
+    internal fun detectLinuxInstallType(
+        appPath: String,
+        userHome: String,
+        hasDpkgRecord: Boolean,
+        hasArchPacmanRecord: Boolean,
+        hasRpmRecord: Boolean,
+    ): InstallType = when {
+        hasDpkgRecord -> InstallType.DEB
+        hasArchPacmanRecord -> InstallType.ARCH
+        hasRpmRecord -> InstallType.RPM
+        appPath.contains("$userHome/.local/share/bitchord") -> InstallType.LOCAL_USER
+        appPath.contains("/usr/") || appPath.contains("/opt/") -> InstallType.STANDALONE
+        appPath.contains("build/classes") || appPath.contains("build/libs") -> InstallType.DEV
+        else -> InstallType.STANDALONE
+    }
+
+    internal fun hasPacmanPackageDir(pacmanLocalDir: File): Boolean =
+        pacmanLocalDir.isDirectory &&
+            pacmanLocalDir.listFiles()?.any { entry ->
+                entry.isDirectory && (entry.name.startsWith("bitchord-") || entry.name.startsWith("bitchord-desktop"))
+            } == true
+
+    private fun isRpmBitchordInstalled(appPath: String): Boolean {
+        if (!appPath.contains("/opt/") && !appPath.contains("/usr/")) return false
+        val rpmBin = listOf("/usr/bin/rpm", "/bin/rpm").firstOrNull { File(it).canExecute() } ?: return false
+        return runCatching {
+            val proc = ProcessBuilder(rpmBin, "-q", "bitchord")
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            proc.waitFor() == 0
+        }.getOrDefault(false)
     }
 }

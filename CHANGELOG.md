@@ -4,6 +4,44 @@ All notable changes to **BitChord Desktop** will be documented in this file.
 
 ---
 
+## [1.10.1] - 2026-11-29
+
+BitChord Desktop v1.10.1 is now fully synced with upstream BitChord v1.10.1 and introduces over 20 new features, visual enhancements, audio tools, and reliability fixes — including Apple-style Liquid Glass and Light Mode, Music Video mode, Bit-Perfect audio, an Audio Spectrum Checker, Radio stations, Google Drive backups, official Linux package repositories, and an improved Windows installer.
+
+### What's New
+- **Liquid Glass Visuals:** Added Apple-inspired frosted Liquid Glass effects with a quick on/off toggle in Settings.
+- **Light Mode & Theme Options:** Added full Light Mode alongside Dark Mode and automatic System theme matching.
+- **Flat Ambient Glow:** Added an adaptive background glow colored smoothly to match your current album artwork.
+- **Music Video Mode:** Switch directly between audio playback and music videos, with smart quality adjustment and auto-hidden lyrics while watching.
+- **Bit-Perfect Audio:** Added Bit-Perfect playback mode so supported external audio devices receive clean, untouched sound.
+- **Audio Spectrum Checker & Lossless Compare:** Visually inspect audio frequencies and compare Lossless vs. Hi-Res playback right inside the app.
+- **Smart Audio Alignment:** Enjoy smoother beat matching and seamless transitions between songs.
+- **Radio Stations:** Browse and listen to live Radio stations directly from BitChord Desktop.
+- **Google Drive Backup & Restore:** Back up your library and settings manually or automatically to Google Drive with snapshot history and multi-device sync support.
+- **Share Replay:** Create and share stylized Replay listening recap cards.
+- **Performance Mode:** Added a High Performance mode for smoother scrolling and steadier pacing on high-refresh-rate displays.
+- **Animation & Blend Controls:** Added dedicated toggles to reduce animations and turn off color blending effects.
+- **Hide Player Lyrics Preview:** Added a button in the main player to quickly hide or show lyrics while listening.
+- **Two-Finger Back Gesture Toggle:** Added a toggle in Settings to enable or disable the two-finger swipe-right back gesture.
+- **Official Linux Repositories & Arch Package:** Install and auto-update BitChord through `APT` (Debian/Ubuntu), `DNF` (Fedora/RHEL), `AUR` (`paru`/`yay`), or standalone Arch packages.
+
+### Improvements & Optimizations
+- **Redesigned Settings Menu:** Reorganized Settings into clean, mobile-inspired categories so options are faster to find.
+- **Refreshed Local Music Experience:** Cleaner Local Music layout with dedicated local playlists and folder browsing.
+- **Smoother Motion & Animations:** Polished transition curves and reduced visual stutter across playback, navigation, and popups.
+- **Flexible Windows Setup Installer:** Added support for choosing a custom installation folder and cleanly replacing older versions during updates.
+- **Synced with Upstream BitChord v1.10.1:** Fully synchronized with upstream BitChord v1.10.1, updating core playback stability, in-app base sync version info, and lyrics sources (LRCLIB, BetterLyrics, KuGou, YouTube Captions).
+- **Refreshed Web Portal:** Added automatic latest stable changelog display, Linux distro install guides, and a new browser tab icon on the website.
+
+### Bug Fixes
+- **Single Window Launch:** Fixed a bug where launching the app again could open multiple duplicate windows instead of bringing back the active window.
+- **Clean App Updates:** Fixed issues where updating BitChord on Windows and Linux failed to cleanly overwrite the previous installation.
+- **Local Music Cover Art:** Fixed missing album cover artwork when playing tracks from your local music folder.
+- **Local Artist & Album Detection:** Fixed inconsistent artist and album grouping in the Local Music library.
+- **Listen Together & Privacy Reliability:** Fixed reconnection reliability in Listen Together rooms and ensured personal tokens are never written to app logs.
+
+---
+
 ## [1.10.0] - 2026-11-24
 
 BitChord Desktop v1.10.0 is a major milestone release that synchronizes with upstream BitChord 1.10, introduces a redesigned Listen Together party system with zero-setup Quick Party mode, animated artist banners, Best Part scrubber highlights, and enhanced playlist management alongside significant stability and performance optimizations.

@@ -490,6 +490,78 @@
 
     .empty-note { font-size: 14px; color: var(--ink-soft); line-height: 1.5; }
     .empty-note a { color: var(--ink); }
+    .distro-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .distro-tab {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,.1);
+      background: rgba(255,255,255,.04);
+      color: var(--ink-soft);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: background .18s ease, color .18s ease, border-color .18s ease;
+    }
+    .distro-tab:hover { background: rgba(255,255,255,.1); color: var(--ink); }
+    .distro-tab.active {
+      background: var(--accent);
+      border-color: rgba(255,255,255,.22);
+      color: #fff;
+      box-shadow: 0 4px 12px var(--accent-glow);
+    }
+    .cmd-box {
+      border-radius: var(--radius-md);
+      background: rgba(6, 7, 11, 0.72);
+      border: 1px solid rgba(255,255,255,.1);
+      overflow: hidden;
+    }
+    .cmd-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 14px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      font-size: 12.5px;
+      color: var(--ink-faint);
+    }
+    .cmd-copy {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.07);
+      color: var(--ink);
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: background .18s ease, border-color .18s ease;
+    }
+    .cmd-copy:hover { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.24); }
+    .cmd-pre {
+      margin: 0;
+      padding: 12px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: #eef1f8;
+      overflow-x: auto;
+      white-space: pre;
+    }
+    .portable-subnote {
+      margin-top: 8px;
+      font-size: 12.5px;
+      color: var(--ink-faint);
+      line-height: 1.45;
+    }
+    .portable-subnote a { color: var(--ink-soft); text-underline-offset: 3px; }
     .loading-row {
       height: 48px;
       border-radius: var(--radius-md);
@@ -837,7 +909,7 @@
       <a href="#fitur" data-i18n="nav_features">Features</a>
       <a href="#unduh" data-i18n="nav_download">Download</a>
       <a href="#changelog" data-i18n="nav_changelog">Changelog</a>
-      <a href="#instal" data-i18n="nav_install">Install</a>
+      <a href="#instal" data-i18n="nav_install">Manual</a>
       <a href="https://github.com/efzynx/BitChord-Desktop/blob/main/DESKTOP.md" target="_blank" rel="noopener" data-i18n="nav_guide">Guide</a>
       <a href="https://github.com/efzynx/BitChord-Desktop" target="_blank" rel="noopener">GitHub</a>
 
@@ -897,10 +969,35 @@
             </div>
             <div>
               <h3>Linux</h3>
-              <p class="small" data-i18n="platform_linux_sub">AppImage, DEB, RPM, or Tar.gz</p>
+              <p class="small" data-i18n="platform_linux_sub">APT, DNF, AUR (paru/yay), or AppImage</p>
             </div>
           </div>
-          <div class="file-list" data-list="linux"><div class="loading-row"></div></div>
+
+          <div class="distro-tabs" role="tablist" aria-label="Linux distribution installer">
+            <button type="button" class="distro-tab active" data-distro-tab="apt" role="tab" aria-selected="true">Ubuntu / Debian</button>
+            <button type="button" class="distro-tab" data-distro-tab="dnf" role="tab" aria-selected="false">Fedora / RHEL</button>
+            <button type="button" class="distro-tab" data-distro-tab="aur" role="tab" aria-selected="false">Arch / AUR</button>
+            <button type="button" class="distro-tab" data-distro-tab="portable" role="tab" aria-selected="false" data-i18n="linux_tab_portable">Portable</button>
+          </div>
+
+          <div id="linux-cmd-panel">
+            <div class="cmd-box">
+              <div class="cmd-head">
+                <span id="linux-cmd-title">APT Repository (Ubuntu / Debian / Mint)</span>
+                <button type="button" class="cmd-copy" id="linux-cmd-copy" data-i18n="linux_copy">Copy</button>
+              </div>
+              <pre class="cmd-pre" id="linux-cmd-code"></pre>
+            </div>
+            <p class="portable-subnote" data-i18n="linux_repo_hint">Signed packages with automatic updates via your system package manager.</p>
+          </div>
+
+          <div id="linux-portable-panel" hidden>
+            <div class="file-list" data-list="linux"><div class="loading-row"></div></div>
+            <p class="portable-subnote">
+              <span data-i18n="linux_portable_fallback">Need offline .deb, .rpm, or .pkg.tar.zst archives?</span>
+              <a href="https://github.com/efzynx/BitChord-Desktop/releases" target="_blank" rel="noopener" data-i18n="all_releases_link">View all releases on GitHub</a>.
+            </p>
+          </div>
         </article>
 
         <article class="platform glass" data-os="win" data-badge-text="Your Device">
@@ -964,7 +1061,7 @@
           </div>
           <div>
             <h3 data-i18n="feat_lyrics_title">Synchronized Lyrics & Motion Canvas</h3>
-            <p data-i18n="feat_lyrics_desc">Frame-rate accurate syllable-by-syllable synchronized lyrics (LRCLIB, Musixmatch, YouTube) paired with smooth, low-CPU Apple Music motion canvas artwork.</p>
+            <p data-i18n="feat_lyrics_desc">Frame-rate accurate syllable-by-syllable synchronized lyrics (LRCLIB, BetterLyrics, YouTube) paired with smooth, low-CPU Apple Music motion canvas artwork.</p>
           </div>
         </div>
 
@@ -991,24 +1088,27 @@
     </section>
 
     <section id="instal">
-      <h2 data-i18n="install_title">Installation guide</h2>
-      <p class="lede" data-i18n="install_lede">Follow the steps for your operating system. Up and running in seconds.</p>
+      <h2 data-i18n="install_title">Manual installation guide</h2>
+      <p class="lede" data-i18n="install_lede">Download offline package archives or portable binaries from GitHub Releases if you prefer installing without a repository.</p>
 
       <div class="guide" style="margin-top: 40px;">
         <details class="guide-item glass" open>
           <summary>Linux</summary>
           <div class="guide-body">
-            <p><strong data-i18n="install_linux_appimage_title">Universal AppImage (Recommended):</strong> <span data-i18n="install_linux_appimage_desc">Make executable with chmod +x and run directly:</span>
-              <br/><code>chmod +x BitChord-*-x86_64.AppImage && ./BitChord-*-x86_64.AppImage</code>
+            <p><strong data-i18n="install_linux_deb_title">Debian / Ubuntu (.deb):</strong> <span data-i18n="install_linux_deb_desc">Download bitchord_*.deb from GitHub Releases, then install manually:</span>
+              <br/><code>sudo apt install ./bitchord_*.deb</code>
             </p>
-            <p><strong data-i18n="install_linux_deb_title">Debian / Ubuntu / Mint (.deb):</strong> <span data-i18n="install_linux_deb_desc">Install native package via terminal:</span>
-              <br/><code>sudo apt install ./bitchord_*_amd64.deb</code>
+            <p><strong data-i18n="install_linux_rpm_title">Fedora / RHEL (.rpm):</strong> <span data-i18n="install_linux_rpm_desc">Download bitchord-*.rpm from GitHub Releases, then install manually:</span>
+              <br/><code>sudo dnf install ./bitchord-*.rpm</code>
             </p>
-            <p><strong data-i18n="install_linux_rpm_title">Fedora / RHEL / openSUSE (.rpm):</strong> <span data-i18n="install_linux_rpm_desc">Install RPM package:</span>
-              <br/><code>sudo dnf install ./bitchord-*.x86_64.rpm</code>
+            <p><strong data-i18n="install_linux_arch_title">Arch Linux (.pkg.tar.zst):</strong> <span data-i18n="install_linux_arch_desc">Download bitchord-*-x86_64.pkg.tar.zst from GitHub Releases, then install manually:</span>
+              <br/><code>sudo pacman -U bitchord-*-x86_64.pkg.tar.zst</code>
             </p>
-            <p><strong data-i18n="install_linux_tar_title">Portable Tar.gz:</strong> <span data-i18n="install_linux_tar_desc">Extract archive and launch directly:</span>
-              <br/><code>./BitChord/bin/BitChord</code> <span data-i18n="install_linux_tar_or">or register desktop launcher via</span> <code>./scripts/install-desktop.sh</code>
+            <p><strong data-i18n="install_linux_appimage_title">Universal AppImage:</strong> <span data-i18n="install_linux_appimage_desc">Download BitChord-*-x86_64.AppImage, make it executable, and run:</span>
+              <br/><code>chmod +x BitChord-*-x86_64.AppImage &amp;&amp; ./BitChord-*-x86_64.AppImage</code>
+            </p>
+            <p><strong data-i18n="install_linux_targz_title">Portable Tar.gz:</strong> <span data-i18n="install_linux_targz_desc">Extract the tarball and run the application binary directly:</span>
+              <br/><code>tar -xzf BitChord-*-linux-x64.tar.gz &amp;&amp; ./BitChord/bin/BitChord</code>
             </p>
           </div>
         </details>
@@ -1080,7 +1180,7 @@
           nav_features: "Fitur",
           nav_download: "Unduh",
           nav_changelog: "Catatan Rilis",
-          nav_install: "Instal",
+          nav_install: "Manual",
           nav_guide: "Panduan",
           nav_cta: "Unduh",
           hero_sub: "Pemutar musik modern untuk Linux & Windows.",
@@ -1091,8 +1191,13 @@
           download_title: "Unduh BitChord Desktop",
           download_lede: "Pilih installer berdasarkan sistem operasi.",
           current_device: "Perangkatmu",
-          platform_linux_sub: "AppImage, DEB, RPM, atau Tar.gz",
+          platform_linux_sub: "APT, DNF, AUR (paru/yay), atau AppImage",
           platform_win_sub: "Setup EXE, MSI, atau Portable ZIP",
+          linux_tab_portable: "Portable",
+          linux_copy: "Salin",
+          linux_copied: "Tersalin",
+          linux_repo_hint: "Paket bertandatangan GPG dengan pembaruan otomatis melalui package manager sistem.",
+          linux_portable_fallback: "Butuh file .deb, .rpm, atau .pkg.tar.zst secara manual?",
           all_releases_text: "Mencari catatan rilis lengkap atau berkas checksum?",
           all_releases_link: "Lihat semua rilis di GitHub",
           features_title: "Didesain untuk dengar.",
@@ -1104,22 +1209,23 @@
           feat_party_title: "Listen Together (Mode Pesta)",
           feat_party_desc: "Dengarkan musik bersama teman secara sinkron. Dukungan instan server cloud bawaan, VPS kustom, atau Quick Tunnel Cloudflare lokal satu klik tanpa port forwarding.",
           feat_lyrics_title: "Lirik Tersinkronisasi & Artwork Bergerak",
-          feat_lyrics_desc: "Tampilan lirik kata per kata yang akurat (LRCLIB, Musixmatch, YouTube) disertai animasi Apple Music motion canvas banner yang dirender hemat CPU.",
+          feat_lyrics_desc: "Tampilan lirik kata per kata yang akurat (LRCLIB, BetterLyrics, YouTube) disertai animasi Apple Music motion canvas banner yang dirender hemat CPU.",
           feat_os_title: "Integrasi Media OS & Discord RPC",
           feat_os_desc: "Dukungan penuh Linux MPRIS D-Bus dan Windows SMTC (volume overlay & lock screen), serta Discord Rich Presence lokal melalui IPC tanpa bot token.",
           feat_automix_title: "DJ Automix & Pustaka Lokal",
           feat_automix_desc: "Transisi antarlagu yang mulus dengan analisis tempo dan ketukan bertenaga Aubio & ONNX, serta monitoring direktori lagu lokal real-time.",
-          install_title: "Cara instal",
-          install_lede: "Ikuti langkah sesuai sistem operasimu. Siap digunakan dalam hitungan detik.",
-          install_linux_appimage_title: "Universal AppImage (Direkomendasikan):",
-          install_linux_appimage_desc: "Beri izin eksekusi lalu jalankan langsung:",
-          install_linux_deb_title: "Debian / Ubuntu / Mint (.deb):",
-          install_linux_deb_desc: "Pasang paket native melalui terminal:",
-          install_linux_rpm_title: "Fedora / RHEL / openSUSE (.rpm):",
-          install_linux_rpm_desc: "Pasang paket RPM:",
-          install_linux_tar_title: "Portable Tar.gz:",
-          install_linux_tar_desc: "Ekstrak arsip lalu jalankan skrip integrasi:",
-          install_linux_tar_or: "atau daftarkan launcher desktop via",
+          install_title: "Panduan instalasi manual",
+          install_lede: "Unduh arsip paket offline atau biner portabel dari GitHub Releases jika ingin memasang secara manual tanpa repositori.",
+          install_linux_deb_title: "Debian / Ubuntu (.deb):",
+          install_linux_deb_desc: "Unduh bitchord_*.deb dari GitHub Releases, lalu pasang secara manual:",
+          install_linux_rpm_title: "Fedora / RHEL (.rpm):",
+          install_linux_rpm_desc: "Unduh bitchord-*.rpm dari GitHub Releases, lalu pasang secara manual:",
+          install_linux_arch_title: "Arch Linux (.pkg.tar.zst):",
+          install_linux_arch_desc: "Unduh bitchord-*-x86_64.pkg.tar.zst dari GitHub Releases, lalu pasang secara manual:",
+          install_linux_appimage_title: "Universal AppImage:",
+          install_linux_appimage_desc: "Unduh BitChord-*-x86_64.AppImage, beri izin eksekusi, lalu jalankan:",
+          install_linux_targz_title: "Portable Tar.gz:",
+          install_linux_targz_desc: "Ekstrak arsip tar.gz lalu jalankan biner aplikasi secara langsung:",
           install_win_exe_title: "Setup Installer EXE (Direkomendasikan):",
           install_win_exe_desc: "Jalankan BitChord-*.exe untuk memasang aplikasi dengan pintasan Start Menu dan Desktop otomatis. Runtime Java sudah terintegrasi penuh.",
           install_win_msi_title: "Windows MSI Installer:",
@@ -1137,6 +1243,7 @@
           dynamic_downloads: " unduhan · ",
           dynamic_license: "Gratis & GPLv3",
           dynamic_download_for: "Unduh untuk ",
+          dynamic_install_linux: "Pasang di Linux",
           dynamic_download_fallback: "Unduh BitChord (",
           dynamic_empty_note: "Belum ada paket resmi untuk platform ini di rilis stabil terbaru. ",
           dynamic_empty_link: "Cek riwayat rilis di GitHub",
@@ -1157,7 +1264,7 @@
           nav_features: "Features",
           nav_download: "Download",
           nav_changelog: "Changelog",
-          nav_install: "Install",
+          nav_install: "Manual",
           nav_guide: "Guide",
           nav_cta: "Download",
           hero_sub: "A modern music player for Linux & Windows.",
@@ -1168,8 +1275,13 @@
           download_title: "Download BitChord Desktop",
           download_lede: "Choose the installer for your operating system.",
           current_device: "Your Device",
-          platform_linux_sub: "AppImage, DEB, RPM, or Tar.gz",
+          platform_linux_sub: "APT, DNF, AUR (paru/yay), or AppImage",
           platform_win_sub: "Setup EXE, MSI, or Portable ZIP",
+          linux_tab_portable: "Portable",
+          linux_copy: "Copy",
+          linux_copied: "Copied",
+          linux_repo_hint: "Signed packages with automatic updates via your system package manager.",
+          linux_portable_fallback: "Need offline .deb, .rpm, or .pkg.tar.zst archives?",
           all_releases_text: "Looking for complete release notes or checksum files?",
           all_releases_link: "View all releases on GitHub",
           features_title: "Engineered for listening.",
@@ -1181,22 +1293,23 @@
           feat_party_title: "Listen Together (Party Mode)",
           feat_party_desc: "Synchronize playback with friends worldwide in real-time. Instant connection via built-in cloud server, self-hosted VPS, or local one-click Cloudflare Quick Tunnel.",
           feat_lyrics_title: "Synchronized Lyrics & Motion Canvas",
-          feat_lyrics_desc: "Frame-rate accurate syllable-by-syllable synchronized lyrics (LRCLIB, Musixmatch, YouTube) paired with smooth, low-CPU Apple Music motion canvas artwork.",
+          feat_lyrics_desc: "Frame-rate accurate syllable-by-syllable synchronized lyrics (LRCLIB, BetterLyrics, YouTube) paired with smooth, low-CPU Apple Music motion canvas artwork.",
           feat_os_title: "Native OS Integration & Discord RPC",
           feat_os_desc: "Full Linux MPRIS D-Bus and Windows SMTC support across volume overlays and lock screens, plus zero-config local Discord Rich Presence via IPC.",
           feat_automix_title: "DJ Automix & Local Library",
           feat_automix_desc: "Seamless track transitions with beat and tempo matching powered by Aubio and ONNX neural analysis models, alongside real-time local audio directory watching.",
-          install_title: "Installation guide",
-          install_lede: "Follow the steps for your operating system. Up and running in seconds.",
-          install_linux_appimage_title: "Universal AppImage (Recommended):",
-          install_linux_appimage_desc: "Make executable with chmod +x and run directly:",
-          install_linux_deb_title: "Debian / Ubuntu / Mint (.deb):",
-          install_linux_deb_desc: "Install native package via terminal:",
-          install_linux_rpm_title: "Fedora / RHEL / openSUSE (.rpm):",
-          install_linux_rpm_desc: "Install RPM package:",
-          install_linux_tar_title: "Portable Tar.gz:",
-          install_linux_tar_desc: "Extract archive and launch directly:",
-          install_linux_tar_or: "or register desktop launcher via",
+          install_title: "Manual installation guide",
+          install_lede: "Download offline package archives or portable binaries from GitHub Releases if you prefer installing without a repository.",
+          install_linux_deb_title: "Debian / Ubuntu (.deb):",
+          install_linux_deb_desc: "Download bitchord_*.deb from GitHub Releases, then install manually:",
+          install_linux_rpm_title: "Fedora / RHEL (.rpm):",
+          install_linux_rpm_desc: "Download bitchord-*.rpm from GitHub Releases, then install manually:",
+          install_linux_arch_title: "Arch Linux (.pkg.tar.zst):",
+          install_linux_arch_desc: "Download bitchord-*-x86_64.pkg.tar.zst from GitHub Releases, then install manually:",
+          install_linux_appimage_title: "Universal AppImage:",
+          install_linux_appimage_desc: "Download BitChord-*-x86_64.AppImage, make it executable, and run:",
+          install_linux_targz_title: "Portable Tar.gz:",
+          install_linux_targz_desc: "Extract the tarball and run the application binary directly:",
           install_win_exe_title: "Setup Installer EXE (Recommended):",
           install_win_exe_desc: "Run BitChord-*.exe to install with automatic Start Menu and Desktop shortcuts. Java runtime is fully embedded.",
           install_win_msi_title: "Windows MSI Installer:",
@@ -1214,6 +1327,7 @@
           dynamic_downloads: " downloads · ",
           dynamic_license: "Free & GPLv3",
           dynamic_download_for: "Download for ",
+          dynamic_install_linux: "Install on Linux",
           dynamic_download_fallback: "Download BitChord (",
           dynamic_empty_note: "No official packages available for this platform in the latest stable release. ",
           dynamic_empty_link: "Check release history on GitHub",
@@ -1293,9 +1407,7 @@
       function classify(name) {
         const n = name.toLowerCase();
         if (n.endsWith(".appimage")) return { os: "linux", label: "Universal AppImage", ext: ".AppImage", order: 0 };
-        if (n.endsWith(".deb")) return { os: "linux", label: "Debian / Ubuntu", ext: ".deb", order: 1 };
-        if (n.endsWith(".rpm")) return { os: "linux", label: "Fedora / RPM", ext: ".rpm", order: 2 };
-        if (n.endsWith(".tar.gz") && /linux/.test(n)) return { os: "linux", label: "Portable Tarball", ext: ".tar.gz", order: 3 };
+        if (n.endsWith(".tar.gz") && /linux/.test(n)) return { os: "linux", label: "Portable Tarball", ext: ".tar.gz", order: 1 };
 
         if (n.endsWith("setup.exe")) return { os: "win", label: "Setup Installer", ext: ".exe", order: 0 };
         if (n.endsWith(".exe")) return { os: "win", label: "Setup Installer", ext: ".exe", order: 0 };
@@ -1389,9 +1501,12 @@
         const metaText = dict.dynamic_version_prefix + version + " · " + (totalDownloads > 0 ? totalDownloads.toLocaleString() + dict.dynamic_downloads : "") + dict.dynamic_license;
         heroMeta.textContent = metaText;
 
-        if (currentItems.length) {
+        if (current === "linux") {
+          hero.href = "#unduh";
+          heroLabel.textContent = dict.dynamic_install_linux;
+        } else if (current === "win" && currentItems.length) {
           hero.href = currentItems[0].asset.browser_download_url;
-          heroLabel.textContent = dict.dynamic_download_for + ({ win: "Windows", linux: "Linux" })[current];
+          heroLabel.textContent = dict.dynamic_download_for + "Windows";
         } else {
           hero.href = "#unduh";
           heroLabel.textContent = dict.dynamic_download_fallback + version + ")";
@@ -1719,6 +1834,91 @@
           setFallback();
         }
       }
+
+      /* ---------- Inisialisasi Tab Installer Linux & Tombol Salin ---------- */
+      const linuxDistroConfigs = {
+        apt: {
+          title: "APT Repository (Ubuntu / Debian / Mint / Pop!_OS)",
+          cmd: [
+            "curl -fsSL https://pkg-bitchord.efzyn.my.id/KEY.gpg | sudo gpg --dearmor -o /usr/share/keyrings/bitchord-desktop.gpg",
+            'echo "deb [arch=amd64 signed-by=/usr/share/keyrings/bitchord-desktop.gpg] https://pkg-bitchord.efzyn.my.id stable main" | sudo tee /etc/apt/sources.list.d/bitchord-desktop.list',
+            "sudo apt update && sudo apt install bitchord"
+          ].join("\n")
+        },
+        dnf: {
+          title: "DNF Repository (Fedora / RHEL / openSUSE)",
+          cmd: [
+            "sudo curl -fsSL https://pkg-bitchord.efzyn.my.id/bitchord.repo -o /etc/yum.repos.d/bitchord-desktop.repo",
+            "sudo dnf install bitchord"
+          ].join("\n")
+        },
+        aur: {
+          title: "AUR Package (Arch Linux / CachyOS / EndeavourOS / Manjaro)",
+          cmd: [
+            "paru -S bitchord-desktop-bin",
+            "# or: yay -S bitchord-desktop-bin"
+          ].join("\n")
+        }
+      };
+
+      let activeDistroTab = "apt";
+      const linuxCmdPanel = document.getElementById("linux-cmd-panel");
+      const linuxPortablePanel = document.getElementById("linux-portable-panel");
+      const linuxCmdTitle = document.getElementById("linux-cmd-title");
+      const linuxCmdCode = document.getElementById("linux-cmd-code");
+      const linuxCmdCopy = document.getElementById("linux-cmd-copy");
+
+      function selectLinuxDistro(tab) {
+        activeDistroTab = tab;
+        document.querySelectorAll("[data-distro-tab]").forEach(btn => {
+          const selected = btn.getAttribute("data-distro-tab") === tab;
+          btn.classList.toggle("active", selected);
+          btn.setAttribute("aria-selected", selected ? "true" : "false");
+        });
+        if (tab === "portable") {
+          linuxCmdPanel.hidden = true;
+          linuxPortablePanel.hidden = false;
+        } else {
+          const cfg = linuxDistroConfigs[tab] || linuxDistroConfigs.apt;
+          linuxCmdTitle.textContent = cfg.title;
+          linuxCmdCode.textContent = cfg.cmd;
+          linuxCmdPanel.hidden = false;
+          linuxPortablePanel.hidden = true;
+          const dict = translations[currentLang] || translations.en;
+          linuxCmdCopy.textContent = dict.linux_copy;
+        }
+      }
+
+      document.querySelectorAll("[data-distro-tab]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const tab = btn.getAttribute("data-distro-tab");
+          if (tab) selectLinuxDistro(tab);
+        });
+      });
+
+      if (linuxCmdCopy) {
+        linuxCmdCopy.addEventListener("click", async () => {
+          const dict = translations[currentLang] || translations.en;
+          const text = linuxCmdCode.textContent || "";
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch (_) {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            ta.remove();
+          }
+          linuxCmdCopy.textContent = dict.linux_copied;
+          setTimeout(() => {
+            const d = translations[currentLang] || translations.en;
+            linuxCmdCopy.textContent = d.linux_copy;
+          }, 1600);
+        });
+      }
+
+      selectLinuxDistro(activeDistroTab);
 
       /* ---------- Inisialisasi Language Switcher Listener ---------- */
       document.querySelectorAll("[data-lang-btn]").forEach(btn => {

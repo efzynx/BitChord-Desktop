@@ -1,5 +1,6 @@
 package com.music.bitchord.desktop
 
+import com.music.bitchord.data.TrackLog
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
@@ -23,7 +24,8 @@ internal object DesktopTrackLog {
     }
 
     fun log(line: String) {
-        val stamped = "${LocalTime.now().format(clock)}  $line"
+        val safe = TrackLog.redact(line)
+        val stamped = "${LocalTime.now().format(clock)}  $safe"
         println("BitChord: $stamped")
         val target = file ?: return
         runCatching {

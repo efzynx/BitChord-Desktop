@@ -28,6 +28,7 @@ class DesktopLyricsSourceOrderTest {
         val names = DesktopLyricsClient.sources.map { it.name }
         assertEquals(LyricsSource.offered.map { it.label }, names)
         assertTrue(names.all { lyricsSourceNamed(it) != null })
+        assertTrue(names.none { it.contains("Musixmatch", ignoreCase = true) || it.contains("PaxSenix", ignoreCase = true) })
         // The unsynced fallback is last by definition.
         assertEquals("Genius", names.last())
     }

@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit
  * sends none.
  */
 internal object DesktopDownloadHttp {
-    val client: OkHttpClient = Http.client.newBuilder()
+    val client: OkHttpClient = Http.transportClient.newBuilder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
