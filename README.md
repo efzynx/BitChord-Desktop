@@ -126,7 +126,7 @@ The architectural reconstruction, desktop porting, C++/FFmpeg optimizations, bug
 - **MPRIS D-Bus Specification**: Native integration with `org.mpris.MediaPlayer2` and `org.mpris.MediaPlayer2.Player`. Fully compatible with GNOME Media, KDE Plasma Media Player, `playerctl`, and lock screens.
 - **Hardware Multimedia Keys**: Global media key listeners for Play, Pause, Next, Previous, and Stop.
 - **FreeDesktop Standards**: Compliant `.desktop` launcher with context menu actions (Play/Pause, Next, Previous) and high-resolution vector icons.
-- **Production Packaging**: Universal **AppImage**, Debian/Ubuntu **DEB**, Fedora/RHEL **RPM**, and standalone portable tarballs.
+- **Production Packaging**: Universal **AppImage**, Debian/Ubuntu **DEB**, Fedora/RHEL **RPM**, Arch Linux **pkg.tar.zst**, official **APT / DNF / AUR** repositories, and standalone portable tarballs.
 - **One-Command User Installer**: Automated script via `scripts/install-desktop.sh` registering icons and launchers to `~/.local`.
 
 ### Windows Platform Integration
@@ -142,7 +142,7 @@ The architectural reconstruction, desktop porting, C++/FFmpeg optimizations, bug
 
 ## Download
 
-Prebuilt binary releases are available for direct download below, on the [**Official Web Portal**](https://efzynx.github.io/BitChord-Desktop/), and through the [**GitHub Releases**](https://github.com/efzynx/BitChord-Desktop/releases) page.
+Prebuilt binary releases are available for direct download below, on the [**Official Web Portal**](https://bitchord-desktop.efzyn.my.id/), and through the [**GitHub Releases**](https://github.com/efzynx/BitChord-Desktop/releases) page.
 
 | Platform | Package Format | Direct Download (Latest Stable) | Description |
 | :--- | :--- | :--- | :--- |
@@ -155,7 +155,28 @@ Prebuilt binary releases are available for direct download below, on the [**Offi
 | **Windows** | **ZIP (Portable)** | [**Download .zip**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.0/BitChord-1.10.0-windows-portable.zip) | Standalone portable archive with silent background runner (`BitChord.vbs`). |
 
 > [!TIP]
-> Visit the [**BitChord Web Portal**](https://efzynx.github.io/BitChord-Desktop/) for automatic OS detection and one-click downloads. For detailed installation instructions, distro-specific guides, and uninstallation steps, refer to the [**DESKTOP.md**](DESKTOP.md) guide.
+> Visit the [**BitChord Web Portal**](https://bitchord-desktop.efzyn.my.id/) for automatic OS detection and one-click downloads. For detailed installation instructions, distro-specific guides, and uninstallation steps, refer to the [**DESKTOP.md**](DESKTOP.md) guide.
+
+### Linux Package Repositories (APT, DNF, AUR)
+
+Stay up to date automatically through your distribution's package manager (repository portal: `https://pkg-bitchord.efzyn.my.id`):
+
+- **Debian / Ubuntu / Linux Mint / Pop!_OS (APT)**:
+  ```bash
+  curl -fsSL https://pkg-bitchord.efzyn.my.id/KEY.gpg | sudo gpg --dearmor -o /usr/share/keyrings/bitchord-desktop.gpg
+  echo "deb [arch=amd64 signed-by=/usr/share/keyrings/bitchord-desktop.gpg] https://pkg-bitchord.efzyn.my.id stable main" | sudo tee /etc/apt/sources.list.d/bitchord-desktop.list
+  sudo apt update && sudo apt install bitchord
+  ```
+- **Fedora / RHEL / openSUSE (DNF)**:
+  ```bash
+  sudo curl -fsSL https://pkg-bitchord.efzyn.my.id/bitchord.repo -o /etc/yum.repos.d/bitchord-desktop.repo
+  sudo dnf install bitchord
+  ```
+- **Arch Linux / CachyOS / EndeavourOS / Manjaro (AUR)**:
+  ```bash
+  yay -S bitchord-desktop-bin
+  # or: paru -S bitchord-desktop-bin
+  ```
 
 ---
 

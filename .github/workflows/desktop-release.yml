@@ -347,20 +347,24 @@ jobs:
 
           ### Highlights & Changelog
 
-          #### Upstream BitChord 1.10.1 Synchronization
-          - **AutoMix & Canvas Transitions**: Seamless track blending with organic artwork transitions, Spotify Canvas handling, mixing badges, and nested settings controls.
-          - **Enhanced Queue & Playlists**: Queue multi-select mode with bulk playlist actions, swipe gestures, undo snackbars, and automatic upcoming songs focus.
-          - **Timed Lyrics Synchronization**: Real-time line and syllable synchronization from YouTube Music, LRCLIB, BetterLyrics, and KuGou with extended glow feathering.
-          - **Security & Party Hardening**: Authenticated Listen Together rejoin tokens (`SEC-11`), WebDAV transport isolation, sensitive log redaction, and library/download improvements.
+          #### Appearance, Themes & Liquid Glass
+          - **Liquid Glass & Light Mode**: Apple-inspired Liquid Glass effects with a settings toggle, plus Light Mode and System theme support.
+          - **Adaptive Glow & Animation Controls**: Flat Ambient Glow matched to cover artwork, plus toggles to reduce animations and disable color blending.
+          - **High Performance Mode**: Display refresh-rate pacing and smoother UI motion across the player and navigation.
 
-          #### Desktop Enhancements & Fixes
-          - **Listen Together Overhaul**: Quick Party mode powered by dedicated VPS (`party.bitchord.my.id`) alongside local Cloudflare Quick Tunnel (`cloudflared`).
-          - **Animated Artist Banners**: High-definition HLS video banners for artist profile headers with user opt-in toggle.
-          - **Best Part Scrubber Highlights**: Visual markers for popular song segments directly on the scrubber timeline.
-          - **AutoMix Artwork Controls**: Fine-grained settings for mini-player art transitions and background canvas blending.
-          - **Playlist & Library Management**: Full support for renaming, deleting, and editing both local and account playlists from the sidebar.
-          - **Performance & Packaging**: Native Linux AppImage packaging task, Windows Haze blur stability fix, and reduced memory usage.
-          - **Static Web Portal**: Official GitHub Pages landing page with Apple Liquid Glass aesthetic, ambient glow, and dual-language switch.
+          #### Audio, Video & Radio
+          - **Bit-Perfect Audio & Smart Alignment**: Direct DAC audio passthrough and smooth beat/audio alignment during transitions.
+          - **Spectrum Checker & Lossless Compare**: Inspect audio frequencies and compare Lossless and Hi-Res playback.
+          - **Music Video Mode & Radio**: Switch between audio and music video playback with adaptive quality, browse Radio stations, hide player lyrics previews, and toggle back-navigation pointer gestures.
+
+          #### Settings, Local Music, Backup & Social
+          - **Redesigned Settings & Local Music**: Mobile-inspired grouped settings, cleaner Local Music UI, improved artist/album/artwork detection, plus local playlists and folders.
+          - **Google Drive Backup & Share Replay**: Automatic and manual cloud backups with multi-device snapshot history, plus shareable Replay posters.
+          - **Upstream BitChord 1.10.1 Sync**: Updated Listen Together party session security, log protection, and lyrics providers (`LRCLIB`, `BetterLyrics`, `KuGou`, YouTube Captions).
+
+          #### Installers, Linux Packages & Web Portal
+          - **Windows Setup & Single-Window Fix**: Custom-path Windows installer with automatic upgrade replacement, plus single-instance window protection.
+          - **Linux Native Packages & Repositories**: Native Arch packages (`.pkg.tar.zst`) alongside official `APT`, `DNF`, and `AUR` (`yay`/`paru`) repositories, plus live stable changelog and refreshed favicon on the web portal.
 
           ---
 
@@ -449,6 +453,7 @@ jobs:
           sed -i -E "s|releases/download/v[0-9]+\.[0-9]+\.[0-9]+/BitChord-[0-9]+\.[0-9]+\.[0-9]+-x86_64\.AppImage|releases/download/${{ env.TAG_NAME }}/BitChord-${{ env.VERSION }}-x86_64.AppImage|g" README.md
           sed -i -E "s|releases/download/v[0-9]+\.[0-9]+\.[0-9]+/bitchord_[0-9]+\.[0-9]+\.[0-9]+_amd64\.deb|releases/download/${{ env.TAG_NAME }}/bitchord_${{ env.VERSION }}_amd64.deb|g" README.md
           sed -i -E "s|releases/download/v[0-9]+\.[0-9]+\.[0-9]+/bitchord-[0-9]+\.[0-9]+\.[0-9]+\.x86_64\.rpm|releases/download/${{ env.TAG_NAME }}/bitchord-${{ env.VERSION }}.x86_64.rpm|g" README.md
+          sed -i -E "s|releases/download/v[0-9]+\.[0-9]+\.[0-9]+/bitchord-[0-9]+\.[0-9]+\.[0-9]+-1-x86_64\.pkg\.tar\.zst|releases/download/${{ env.TAG_NAME }}/bitchord-${{ env.VERSION }}-1-x86_64.pkg.tar.zst|g" README.md
           sed -i -E "s|releases/download/v[0-9]+\.[0-9]+\.[0-9]+/BitChord-[0-9]+\.[0-9]+\.[0-9]+-linux-x64\.tar\.gz|releases/download/${{ env.TAG_NAME }}/BitChord-${{ env.VERSION }}-linux-x64.tar.gz|g" README.md
           sed -i -E "s|releases/download/v[0-9]+\.[0-9]+\.[0-9]+/BitChord-[0-9]+\.[0-9]+\.[0-9]+\.exe|releases/download/${{ env.TAG_NAME }}/BitChord-${{ env.VERSION }}.exe|g" README.md
           sed -i -E "s|releases/download/v[0-9]+\.[0-9]+\.[0-9]+/BitChord-[0-9]+\.[0-9]+\.[0-9]+\.msi|releases/download/${{ env.TAG_NAME }}/BitChord-${{ env.VERSION }}.msi|g" README.md
