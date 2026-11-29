@@ -50,6 +50,7 @@ chmod 644 "$WORK/STAGE/usr/share/icons/hicolor/512x512/apps/bitchord.png"
 tar -C "$WORK/STAGE" -cf "$WORK/SOURCES/bitchord.tar" .
 
 cat > "$WORK/SPECS/bitchord.spec" <<EOF
+%define _rpmformat 4
 %define _binary_payload w6.xzdio
 %define debug_package %{nil}
 %global __os_install_post %{nil}

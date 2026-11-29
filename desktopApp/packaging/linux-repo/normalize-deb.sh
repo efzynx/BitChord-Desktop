@@ -29,11 +29,12 @@ dpkg-deb -R "$IN_DEB" "$WORK/pkg"
 CONTROL="$WORK/pkg/DEBIAN/control"
 [ -f "$CONTROL" ] || { echo "Missing DEBIAN/control inside $IN_DEB" >&2; exit 1; }
 
-python3 - "$CONTROL" "$DEB_VERSION" <<'PY'
-import pathlib, re, sys
+python3 - "$WORK/pkg" "$DEB_VERSION" <<'PY'
+import pathlib, sys
 
-control_path = pathlib.Path(sys.argv[1])
+pkg_dir = pathlib.Path(sys.argv[1])
 deb_ver = sys.argv[2]
+control_path = pkg_dir / "DEBIAN" / "control"
 lines = control_path.read_text(encoding="utf-8").splitlines()
 out = []
 saw_homepage = False
@@ -69,6 +70,24 @@ if not saw_homepage:
     out.append("Homepage: https://github.com/efzynx/BitChord-Desktop")
 
 control_path.write_text("\n".join(out) + "\n", encoding="utf-8")
+
+# Prevent dpkg postinst/prerm exit code 3 on headless/minimal systems lacking /usr/share/desktop-directories.
+for script_name in ("postinst", "prerm"):
+    script_path = pkg_dir / "DEBIAN" / script_name
+    if not script_path.is_file():
+        continue
+    updated = []
+    for line in script_path.read_text(encoding="utf-8").splitlines():
+        stripped = line.lstrip()
+        indent = line[: len(line) - len(stripped)]
+        if stripped.startswith("xdg-desktop-menu ") or stripped.startswith("xdg-icon-resource "):
+            if script_name == "postinst":
+                updated.append(f"{indent}mkdir -p /usr/share/desktop-directories 2>/dev/null || true")
+            updated.append(f"{line} || true" if "||" not in stripped else line)
+        else:
+            updated.append(line)
+    script_path.write_text("\n".join(updated) + "\n", encoding="utf-8")
+    script_path.chmod(0o755)
 PY
 
 # Inject /usr/bin/bitchord symlink if jpackage did not create one.

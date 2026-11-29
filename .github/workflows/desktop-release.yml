@@ -193,7 +193,12 @@ jobs:
           %__gpg /tmp/gpg-rpm-wrapper.sh
           %__gpg_check_password_cmd /bin/true
           EOF
-            rpmsign --addsign "dist/linux/bitchord-${{ env.VERSION }}.x86_64.rpm"
+            RPM_SIGN_FLAGS=""
+            if rpmsign --help 2>&1 | grep -q -- '--rpmv4'; then
+              RPM_SIGN_FLAGS="--rpmv4"
+            fi
+            rpmsign --addsign $RPM_SIGN_FLAGS "dist/linux/bitchord-${{ env.VERSION }}.x86_64.rpm"
+            rpm -Kv "dist/linux/bitchord-${{ env.VERSION }}.x86_64.rpm"
             rm -f /tmp/rpm-gpg-pass /tmp/gpg-rpm-wrapper.sh
           else
             echo "LINUX_PKG_GPG_PRIVATE_KEY_BASE64 or LINUX_PKG_GPG_KEY_ID not set; leaving RPM unsigned."

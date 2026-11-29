@@ -76,10 +76,16 @@ RPM_STAGE="$(mktemp -d)"
 RPM_DB_DIR="$(mktemp -d)"
 trap 'rm -rf "$DEB_STAGE" "$RPM_STAGE" "$RPM_DB_DIR"' EXIT
 
-# Verify GPG signature embedded in .rpm using an isolated RPM keystore (no root needed).
+# Verify GPG signature embedded in .rpm using an isolated RPM keystore (no root needed),
+# and ensure an RPM v4 RSA header signature is present for Fedora/RHEL/openSUSE RPM 4.x compatibility.
 rpm --dbpath "$RPM_DB_DIR" --initdb
 rpm --dbpath "$RPM_DB_DIR" --import "$REPO_DIR/KEY.gpg"
 rpm --dbpath "$RPM_DB_DIR" --checksig "$RPM_FILE"
+RSA_SIG="$(rpm --dbpath "$RPM_DB_DIR" -qp --qf '%{RSAHEADER:pgpsig}' "$RPM_FILE" 2>/dev/null || true)"
+if [ -z "$RSA_SIG" ] || [ "$RSA_SIG" = "(none)" ]; then
+    echo "ERROR: $RPM_FILE is missing an RPM v4 RSAHEADER signature required by Fedora/RHEL dnf." >&2
+    exit 1
+fi
 
 # --- APT metadata (dists/<channel>/main/binary-amd64) ---
 APT_DIST="$REPO_DIR/dists/$CHANNEL"
