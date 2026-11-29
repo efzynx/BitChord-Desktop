@@ -6,34 +6,39 @@ All notable changes to **BitChord Desktop** will be documented in this file.
 
 ## [1.10.1] - 2026-11-29
 
-BitChord Desktop v1.10.1 brings a major visual, audio, and packaging upgrade synced with upstream BitChord 1.10.1 — featuring Apple-inspired Liquid Glass, Light Mode, Music Video playback, Bit-Perfect DAC output, an Audio Spectrum Checker, Radio stations, Google Drive cloud backups, a custom-path Windows Setup installer, and official Linux package repositories for APT, DNF, and AUR.
+BitChord Desktop v1.10.1 is now fully synced with upstream BitChord v1.10.1 and introduces over 20 new features, visual enhancements, audio tools, and reliability fixes — including Apple-style Liquid Glass and Light Mode, Music Video mode, Bit-Perfect audio, an Audio Spectrum Checker, Radio stations, Google Drive backups, official Linux package repositories, and an improved Windows installer.
 
-### What's New & Highlights
+### What's New
+- **Liquid Glass Visuals:** Added Apple-inspired frosted Liquid Glass effects with a quick on/off toggle in Settings.
+- **Light Mode & Theme Options:** Added full Light Mode alongside Dark Mode and automatic System theme matching.
+- **Flat Ambient Glow:** Added an adaptive background glow colored smoothly to match your current album artwork.
+- **Music Video Mode:** Switch directly between audio playback and music videos, with smart quality adjustment and auto-hidden lyrics while watching.
+- **Bit-Perfect Audio:** Added Bit-Perfect playback mode so supported external audio devices receive clean, untouched sound.
+- **Audio Spectrum Checker & Lossless Compare:** Visually inspect audio frequencies and compare Lossless vs. Hi-Res playback right inside the app.
+- **Smart Audio Alignment:** Enjoy smoother beat matching and seamless transitions between songs.
+- **Radio Stations:** Browse and listen to live Radio stations directly from BitChord Desktop.
+- **Google Drive Backup & Restore:** Back up your library and settings manually or automatically to Google Drive with snapshot history and multi-device sync support.
+- **Share Replay:** Create and share stylized Replay listening recap cards.
+- **Performance Mode:** Added a High Performance mode for smoother scrolling and steadier pacing on high-refresh-rate displays.
+- **Animation & Blend Controls:** Added dedicated toggles to reduce animations and turn off color blending effects.
+- **Hide Player Lyrics Preview:** Added a button in the main player to quickly hide or show lyrics while listening.
+- **Two-Finger Back Gesture Toggle:** Added a toggle in Settings to enable or disable the two-finger swipe-right back gesture.
+- **Official Linux Repositories & Arch Package:** Install and auto-update BitChord through `APT` (Debian/Ubuntu), `DNF` (Fedora/RHEL), `AUR` (`paru`/`yay`), or standalone Arch packages.
 
-#### Appearance, Themes & Liquid Glass
-- **Liquid Glass & Light Mode**: Added Apple-inspired Liquid Glass visual effects with an on/off toggle in settings, along with full Light Mode and System theme support.
-- **Adaptive Glow & Visual Controls**: Added Flat Ambient Glow tinted by the dominant album artwork color, plus toggles to reduce animations and disable color blending effects.
-- **High Performance Mode**: Added a Performance Mode with display refresh-rate support for smoother scrolling and UI transitions.
-- **Motion & Interface Polish**: Refined animations and transitions across the player, navigation, and settings.
+### Improvements & Optimizations
+- **Redesigned Settings Menu:** Reorganized Settings into clean, mobile-inspired categories so options are faster to find.
+- **Refreshed Local Music Experience:** Cleaner Local Music layout with dedicated local playlists and folder browsing.
+- **Smoother Motion & Animations:** Polished transition curves and reduced visual stutter across playback, navigation, and popups.
+- **Flexible Windows Setup Installer:** Added support for choosing a custom installation folder and cleanly replacing older versions during updates.
+- **Synced with Upstream BitChord v1.10.1:** Fully synchronized with upstream BitChord v1.10.1, updating core playback stability, in-app base sync version info, and lyrics sources (LRCLIB, BetterLyrics, KuGou, YouTube Captions).
+- **Refreshed Web Portal:** Added automatic latest stable changelog display, Linux distro install guides, and a new browser tab icon on the website.
 
-#### Audio, Video & Radio Experience
-- **Bit-Perfect Audio & Smart Alignment**: Added Bit-Perfect audio output for supported DACs and Smart Audio Alignment for smoother song transitions.
-- **Audio Spectrum Checker & Lossless Compare**: Built-in spectrum inspector to visualize frequency response and compare Lossless and Hi-Res audio quality.
-- **Music Video Mode**: Switch directly between audio and music video playback with hardware-accelerated decoding, adaptive quality fallback, and auto-hidden lyrics while watching.
-- **Radio & Player Controls**: Added Radio station browsing and playback, a toggle to hide the lyrics preview in the main player, and a toggle for back-navigation pointer/trackpad gestures.
-
-#### Settings, Local Music, Backup & Social
-- **Redesigned Settings**: Grouped settings layout inspired by the mobile app for quicker navigation.
-- **Local Music Overhaul**: Cleaner Local Music interface, improved artist, album, and cover artwork detection, plus local playlists and folder browsing.
-- **Google Drive Backup & Restore**: Automatic and manual cloud backups with multi-device sessions, snapshot history, and mobile sync compatibility.
-- **Share Replay**: Create and share stylized Replay listening summary posters.
-- **Upstream 1.10.1 Core & Security Sync**: Synchronized with BitChord 1.10.1, adding stronger Listen Together party session security, sensitive log protection, updated lyrics providers (`LRCLIB`, `BetterLyrics`, `KuGou`, YouTube Captions), and updated Base Sync info (`v1.10.1`).
-
-#### Installers, Linux Packages & Web Portal
-- **Windows Installer Improvements**: New Setup installer supporting custom installation paths and seamless upgrades over existing installations.
-- **Native Arch & Linux Repositories**: Added native Arch Linux packages (`.pkg.tar.zst`) alongside official `APT` (Debian/Ubuntu), `DNF` (Fedora/RHEL/openSUSE), and `AUR` (`yay`/`paru`) repositories.
-- **Single-Window & Update Fixes**: Prevented duplicate app windows from opening simultaneously and streamlined in-place upgrades on Windows and Linux.
-- **Web Portal Refresh**: Added live changelog display for the latest stable release, Privacy & Terms pages, and a refreshed browser tab icon.
+### Bug Fixes
+- **Single Window Launch:** Fixed a bug where launching the app again could open multiple duplicate windows instead of bringing back the active window.
+- **Clean App Updates:** Fixed issues where updating BitChord on Windows and Linux failed to cleanly overwrite the previous installation.
+- **Local Music Cover Art:** Fixed missing album cover artwork when playing tracks from your local music folder.
+- **Local Artist & Album Detection:** Fixed inconsistent artist and album grouping in the Local Music library.
+- **Listen Together & Privacy Reliability:** Fixed reconnection reliability in Listen Together rooms and ensured personal tokens are never written to app logs.
 
 ---
 

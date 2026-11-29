@@ -142,41 +142,41 @@ The architectural reconstruction, desktop porting, C++/FFmpeg optimizations, bug
 
 ## Download
 
-Prebuilt binary releases are available for direct download below, on the [**Official Web Portal**](https://bitchord-desktop.efzyn.my.id/), and through the [**GitHub Releases**](https://github.com/efzynx/BitChord-Desktop/releases) page.
+Install BitChord Desktop directly through your Linux distribution's package manager or download the Windows installer from [**GitHub Releases**](https://github.com/efzynx/BitChord-Desktop/releases) and the [**Official Web Portal**](https://bitchord-desktop.efzyn.my.id/).
 
-| Platform | Package Format | Direct Download (Latest Stable) | Description |
-| :--- | :--- | :--- | :--- |
-| **Linux** | **AppImage** | [**Download .AppImage**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.0/BitChord-1.10.0-x86_64.AppImage) | **Recommended**. Universal standalone executable for all modern Linux distributions. |
-| **Linux** | **DEB** | [**Download .deb**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.0/bitchord_1.10.0_amd64.deb) | Native package for Debian, Ubuntu, Linux Mint, and derivatives. |
-| **Linux** | **RPM** | [**Download .rpm**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.0/bitchord-1.10.0.x86_64.rpm) | Native package for Fedora, RHEL, openSUSE, and derivatives. |
-| **Linux** | **Tar.gz** | [**Download .tar.gz**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.0/BitChord-1.10.0-linux-x64.tar.gz) | Portable tarball with automated `install-desktop.sh` launcher script. |
-| **Windows** | **Setup EXE** | [**Download .exe**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.0/BitChord-1.10.0.exe) | **Recommended**. Windows Setup installer with Start Menu and Desktop shortcuts. |
-| **Windows** | **MSI** | [**Download .msi**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.0/BitChord-1.10.0.msi) | Standard Windows Installer package for system-wide deployment. |
-| **Windows** | **ZIP (Portable)** | [**Download .zip**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.0/BitChord-1.10.0-windows-portable.zip) | Standalone portable archive with silent background runner (`BitChord.vbs`). |
+### Linux — Official Package Repositories (Recommended)
 
-> [!TIP]
-> Visit the [**BitChord Web Portal**](https://bitchord-desktop.efzyn.my.id/) for automatic OS detection and one-click downloads. For detailed installation instructions, distro-specific guides, and uninstallation steps, refer to the [**DESKTOP.md**](DESKTOP.md) guide.
+Use your distribution's native package manager (`https://pkg-bitchord.efzyn.my.id`) so BitChord Desktop installs with signed packages and receives automatic updates:
 
-### Linux Package Repositories (APT, DNF, AUR)
-
-Stay up to date automatically through your distribution's package manager (repository portal: `https://pkg-bitchord.efzyn.my.id`):
-
-- **Debian / Ubuntu / Linux Mint / Pop!_OS (APT)**:
+- **Debian / Ubuntu / Linux Mint / Pop!_OS (`apt`)**:
   ```bash
   curl -fsSL https://pkg-bitchord.efzyn.my.id/KEY.gpg | sudo gpg --dearmor -o /usr/share/keyrings/bitchord-desktop.gpg
   echo "deb [arch=amd64 signed-by=/usr/share/keyrings/bitchord-desktop.gpg] https://pkg-bitchord.efzyn.my.id stable main" | sudo tee /etc/apt/sources.list.d/bitchord-desktop.list
   sudo apt update && sudo apt install bitchord
   ```
-- **Fedora / RHEL / openSUSE (DNF)**:
+- **Fedora / RHEL / openSUSE (`dnf`)**:
   ```bash
   sudo curl -fsSL https://pkg-bitchord.efzyn.my.id/bitchord.repo -o /etc/yum.repos.d/bitchord-desktop.repo
   sudo dnf install bitchord
   ```
-- **Arch Linux / CachyOS / EndeavourOS / Manjaro (AUR)**:
+- **Arch Linux / CachyOS / EndeavourOS / Manjaro (`paru` / `yay`)**:
   ```bash
-  yay -S bitchord-desktop-bin
-  # or: paru -S bitchord-desktop-bin
+  paru -S bitchord-desktop-bin
+  # or: yay -S bitchord-desktop-bin
   ```
+
+### Windows & Portable Downloads
+
+| Platform | Package Format | Direct Download (Latest Stable) | Description |
+| :--- | :--- | :--- | :--- |
+| **Windows** | **Setup EXE** | [**Download .exe**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.0/BitChord-1.10.0.exe) | **Recommended**. Windows Setup installer with custom path support, Start Menu, and Desktop shortcuts. |
+| **Windows** | **MSI** | [**Download .msi**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.0/BitChord-1.10.0.msi) | Standard Windows Installer package for system-wide deployment. |
+| **Windows** | **ZIP (Portable)** | [**Download .zip**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.0/BitChord-1.10.0-windows-portable.zip) | Standalone portable archive with silent background runner (`BitChord.vbs`). |
+| **Linux** | **AppImage** | [**Download .AppImage**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.0/BitChord-1.10.0-x86_64.AppImage) | Universal portable Linux executable (no repository setup required). |
+| **Linux** | **Tar.gz** | [**Download .tar.gz**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.0/BitChord-1.10.0-linux-x64.tar.gz) | Portable archive with automated `install-desktop.sh` launcher script. |
+
+> [!TIP]
+> Visit the [**BitChord Web Portal**](https://bitchord-desktop.efzyn.my.id/) for distro-specific copy commands and one-click downloads, or [**DESKTOP.md**](DESKTOP.md) for offline/manual fallback packages (`.deb`, `.rpm`, `.pkg.tar.zst`) and uninstallation steps.
 
 ---
 

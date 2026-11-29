@@ -21,7 +21,7 @@ BitChord Desktop is a native, high-performance YouTube Music client for desktop 
 - **FFmpeg 7.1 Decoding (JavaCPP)**: Hardware-accelerated decoding supporting Lossless Hi-Res audio (FLAC, ALAC, WAV) and standard web codecs (Opus, AAC, MP3, WebM).
 - **Windowed Streaming (`googlevideo.com`)**: Bypasses YouTube HTTP 403 Forbidden constraints using chunked byte-range requests.
 - **Headless PoToken Minter**: Executes Google BotGuard JavaScript via headless JavaFX WebKit WebEngine to mint integrity tokens without user intervention.
-- **Apple-Style Word-by-Word Lyrics**: Syllable-level real-time animations powered by continuous per-frame clocks on the desktop JVM, seamlessly fetching from LRCLib, Musixmatch, YouTube Captions, KuGou, and local embedded tags (ID3v2 / Vorbis comments).
+- **Apple-Style Word-by-Word Lyrics**: Syllable-level real-time animations powered by continuous per-frame clocks on the desktop JVM, seamlessly fetching from LRCLib, BetterLyrics, YouTube Captions, KuGou, and local embedded tags (ID3v2 / Vorbis comments).
 - **Aesthetic Apple Music Bottom Bar**: Interactive liquid blur progress scrub on hover, auto-scrolling horizontal marquee for long track and artist titles, and clickable multi-artist links.
 
 ### 4. Listen Together (Party Mode)
@@ -32,7 +32,7 @@ BitChord Desktop is a native, high-performance YouTube Music client for desktop 
 ### 5. In-App Updater & System Diagnostics
 - Dedicated **Updates & System Info** dashboard in Settings:
   - Automatically identifies host operating system, CPU architecture, and Java runtime environment.
-  - Detects current packaging type (AppImage, DEB, RPM, Windows Portable, Windows Installer, etc.).
+  - Detects current packaging type (AppImage, DEB, RPM, Arch/AUR, Windows Portable, Windows Installer, etc.).
   - Contextual uninstallation instructions tailored to the active install method.
   - Direct update checks against the official `efzynx/BitChord-Desktop` GitHub releases endpoint.
 
@@ -61,28 +61,40 @@ BitChord Desktop is a native, high-performance YouTube Music client for desktop 
 
 ### Linux
 
-#### 1. AppImage (Recommended - Universal for All Distributions)
-1. Download the `BitChord-*.AppImage` file from the [Releases](https://github.com/efzynx/BitChord-Desktop/releases) page.
+#### 1. Official Package Repositories (Recommended)
+Install BitChord Desktop directly via your distribution's package manager (`https://pkg-bitchord.efzyn.my.id`) to receive signed packages and automatic system updates:
+
+- **Debian / Ubuntu / Linux Mint / Pop!_OS (APT)**:
+  ```bash
+  curl -fsSL https://pkg-bitchord.efzyn.my.id/KEY.gpg | sudo gpg --dearmor -o /usr/share/keyrings/bitchord-desktop.gpg
+  echo "deb [arch=amd64 signed-by=/usr/share/keyrings/bitchord-desktop.gpg] https://pkg-bitchord.efzyn.my.id stable main" | sudo tee /etc/apt/sources.list.d/bitchord-desktop.list
+  sudo apt update && sudo apt install bitchord
+  # Uninstall: sudo apt remove bitchord
+  ```
+
+- **Fedora / RHEL / openSUSE (DNF)**:
+  ```bash
+  sudo curl -fsSL https://pkg-bitchord.efzyn.my.id/bitchord.repo -o /etc/yum.repos.d/bitchord-desktop.repo
+  sudo dnf install bitchord
+  # Uninstall: sudo dnf remove bitchord
+  ```
+
+- **Arch Linux / CachyOS / EndeavourOS / Manjaro (AUR)**:
+  ```bash
+  paru -S bitchord-desktop-bin
+  # or: yay -S bitchord-desktop-bin
+  # Uninstall: sudo pacman -R bitchord
+  ```
+
+#### 2. Universal AppImage (Portable)
+1. Download `BitChord-*.AppImage` from [Releases](https://github.com/efzynx/BitChord-Desktop/releases).
 2. Grant executable permissions and launch:
    ```bash
    chmod +x BitChord-*.AppImage
    ./BitChord-*.AppImage
    ```
 
-#### 2. Debian / Ubuntu / Linux Mint (`.deb`)
-```bash
-sudo dpkg -i BitChord_*_amd64.deb
-sudo apt-get install -f # If resolving missing dependencies
-```
-
-#### 3. Fedora / RHEL / openSUSE (`.rpm`)
-```bash
-sudo rpm -i BitChord-*.rpm
-# Or via dnf:
-sudo dnf install ./BitChord-*.rpm
-```
-
-#### 4. Portable Tar.gz / Local Installation Script
+#### 3. Portable Tar.gz / Local Installation Script
 If downloading the tarball or building from source, use the provided installation scripts:
 ```bash
 # Run installer (automatically registers to Linux Application Menu & adds ~/.local/bin/bitchord):
@@ -91,6 +103,7 @@ If downloading the tarball or building from source, use the provided installatio
 # Uninstall:
 ./scripts/uninstall-desktop.sh
 ```
+*(Offline `.deb`, `.rpm`, and `.pkg.tar.zst` archives are also attached to each GitHub Release if you prefer manual installation.)*
 
 ---
 
