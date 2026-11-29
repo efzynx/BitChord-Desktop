@@ -198,8 +198,13 @@ jobs:
               RPM_SIGN_FLAGS="--rpmv4"
             fi
             rpmsign --addsign $RPM_SIGN_FLAGS "dist/linux/bitchord-${{ env.VERSION }}.x86_64.rpm"
-            rpm -Kv "dist/linux/bitchord-${{ env.VERSION }}.x86_64.rpm"
-            rm -f /tmp/rpm-gpg-pass /tmp/gpg-rpm-wrapper.sh
+            RPM_VERIFY_DB="$(mktemp -d)"
+            gpg --batch --yes --armor --export "$LINUX_PKG_GPG_KEY_ID" > /tmp/rpm-pub.key
+            rpm --dbpath "$RPM_VERIFY_DB" --initdb
+            rpm --dbpath "$RPM_VERIFY_DB" --import /tmp/rpm-pub.key
+            rpm --dbpath "$RPM_VERIFY_DB" --checksig "dist/linux/bitchord-${{ env.VERSION }}.x86_64.rpm"
+            rpm --dbpath "$RPM_VERIFY_DB" -qp --qf 'RSAHEADER=%{RSAHEADER:pgpsig}\n' "dist/linux/bitchord-${{ env.VERSION }}.x86_64.rpm"
+            rm -rf "$RPM_VERIFY_DB" /tmp/rpm-pub.key /tmp/rpm-gpg-pass /tmp/gpg-rpm-wrapper.sh
           else
             echo "LINUX_PKG_GPG_PRIVATE_KEY_BASE64 or LINUX_PKG_GPG_KEY_ID not set; leaving RPM unsigned."
           fi
