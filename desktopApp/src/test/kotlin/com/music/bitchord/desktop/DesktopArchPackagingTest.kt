@@ -92,5 +92,6 @@ class DesktopArchPackagingTest {
         assertTrue(InstallType.DEB.isSystemPackageManaged)
         assertTrue(InstallType.RPM.isSystemPackageManaged)
         assertFalse(InstallType.APPIMAGE.isSystemPackageManaged)
+        assertEquals("1.10.1", DesktopSystemInfo.BASE_UPSTREAM_VERSION)
     }
 }

@@ -87,7 +87,7 @@ The architectural reconstruction, desktop porting, C++/FFmpeg optimizations, bug
 - **Dynamic Color Palette**: Real-time Material color extraction directly from album artwork.
 - **Smart Overflow Marquee**: Auto-scrolling horizontal marquee for song titles, artist credits, and albums when the window is compact.
 - **Multi-Artist & Album Navigation**: Clickable multi-artist credits and direct album jump buttons from the player bar.
-- **Synchronized Syllable Lyrics**: Frame-rate accurate word-by-word animated lyrics (powered by LRCLIB, Musixmatch, YouTube Captions, KuGou, and local embedded tags).
+- **Synchronized Syllable Lyrics**: Frame-rate accurate word-by-word animated lyrics (powered by LRCLIB, BetterLyrics, YouTube Captions, KuGou, and local embedded tags).
 - **Animated Album Canvas**: Spotify Canvas and visual motion artwork support.
 - **Responsive Layout**: Seamless transition between wide-screen desktop mode and compact floating navigation.
 

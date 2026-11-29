@@ -437,6 +437,7 @@ internal object DesktopListenTogether {
                     post(
                         "$server/api/parties/$trimmed/join",
                         JoinRequest(who.userId, who.deviceId, who.name, who.avatar),
+                        storedTokenFor(trimmed),
                     )
                 }
             },
@@ -835,9 +836,24 @@ internal object DesktopListenTogether {
         return UUID.randomUUID().toString().also { persistence.saveString(KEY_DEVICE, it) }
     }
 
-    private suspend fun post(url: String, body: JoinRequest): PartyMembership {
+    private fun storedTokenFor(code: String): String? {
+        val currentCode = _state.value.code
+        val savedCode = persistence.string(KEY_CODE)
+        if (currentCode != code && savedCode != code) return null
+        return token?.takeIf { it.isNotBlank() && currentCode == code }
+            ?: persistence.string(KEY_TOKEN).takeIf { it.isNotBlank() && savedCode == code }
+    }
+
+    private suspend fun post(
+        url: String,
+        body: JoinRequest,
+        rejoinToken: String? = null,
+    ): PartyMembership {
         val response = http.post(url) {
             contentType(ContentType.Application.Json)
+            if (!rejoinToken.isNullOrBlank()) {
+                header("Authorization", "Bearer $rejoinToken")
+            }
             setBody(body)
         }
         if (!response.status.isSuccess()) throw response.toPartyException()

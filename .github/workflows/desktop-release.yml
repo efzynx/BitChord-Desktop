@@ -347,11 +347,11 @@ jobs:
 
           ### Highlights & Changelog
 
-          #### Upstream BitChord 1.10 Synchronization
+          #### Upstream BitChord 1.10.1 Synchronization
           - **AutoMix & Canvas Transitions**: Seamless track blending with organic artwork transitions, Spotify Canvas handling, mixing badges, and nested settings controls.
           - **Enhanced Queue & Playlists**: Queue multi-select mode with bulk playlist actions, swipe gestures, undo snackbars, and automatic upcoming songs focus.
-          - **Timed Lyrics Synchronization**: Real-time line and syllable synchronization from YouTube Music, LRCLIB, and Musixmatch with extended glow feathering.
-          - **Library & Download Improvements**: Isolated artwork per local audio track, auto-download for liked tracks, and audio fade-out for sleep timers.
+          - **Timed Lyrics Synchronization**: Real-time line and syllable synchronization from YouTube Music, LRCLIB, BetterLyrics, and KuGou with extended glow feathering.
+          - **Security & Party Hardening**: Authenticated Listen Together rejoin tokens (`SEC-11`), WebDAV transport isolation, sensitive log redaction, and library/download improvements.
 
           #### Desktop Enhancements & Fixes
           - **Listen Together Overhaul**: Quick Party mode powered by dedicated VPS (`party.bitchord.my.id`) alongside local Cloudflare Quick Tunnel (`cloudflared`).
