@@ -23,6 +23,8 @@ import bitchord.desktopapp.generated.resources.logo
 import java.awt.Dimension
 import java.awt.Rectangle
 import java.awt.Toolkit
+import java.awt.event.WindowEvent
+import java.awt.event.WindowFocusListener
 import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 import org.jetbrains.compose.resources.painterResource
@@ -121,11 +123,18 @@ private fun desktopMain() = application {
         // material is possible and the chosen one can be switched live — see [DesktopWindowBackdrop].
         transparent = DesktopWindowBackdrop.available,
         resizable = true,
+        onPreviewKeyEvent = DesktopKeyboardShortcuts::dispatchMain,
     ) {
         val composeWindow = window
         val openingSize = remember { state.size }
         LaunchedEffect(composeWindow) {
             DesktopWindowVisibility.attachWindow(composeWindow)
+            composeWindow.addWindowFocusListener(object : WindowFocusListener {
+                override fun windowGainedFocus(e: WindowEvent?) = Unit
+                override fun windowLostFocus(e: WindowEvent?) {
+                    DesktopKeyboardShortcuts.clearTransientState()
+                }
+            })
             // AWT's default is white, and it is what shows for the frame or two a moved or resized
             // window takes to repaint: a white band along its edges.
             // Not over a transparent window, whose clear background is what the material shows

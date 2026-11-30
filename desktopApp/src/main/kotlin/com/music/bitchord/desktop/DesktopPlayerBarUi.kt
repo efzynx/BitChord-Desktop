@@ -535,6 +535,79 @@ internal fun shouldHandleBackPointerGesture(
     isBackPressed: Boolean,
 ): Boolean = gestureEnabled && isBackPressed
 
+/**
+ * Recognizes unconsumed two-finger horizontal trackpad swipes (`PointerEventType.Scroll` with
+ * dominant `deltaX`), which Windows Precision Touchpads and Linux libinput drivers deliver as
+ * horizontal scroll events rather than mouse Back-button presses.
+ */
+internal class DesktopSwipeBackTracker(
+    private val threshold: Float = SWIPE_BACK_SCROLL_THRESHOLD,
+    private val gestureTimeoutMs: Long = SWIPE_BACK_TIMEOUT_MS,
+    private val cooldownMs: Long = SWIPE_BACK_COOLDOWN_MS,
+) {
+    private var accumulatedX = 0f
+    private var lastDirection = 0
+    private var lastEventAtMs = -1L
+    private var lastTriggeredAtMs = -1L
+
+    fun reset() {
+        accumulatedX = 0f
+        lastDirection = 0
+        lastEventAtMs = -1L
+    }
+
+    fun onScroll(
+        gestureEnabled: Boolean,
+        deltaX: Float,
+        deltaY: Float,
+        consumed: Boolean,
+        nowMs: Long,
+    ): Boolean {
+        if (!gestureEnabled || consumed) {
+            reset()
+            return false
+        }
+        if (lastTriggeredAtMs >= 0L && (nowMs - lastTriggeredAtMs) < cooldownMs) {
+            return false
+        }
+        val absX = kotlin.math.abs(deltaX)
+        val absY = kotlin.math.abs(deltaY)
+        if (absY > absX * VERTICAL_DOMINANCE_RATIO) {
+            reset()
+            return false
+        }
+        if (absX < MIN_HORIZONTAL_DELTA || absX <= absY * HORIZONTAL_DOMINANCE_RATIO) {
+            return false
+        }
+        if (lastEventAtMs >= 0L && (nowMs - lastEventAtMs) > gestureTimeoutMs) {
+            accumulatedX = 0f
+            lastDirection = 0
+        }
+        val direction = if (deltaX < 0f) -1 else 1
+        if (lastDirection != 0 && lastDirection != direction) {
+            accumulatedX = 0f
+        }
+        lastDirection = direction
+        lastEventAtMs = nowMs
+        accumulatedX += deltaX
+        if (kotlin.math.abs(accumulatedX) >= threshold) {
+            reset()
+            lastTriggeredAtMs = nowMs
+            return true
+        }
+        return false
+    }
+
+    companion object {
+        internal const val SWIPE_BACK_SCROLL_THRESHOLD = 2.2f
+        internal const val SWIPE_BACK_TIMEOUT_MS = 320L
+        internal const val SWIPE_BACK_COOLDOWN_MS = 550L
+        private const val MIN_HORIZONTAL_DELTA = 0.05f
+        private const val HORIZONTAL_DOMINANCE_RATIO = 1.4f
+        private const val VERTICAL_DOMINANCE_RATIO = 1.15f
+    }
+}
+
 internal fun resolveSharedPageTopPadding(inlineCaption: Boolean): Dp =
     if (inlineCaption) 4.dp else 14.dp
 
@@ -1253,6 +1326,7 @@ internal fun DesktopSearchField(
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(focusRequester)
+                .desktopTrackTextInput()
                 .onFocusChanged {
                     isFocused = it.isFocused
                     onFocusChanged(it.isFocused)

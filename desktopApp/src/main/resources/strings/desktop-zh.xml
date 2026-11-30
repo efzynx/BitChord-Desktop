@@ -609,4 +609,6 @@
     <string name="d_show_welcome_message_subtitle">打开 BitChord Desktop 时显示可关闭的欢迎问候</string>
     <string name="d_auto_music_video">自动切换到音乐视频</string>
     <string name="d_auto_music_video_subtitle">当曲目包含音乐视频时自动播放视频，而不是保持音频模式</string>
+    <string name="d_hide_main_window">隐藏主窗口</string>
+    <string name="d_show_main_window">显示主窗口</string>
 </resources>

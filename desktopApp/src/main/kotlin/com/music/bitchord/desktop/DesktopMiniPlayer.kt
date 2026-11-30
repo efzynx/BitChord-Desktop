@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.OpenInFull
@@ -132,7 +133,7 @@ internal object DesktopMiniPlayer {
     }
 
     fun toggle() {
-        _open.value = !_open.value
+        if (_open.value) close() else open()
     }
 
     fun setAlwaysOnTop(enabled: Boolean) {
@@ -267,6 +268,7 @@ internal fun DesktopMiniPlayerWindowHost() {
 
     val alwaysOnTop by DesktopMiniPlayer.alwaysOnTop.collectAsState()
     val snapshot by DesktopMiniPlayer.snapshot.collectAsState()
+    val mainWindowVisible by DesktopWindowVisibility.visible.collectAsState()
     val themeMode by DesktopAppearanceSettings.themeMode.collectAsState()
     val dark = resolveDarkTheme(themeMode, isSystemInDarkTheme())
     val palette = if (dark) DesktopDarkPalette else DesktopLightPalette
@@ -286,12 +288,27 @@ internal fun DesktopMiniPlayerWindowHost() {
         transparent = true,
         resizable = false,
         alwaysOnTop = alwaysOnTop,
+        onPreviewKeyEvent = { event ->
+            DesktopKeyboardShortcuts.dispatchMiniPlayer(
+                event = event,
+                onPlayPause = DesktopMiniPlayer::playPause,
+                onPrevious = DesktopMiniPlayer::previous,
+                onNext = DesktopMiniPlayer::next,
+                onCloseMiniPlayer = DesktopMiniPlayer::close,
+            )
+        },
     ) {
         LaunchedEffect(window) {
             window.background = java.awt.Color(0, 0, 0, 0)
             window.contentPane.background = java.awt.Color(0, 0, 0, 0)
             (window.contentPane as? javax.swing.JComponent)?.isOpaque = false
             window.rootPane.isOpaque = false
+            window.addWindowFocusListener(object : java.awt.event.WindowFocusListener {
+                override fun windowGainedFocus(e: java.awt.event.WindowEvent?) = Unit
+                override fun windowLostFocus(e: java.awt.event.WindowEvent?) {
+                    DesktopKeyboardShortcuts.clearTransientState()
+                }
+            })
         }
 
         CompositionLocalProvider(LocalDesktopPalette provides palette) {
@@ -303,7 +320,15 @@ internal fun DesktopMiniPlayerWindowHost() {
                     DesktopMiniPlayerCard(
                         snapshot = snapshot,
                         alwaysOnTop = alwaysOnTop,
+                        mainWindowVisible = mainWindowVisible,
                         onToggleAlwaysOnTop = { DesktopMiniPlayer.setAlwaysOnTop(!alwaysOnTop) },
+                        onToggleMainWindow = {
+                            if (mainWindowVisible) {
+                                DesktopWindowVisibility.hide()
+                            } else {
+                                DesktopMiniPlayer.expandMain()
+                            }
+                        },
                         onExpandMain = DesktopMiniPlayer::expandMain,
                         onClose = DesktopMiniPlayer::close,
                         onPlayPause = DesktopMiniPlayer::playPause,
@@ -322,7 +347,9 @@ internal fun DesktopMiniPlayerWindowHost() {
 private fun DesktopMiniPlayerCard(
     snapshot: DesktopMiniPlayerSnapshot,
     alwaysOnTop: Boolean,
+    mainWindowVisible: Boolean,
     onToggleAlwaysOnTop: () -> Unit,
+    onToggleMainWindow: () -> Unit,
     onExpandMain: () -> Unit,
     onClose: () -> Unit,
     onPlayPause: () -> Unit,
@@ -450,13 +477,17 @@ private fun DesktopMiniPlayerCard(
                         )
                     }
                     MiniPlayerIconButton(
-                        onClick = onExpandMain,
+                        onClick = onToggleMainWindow,
                         size = 26.dp,
                     ) {
                         Icon(
-                            Icons.Rounded.OpenInFull,
-                            contentDescription = DesktopStrings["d_maximize_player", "Maximize player"],
-                            tint = palette.secondary,
+                            if (mainWindowVisible) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull,
+                            contentDescription = if (mainWindowVisible) {
+                                DesktopStrings["d_hide_main_window", "Hide main window"]
+                            } else {
+                                DesktopStrings["d_show_main_window", "Show main window"]
+                            },
+                            tint = if (mainWindowVisible) palette.secondary else DesktopAccent,
                             modifier = Modifier.size(14.dp),
                         )
                     }

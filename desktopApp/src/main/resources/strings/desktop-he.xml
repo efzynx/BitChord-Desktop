@@ -609,4 +609,6 @@
     <string name="d_show_welcome_message_subtitle">הצג ברכת פתיחה הניתנת לסגירה בעת פתיחת BitChord Desktop</string>
     <string name="d_auto_music_video">עבור אוטומטית לקליפ וידאו</string>
     <string name="d_auto_music_video_subtitle">נגן וידאו אוטומטית כאשר לרצועה יש קליפ במקום להישאר במצב שמע בלבד</string>
+    <string name="d_hide_main_window">הסתר חלון ראשי</string>
+    <string name="d_show_main_window">הצג חלון ראשי</string>
 </resources>

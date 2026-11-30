@@ -609,4 +609,6 @@
     <string name="d_show_welcome_message_subtitle">Показывать отключаемое приветственное окно при открытии BitChord Desktop</string>
     <string name="d_auto_music_video">Автопереключение на музыкальное видео</string>
     <string name="d_auto_music_video_subtitle">Автоматически воспроизводить видео для треков с клипами вместо аудиорежима</string>
+    <string name="d_hide_main_window">Скрыть главное окно</string>
+    <string name="d_show_main_window">Показать главное окно</string>
 </resources>

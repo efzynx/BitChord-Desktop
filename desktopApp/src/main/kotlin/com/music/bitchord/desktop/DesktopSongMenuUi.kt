@@ -615,14 +615,14 @@ private fun DesktopLyricsSearchForm(
             onValueChange = { title = it },
             label = { Text(DesktopStrings["d_song_title", "Song title"]) },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().desktopTrackTextInput(),
         )
         OutlinedTextField(
             value = artist,
             onValueChange = { artist = it },
             label = { Text(DesktopStrings["d_song_artists", "Song artists"]) },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().desktopTrackTextInput(),
         )
         Row(
             Modifier.fillMaxWidth(),

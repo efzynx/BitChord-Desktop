@@ -609,4 +609,6 @@
     <string name="d_show_welcome_message_subtitle">BitChord Desktop açılırken kapatılabilir bir karşılama mesajı gösterir</string>
     <string name="d_auto_music_video">Müzik videosuna otomatik geç</string>
     <string name="d_auto_music_video_subtitle">Ses modunu korumak yerine müzik videosu olan parçalarda videoyu otomatik oynatır</string>
+    <string name="d_hide_main_window">Ana pencereyi gizle</string>
+    <string name="d_show_main_window">Ana pencereyi göster</string>
 </resources>

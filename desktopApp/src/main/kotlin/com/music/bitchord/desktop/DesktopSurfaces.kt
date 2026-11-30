@@ -524,6 +524,7 @@ internal fun DesktopGlassTextField(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+                        .desktopTrackTextInput()
                         .onFocusChanged { isFocused = it.isFocused },
                 )
             }

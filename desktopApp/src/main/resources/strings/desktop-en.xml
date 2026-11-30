@@ -621,4 +621,6 @@
     <string name="d_show_welcome_message_subtitle">Display a dismissible greeting when opening BitChord Desktop</string>
     <string name="d_auto_music_video">Auto-switch to music video</string>
     <string name="d_auto_music_video_subtitle">Automatically play video when a track has a music video instead of keeping audio mode</string>
+    <string name="d_hide_main_window">Hide main window</string>
+    <string name="d_show_main_window">Show main window</string>
 </resources>

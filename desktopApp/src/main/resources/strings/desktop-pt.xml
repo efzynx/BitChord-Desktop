@@ -609,4 +609,6 @@
     <string name="d_show_welcome_message_subtitle">Exibe uma saudação opcional ao abrir o BitChord Desktop</string>
     <string name="d_auto_music_video">Alternar automaticamente para videoclipe</string>
     <string name="d_auto_music_video_subtitle">Reproduzir vídeo automaticamente quando uma faixa tiver videoclipe em vez de manter o modo áudio</string>
+    <string name="d_hide_main_window">Ocultar janela principal</string>
+    <string name="d_show_main_window">Mostrar janela principal</string>
 </resources>

@@ -609,4 +609,6 @@
     <string name="d_show_welcome_message_subtitle">Wyświetla opcjonalne powitanie po otwarciu BitChord Desktop</string>
     <string name="d_auto_music_video">Automatycznie przełączaj na teledysk</string>
     <string name="d_auto_music_video_subtitle">Automatycznie odtwarzaj wideo, gdy utwór ma teledysk, zamiast pozostawać w trybie audio</string>
+    <string name="d_hide_main_window">Ukryj główne okno</string>
+    <string name="d_show_main_window">Pokaż główne okno</string>
 </resources>

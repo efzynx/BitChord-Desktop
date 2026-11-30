@@ -609,4 +609,6 @@
     <string name="d_show_welcome_message_subtitle">Mostra un saluto chiudibile all’apertura di BitChord Desktop</string>
     <string name="d_auto_music_video">Passa automaticamente al video musicale</string>
     <string name="d_auto_music_video_subtitle">Riproduce automaticamente il video quando un brano ha un video musicale invece della sola modalità audio</string>
+    <string name="d_hide_main_window">Nascondi finestra principale</string>
+    <string name="d_show_main_window">Mostra finestra principale</string>
 </resources>

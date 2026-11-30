@@ -85,17 +85,26 @@ internal object DesktopWindowVisibility {
         }
     }
 
+    /** Hides the main window while leaving audio playback and any Mini Player active. */
+    fun hide() {
+        DesktopWindowMode.exit()
+        _visible.value = false
+        EventQueue.invokeLater {
+            val win = windowRef?.get()
+            if (win != null && win.isVisible) {
+                win.isVisible = false
+            }
+        }
+        DesktopTrackLog.log("window hidden to background; playback continues")
+    }
+
     /**
      * Handles the window's close request.
-     * @return true when the caller should end the application; false when the
+     * @return true when the caller should end the application; false when hidden instead.
      */
     fun onCloseRequest(): Boolean {
         if (!keepRunningWhenClosed) return true
-        // A window put away full-screen comes back full-screen with nothing on it, which reads as
-        // the app having broken rather than as it having been hidden.
-        DesktopWindowMode.exit()
-        _visible.value = false
-        DesktopTrackLog.log("window closed to the tray; playback continues")
+        hide()
         return false
     }
 }

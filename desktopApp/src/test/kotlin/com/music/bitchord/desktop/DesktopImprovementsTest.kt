@@ -1,5 +1,6 @@
 package com.music.bitchord.desktop
 
+import androidx.compose.ui.input.key.Key
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
@@ -105,6 +106,100 @@ class DesktopImprovementsTest {
         } finally {
             DesktopWindowVisibility.keepRunningWhenClosed = false
             DesktopWindowVisibility.show()
+        }
+    }
+
+    @Test
+    fun `DesktopWindowVisibility hide updates visible and MiniPlayer toggle off restores main window`() {
+        var expanded = false
+        DesktopMiniPlayer.bindActions(
+            onPlayPause = {},
+            onPrevious = {},
+            onNext = {},
+            onSeek = {},
+            onExpandMain = { expanded = true },
+            canStayHiddenInBackground = { false },
+        )
+        try {
+            DesktopWindowVisibility.show()
+            assertTrue(DesktopWindowVisibility.visible.value)
+
+            DesktopMiniPlayer.toggle()
+            assertTrue(DesktopMiniPlayer.open.value)
+
+            DesktopWindowVisibility.hide()
+            assertFalse(DesktopWindowVisibility.visible.value)
+
+            // Toggling Mini Player off invokes close() and restores hidden main window
+            DesktopMiniPlayer.toggle()
+            assertFalse(DesktopMiniPlayer.open.value)
+            assertTrue(expanded)
+        } finally {
+            if (DesktopMiniPlayer.open.value) DesktopMiniPlayer.close()
+            DesktopWindowVisibility.keepRunningWhenClosed = false
+            DesktopWindowVisibility.show()
+        }
+    }
+
+    @Test
+    fun `DesktopSwipeBackTracker detects unconsumed horizontal touchpad swipes on Windows and Linux`() {
+        val tracker = DesktopSwipeBackTracker()
+
+        // Vertical scrolling never triggers swipe-back
+        assertFalse(tracker.onScroll(gestureEnabled = true, deltaX = -0.3f, deltaY = 2.0f, consumed = false, nowMs = 100L))
+
+        // Consumed horizontal LazyRow scroll never triggers swipe-back
+        assertFalse(tracker.onScroll(gestureEnabled = true, deltaX = -3.0f, deltaY = 0f, consumed = true, nowMs = 200L))
+
+        // Windows Precision Touchpad left-to-right natural scroll (negative deltaX)
+        assertFalse(tracker.onScroll(gestureEnabled = true, deltaX = -1.1f, deltaY = 0.1f, consumed = false, nowMs = 300L))
+        assertTrue(tracker.onScroll(gestureEnabled = true, deltaX = -1.3f, deltaY = 0f, consumed = false, nowMs = 340L))
+
+        // Cooldown prevents accidental multi-page back inside cooldown window
+        assertFalse(tracker.onScroll(gestureEnabled = true, deltaX = -3.5f, deltaY = 0f, consumed = false, nowMs = 500L))
+
+        // Traditional non-natural positive deltaX after cooldown triggers cleanly
+        assertFalse(tracker.onScroll(gestureEnabled = true, deltaX = 1.2f, deltaY = 0f, consumed = false, nowMs = 1_000L))
+        assertTrue(tracker.onScroll(gestureEnabled = true, deltaX = 1.2f, deltaY = 0f, consumed = false, nowMs = 1_040L))
+
+        // Disabled setting suppresses gesture
+        assertFalse(tracker.onScroll(gestureEnabled = false, deltaX = -4.0f, deltaY = 0f, consumed = false, nowMs = 2_000L))
+    }
+
+    @Test
+    fun `DesktopKeyboardShortcuts deduplicates KeyDown repeats, resets on blur, and tracks text input focus`() {
+        DesktopKeyboardShortcuts.clearTransientState()
+        try {
+            val wCode = Key.W.keyCode
+            // Initial press -> not repeat (triggers shortcut); held repeat -> repeat == true (suppressed)
+            assertEquals(false, DesktopKeyboardShortcuts.trackKeyCode(wCode, isKeyDown = true, isKeyUp = false))
+            assertEquals(true, DesktopKeyboardShortcuts.trackKeyCode(wCode, isKeyDown = true, isKeyUp = false))
+
+            // KeyUp clears held state so subsequent KeyDown fires again
+            assertEquals(null, DesktopKeyboardShortcuts.trackKeyCode(wCode, isKeyDown = false, isKeyUp = true))
+            assertEquals(false, DesktopKeyboardShortcuts.trackKeyCode(wCode, isKeyDown = true, isKeyUp = false))
+
+            // Window focus loss clears held keys so shortcuts don't stick across WM workspace switches
+            DesktopKeyboardShortcuts.clearTransientState()
+            assertEquals(false, DesktopKeyboardShortcuts.trackKeyCode(wCode, isKeyDown = true, isKeyUp = false))
+
+            // Windows browser-back key codes are recognized cleanly
+            assertTrue(DesktopKeyboardShortcuts.isWinBrowserBackKeyCodes(0xA6, 0))
+            assertTrue(DesktopKeyboardShortcuts.isWinBrowserBackKeyCodes(0, 0xA6))
+            assertFalse(DesktopKeyboardShortcuts.isWinBrowserBackKeyCodes(65, 65))
+
+            val tokenA = Any()
+            val tokenB = Any()
+            DesktopKeyboardShortcuts.setTextInputFocused(tokenA, true)
+            DesktopKeyboardShortcuts.setTextInputFocused(tokenB, true)
+            assertTrue(DesktopKeyboardShortcuts.isTextInputFocused())
+            DesktopKeyboardShortcuts.setTextInputFocused(tokenA, false)
+            assertTrue(DesktopKeyboardShortcuts.isTextInputFocused())
+            DesktopKeyboardShortcuts.setTextInputFocused(tokenB, false)
+            assertFalse(DesktopKeyboardShortcuts.isTextInputFocused())
+        } finally {
+            DesktopKeyboardShortcuts.setMainHandler(null)
+            DesktopKeyboardShortcuts.clearTransientState()
         }
     }
 }

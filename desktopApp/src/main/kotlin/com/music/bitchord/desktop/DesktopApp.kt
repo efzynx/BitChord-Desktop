@@ -15,7 +15,6 @@ import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -271,8 +270,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -292,10 +289,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1854,10 +1848,6 @@ fun BitChordDesktopApp() {
                 playbackEngine.pause()
             }
         }
-    }
-    val rootFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        rootFocusRequester.requestFocus()
     }
     val playback by playbackEngine.state.collectAsState()
 
@@ -3644,6 +3634,179 @@ fun BitChordDesktopApp() {
             DesktopDisplayPerformance.applyFramePacing(highPerformanceMode, performanceRefreshRate)
         }
         val windowActions = LocalDesktopWindowActions.current
+        val handleMainShortcut: (androidx.compose.ui.input.key.KeyEvent, Boolean) -> Boolean = { event, isRepeat ->
+            val isModifierPressed = event.isCtrlPressed || event.isMetaPressed
+            val isDialogTypingContext = overlays.playlistDialog ||
+                overlays.localPlaylistDialog ||
+                playlistTarget != null ||
+                playlistTargets.isNotEmpty() ||
+                overlays.rename ||
+                overlays.delete ||
+                overlays.reorder ||
+                overlays.lastfmLogin ||
+                overlays.listenBrainzToken ||
+                overlays.discordToken ||
+                overlays.signIn
+            val isTypingContext = isDialogTypingContext || DesktopKeyboardShortcuts.isTextInputFocused()
+            when {
+                // Media keys from keyboard / OS
+                !isRepeat && event.key == Key.MediaPlayPause -> {
+                    if (selectedSong != null) togglePlayPauseFromUser()
+                    true
+                }
+                !isRepeat && event.key == Key.MediaPlay -> {
+                    playFromUser()
+                    true
+                }
+                !isRepeat && (event.key == Key.MediaPause || event.key == Key.MediaStop) -> {
+                    pauseFromUser()
+                    true
+                }
+                !isRepeat && event.key == Key.MediaNext -> {
+                    playNext()
+                    true
+                }
+                !isRepeat && event.key == Key.MediaPrevious -> {
+                    playPrevious()
+                    true
+                }
+                // Spacebar: Play / Pause (disabled when typing in a text field or modal dialog)
+                !isRepeat && event.key == Key.Spacebar && !isTypingContext -> {
+                    if (selectedSong != null) togglePlayPauseFromUser()
+                    true
+                }
+                // Next / Previous track with Ctrl/Cmd + Right/Left
+                !isRepeat && (event.key == Key.DirectionRight && isModifierPressed) -> {
+                    playNext()
+                    true
+                }
+                !isRepeat && (event.key == Key.DirectionLeft && isModifierPressed) -> {
+                    playPrevious()
+                    true
+                }
+                // Seeking +/- 5 seconds with Arrow keys (allowed to repeat while held)
+                (event.key == Key.DirectionRight && (event.isAltPressed || (overlays.nowPlaying && !isTypingContext))) -> {
+                    val duration = playbackEngine.state.value.durationMs
+                    val target = (playbackEngine.state.value.positionMs + 5_000L).coerceAtMost(if (duration > 0) duration else Long.MAX_VALUE)
+                    seekPlayer(target)
+                    true
+                }
+                (event.key == Key.DirectionLeft && (event.isAltPressed || (overlays.nowPlaying && !isTypingContext))) -> {
+                    val target = (playbackEngine.state.value.positionMs - 5_000L).coerceAtLeast(0L)
+                    seekPlayer(target)
+                    true
+                }
+                // Volume +/- 5% with Arrow Up/Down (allowed to repeat while held)
+                (event.key == Key.DirectionUp && (isModifierPressed || event.isAltPressed || (overlays.nowPlaying && !isTypingContext))) -> {
+                    if (DesktopDacVolume.level.value != null) {
+                        DesktopDacVolume.step(0.05f)
+                    } else if (!DesktopBitPerfect.status.value.active) {
+                        val newVol = (volume + 0.05f).coerceIn(0f, 1f)
+                        volume = newVol
+                        persistence.saveString("volume", newVol.toString())
+                    }
+                    true
+                }
+                (event.key == Key.DirectionDown && (isModifierPressed || event.isAltPressed || (overlays.nowPlaying && !isTypingContext))) -> {
+                    if (DesktopDacVolume.level.value != null) {
+                        DesktopDacVolume.step(-0.05f)
+                    } else if (!DesktopBitPerfect.status.value.active) {
+                        val newVol = (volume - 0.05f).coerceIn(0f, 1f)
+                        volume = newVol
+                        persistence.saveString("volume", newVol.toString())
+                    }
+                    true
+                }
+                // Mute toggle with M
+                !isRepeat && (event.key == Key.M && !isModifierPressed && !isTypingContext) -> {
+                    if (DesktopDacVolume.level.value != null) {
+                        DesktopDacVolume.toggleMute()
+                    } else if (!DesktopBitPerfect.status.value.active) {
+                        val newVol = if (volume > 0f) 0f else 1f
+                        volume = newVol
+                        persistence.saveString("volume", newVol.toString())
+                    }
+                    true
+                }
+                // Fullscreen toggle via F11 or F
+                !isRepeat && (event.key == Key.F11 || (event.key == Key.F && !isModifierPressed && overlays.nowPlaying && !isTypingContext)) -> {
+                    DesktopWindowMode.toggle()
+                    true
+                }
+                // Refresh page with F5 or Ctrl+R / Cmd+R
+                !isRepeat && (event.key == Key.F5 || (event.key == Key.R && isModifierPressed)) -> {
+                    refreshCurrentPage()
+                    true
+                }
+                !isRepeat && ((event.key == Key.DirectionLeft && event.isAltPressed && !overlays.nowPlaying) ||
+                    (DesktopKeyboardShortcuts.isBrowserBackKey(event) && !overlays.nowPlaying && !isTypingContext)) -> {
+                    goBack()
+                    true
+                }
+                !isRepeat && isModifierPressed && event.key == Key.Comma -> {
+                    openSettings()
+                    true
+                }
+                !isRepeat && isModifierPressed && event.key == Key.F -> {
+                    destination = DesktopDestination.SEARCH
+                    searchFocusRequested = true
+                    true
+                }
+                !isRepeat && isModifierPressed && event.key == Key.W -> {
+                    windowActions?.close?.invoke()
+                    true
+                }
+                !isRepeat && event.isShiftPressed && isModifierPressed && event.key == Key.M -> {
+                    DesktopMiniPlayer.toggle()
+                    true
+                }
+                !isRepeat && isModifierPressed && event.key == Key.M -> {
+                    windowActions?.minimize?.invoke()
+                    true
+                }
+                // One layer at a time, innermost first: dialogs, welcome modal, then player layers.
+                !isRepeat && event.key == Key.Escape -> when {
+                    playlistTarget != null || playlistTargets.isNotEmpty() || overlays.playlistDialog || overlays.localPlaylistDialog || overlays.rename || overlays.delete || overlays.reorder -> {
+                        closePlaylistDialogs()
+                        true
+                    }
+                    overlays.accounts -> {
+                        overlays.accounts = false
+                        true
+                    }
+                    overlays.signIn -> {
+                        overlays.signIn = false
+                        true
+                    }
+                    showWelcomeMessage && !welcomeDismissedThisSession -> {
+                        welcomeDismissedThisSession = true
+                        true
+                    }
+                    overlays.nowPlaying && PlayerBack.dispatch() -> true
+                    overlays.nowPlaying -> {
+                        overlays.nowPlaying = false
+                        true
+                    }
+                    overlays.sidePanel != null -> {
+                        overlays.sidePanel = null
+                        true
+                    }
+                    overlays.settingsPage != null &&
+                        !overlays.lastfmLogin && !overlays.listenBrainzToken && !overlays.discordToken -> {
+                        goBack()
+                        true
+                    }
+                    else -> false
+                }
+                else -> false
+            }
+        }
+        SideEffect {
+            DesktopKeyboardShortcuts.setMainHandler(handleMainShortcut)
+        }
+        DisposableEffect(Unit) {
+            onDispose { DesktopKeyboardShortcuts.setMainHandler(null) }
+        }
         val glassSurfaceOn = liquidGlass && DesktopPlatform.supportsLiquidGlass && !reduceDynamicBlur
         val glassClickOn = glassSurfaceOn && glassClickAnimations && !reduceAnimation
         CompositionLocalProvider(
@@ -3675,182 +3838,7 @@ fun BitChordDesktopApp() {
                         flatDominant = !overlays.replay && ambientBackdrop && ambientBackdropStyle == DesktopAmbientBackdropStyle.FLAT_DOMINANT,
                     )
                 },
-                modifier = Modifier
-                    .focusRequester(rootFocusRequester)
-                    .focusable()
-                    .onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyUp) return@onPreviewKeyEvent false
-                    val isModifierPressed = event.isCtrlPressed || event.isMetaPressed
-                    val isTypingContext = overlays.settingsPage != null ||
-                        destination == DesktopDestination.SEARCH ||
-                        overlays.playlistDialog ||
-                        overlays.localPlaylistDialog ||
-                        playlistTarget != null ||
-                        playlistTargets.isNotEmpty() ||
-                        overlays.rename ||
-                        overlays.delete ||
-                        overlays.reorder ||
-                        overlays.lastfmLogin ||
-                        overlays.listenBrainzToken ||
-                        overlays.discordToken ||
-                        overlays.signIn
-                    when {
-                        // Media keys from keyboard / OS
-                        event.key == Key.MediaPlayPause -> {
-                            if (selectedSong != null) togglePlayPauseFromUser()
-                            true
-                        }
-                        event.key == Key.MediaPlay -> {
-                            playFromUser()
-                            true
-                        }
-                        event.key == Key.MediaPause || event.key == Key.MediaStop -> {
-                            pauseFromUser()
-                            true
-                        }
-                        event.key == Key.MediaNext -> {
-                            playNext()
-                            true
-                        }
-                        event.key == Key.MediaPrevious -> {
-                            playPrevious()
-                            true
-                        }
-                        // Spacebar: Play / Pause (disabled when in typing context such as settings search or search tab)
-                        event.key == Key.Spacebar && !isTypingContext -> {
-                            if (selectedSong != null) togglePlayPauseFromUser()
-                            true
-                        }
-                        // Next / Previous track with Ctrl/Cmd + Right/Left
-                        (event.key == Key.DirectionRight && isModifierPressed) -> {
-                            playNext()
-                            true
-                        }
-                        (event.key == Key.DirectionLeft && isModifierPressed) -> {
-                            playPrevious()
-                            true
-                        }
-                        // Seeking +/- 5 seconds with Arrow keys
-                        (event.key == Key.DirectionRight && (event.isAltPressed || overlays.nowPlaying)) -> {
-                            val duration = playbackEngine.state.value.durationMs
-                            val target = (playbackEngine.state.value.positionMs + 5_000L).coerceAtMost(if (duration > 0) duration else Long.MAX_VALUE)
-                            seekPlayer(target)
-                            true
-                        }
-                        (event.key == Key.DirectionLeft && (event.isAltPressed || overlays.nowPlaying)) -> {
-                            val target = (playbackEngine.state.value.positionMs - 5_000L).coerceAtLeast(0L)
-                            seekPlayer(target)
-                            true
-                        }
-                        // Volume +/- 5% with Arrow Up/Down
-                        (event.key == Key.DirectionUp && (isModifierPressed || event.isAltPressed || overlays.nowPlaying)) -> {
-                            if (DesktopDacVolume.level.value != null) {
-                                DesktopDacVolume.step(0.05f)
-                            } else if (!DesktopBitPerfect.status.value.active) {
-                                val newVol = (volume + 0.05f).coerceIn(0f, 1f)
-                                volume = newVol
-                                persistence.saveString("volume", newVol.toString())
-                            }
-                            true
-                        }
-                        (event.key == Key.DirectionDown && (isModifierPressed || event.isAltPressed || overlays.nowPlaying)) -> {
-                            if (DesktopDacVolume.level.value != null) {
-                                DesktopDacVolume.step(-0.05f)
-                            } else if (!DesktopBitPerfect.status.value.active) {
-                                val newVol = (volume - 0.05f).coerceIn(0f, 1f)
-                                volume = newVol
-                                persistence.saveString("volume", newVol.toString())
-                            }
-                            true
-                        }
-                        // Mute toggle with M
-                        (event.key == Key.M && !isModifierPressed && !isTypingContext) -> {
-                            if (DesktopDacVolume.level.value != null) {
-                                DesktopDacVolume.toggleMute()
-                            } else if (!DesktopBitPerfect.status.value.active) {
-                                val newVol = if (volume > 0f) 0f else 1f
-                                volume = newVol
-                                persistence.saveString("volume", newVol.toString())
-                            }
-                            true
-                        }
-                        // Fullscreen toggle via F11 or F
-                        event.key == Key.F11 || (event.key == Key.F && !isModifierPressed && overlays.nowPlaying && !isTypingContext) -> {
-                            DesktopWindowMode.toggle()
-                            true
-                        }
-                        // Refresh page with F5 or Ctrl+R / Cmd+R
-                        event.key == Key.F5 || (event.key == Key.R && isModifierPressed) -> {
-                            refreshCurrentPage()
-                            true
-                        }
-                        event.key == Key.DirectionLeft && event.isAltPressed && !overlays.nowPlaying -> {
-                            goBack()
-                            true
-                        }
-                        isModifierPressed && event.key == Key.Comma -> {
-                            openSettings()
-                            true
-                        }
-                        isModifierPressed && event.key == Key.F -> {
-                            destination = DesktopDestination.SEARCH
-                            searchFocusRequested = true
-                            true
-                        }
-                        isModifierPressed && event.key == Key.W -> {
-                            windowActions?.close?.invoke()
-                            true
-                        }
-                        event.isShiftPressed && isModifierPressed && event.key == Key.M -> {
-                            DesktopMiniPlayer.toggle()
-                            true
-                        }
-                        isModifierPressed && event.key == Key.M -> {
-                            windowActions?.minimize?.invoke()
-                            true
-                        }
-                        // One layer at a time, innermost first: the player's own side panel, then
-                        // the player.
-                        event.key == Key.Escape -> when {
-                            playlistTarget != null || playlistTargets.isNotEmpty() || overlays.playlistDialog || overlays.localPlaylistDialog || overlays.rename || overlays.delete || overlays.reorder -> {
-                                closePlaylistDialogs()
-                                true
-                            }
-                            overlays.accounts -> {
-                                overlays.accounts = false
-                                true
-                            }
-                            overlays.signIn -> {
-                                overlays.signIn = false
-                                true
-                            }
-                            showWelcomeMessage && !welcomeDismissedThisSession -> {
-                                welcomeDismissedThisSession = true
-                                true
-                            }
-                            // The player's own layers first — the lyrics, the queue, a
-                            // drawer — in the order Android's back reaches them.
-                            overlays.nowPlaying && PlayerBack.dispatch() -> true
-                            overlays.nowPlaying -> {
-                                overlays.nowPlaying = false
-                                true
-                            }
-                            overlays.sidePanel != null -> {
-                                overlays.sidePanel = null
-                                true
-                            }
-                            // A page of Settings steps back the way the back button does, unless
-                            // one of its prompts is up over it.
-                            overlays.settingsPage != null &&
-                                !overlays.lastfmLogin && !overlays.listenBrainzToken && !overlays.discordToken -> {
-                                goBack()
-                                true
-                            }
-                            else -> false
-                        }
-                        else -> false
-                    }
-                },
+                modifier = Modifier,
                 topBar = {},
                 sidebar = { compact ->
                     DesktopSidebar(
@@ -4652,6 +4640,10 @@ fun BitChordDesktopApp() {
                 pageMenu = openMenu
                 CompositionLocalProvider(LocalDesktopContextMenu provides openMenu) {
                 val swipeBackGesture by DesktopAppearanceSettings.swipeBackGesture.collectAsState()
+                val swipeBackTracker = remember { DesktopSwipeBackTracker() }
+                LaunchedEffect(swipeBackGesture) {
+                    if (!swipeBackGesture) swipeBackTracker.reset()
+                }
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -4666,6 +4658,29 @@ fun BitChordDesktopApp() {
                                         )
                                     ) {
                                         goBack()
+                                    }
+                                }
+                            }
+                        }
+                        .pointerInput(swipeBackGesture) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Final)
+                                    if (event.type == PointerEventType.Scroll) {
+                                        val delta = event.changes.fold(Offset.Zero) { acc, change ->
+                                            acc + change.scrollDelta
+                                        }
+                                        val consumed = event.changes.any { it.isConsumed }
+                                        if (swipeBackTracker.onScroll(
+                                                gestureEnabled = swipeBackGesture,
+                                                deltaX = delta.x,
+                                                deltaY = delta.y,
+                                                consumed = consumed,
+                                                nowMs = System.currentTimeMillis(),
+                                            )
+                                        ) {
+                                            goBack()
+                                        }
                                     }
                                 }
                             }
