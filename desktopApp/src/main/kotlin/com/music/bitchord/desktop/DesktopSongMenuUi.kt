@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ThumbDown
@@ -64,6 +65,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -122,11 +124,14 @@ internal fun DesktopSongMenuAnchor(
     modifier: Modifier = Modifier,
     onOpenLyrics: (() -> Unit)? = null,
     onOpenQueue: (() -> Unit)? = null,
+    onToggleMiniPlayer: (() -> Unit)? = null,
+    miniPlayerOpen: Boolean = false,
     onInspectSpectrum: (() -> Unit)? = null,
+    moreButtonSize: Dp = 34.dp,
 ) {
     var open by remember(song.videoId) { mutableStateOf(false) }
     Box(modifier) {
-        DesktopMoreButton(onClick = { open = true })
+        DesktopMoreButton(onClick = { open = true }, size = moreButtonSize)
         if (open) {
             DesktopSongMenuFor(
                 song = song,
@@ -137,6 +142,8 @@ internal fun DesktopSongMenuAnchor(
                 onUpgradeQuality = onUpgradeQuality,
                 onOpenLyrics = onOpenLyrics?.let { action -> { open = false; action() } },
                 onOpenQueue = onOpenQueue?.let { action -> { open = false; action() } },
+                onToggleMiniPlayer = onToggleMiniPlayer?.let { action -> { open = false; action() } },
+                miniPlayerOpen = miniPlayerOpen,
                 onInspectSpectrum = onInspectSpectrum?.let { action -> { open = false; action() } },
                 onDismiss = { open = false },
             )
@@ -210,6 +217,8 @@ internal fun DesktopSongMenuFor(
     isShowingVideo: Boolean = false,
     audioVersionMissing: Boolean = false,
     audioVersionSwitching: Boolean = false,
+    onToggleMiniPlayer: (() -> Unit)? = null,
+    miniPlayerOpen: Boolean = false,
     onInspectSpectrum: (() -> Unit)? = null,
     usePopup: Boolean = true,
 ) {
@@ -264,6 +273,8 @@ internal fun DesktopSongMenuFor(
         isShowingVideo = isShowingVideo,
         audioVersionMissing = audioVersionMissing,
         audioVersionSwitching = audioVersionSwitching,
+        onToggleMiniPlayer = onToggleMiniPlayer?.let { { it(); close() } },
+        miniPlayerOpen = miniPlayerOpen,
         onInspectSpectrum = onInspectSpectrum?.let { { it(); close() } },
         usePopup = usePopup,
         onDismiss = close,
@@ -322,6 +333,8 @@ internal fun DesktopSongMenu(
     isShowingVideo: Boolean = false,
     audioVersionMissing: Boolean = false,
     audioVersionSwitching: Boolean = false,
+    onToggleMiniPlayer: (() -> Unit)? = null,
+    miniPlayerOpen: Boolean = false,
     onInspectSpectrum: (() -> Unit)? = null,
     usePopup: Boolean = true,
     onDismiss: () -> Unit,
@@ -509,6 +522,14 @@ internal fun DesktopSongMenu(
                 } else {
                     DesktopMenuRow(BitChordIcons.Queue, DesktopStrings["d_view_queue", "View queue"], onClick = it)
                 }
+            }
+            onToggleMiniPlayer?.let {
+                DesktopMenuRow(
+                    icon = Icons.Rounded.PictureInPictureAlt,
+                    label = DesktopStrings["d_mini_player", "Mini Player"],
+                    selected = miniPlayerOpen,
+                    onClick = it,
+                )
             }
             onTranslate?.let {
                 DesktopMenuRow(
@@ -862,14 +883,14 @@ private fun DesktopMenuRow(
 
 /** The "…" the menu hangs off, sized and tinted to sit beside the player's heart. */
 @Composable
-internal fun DesktopMoreButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun DesktopMoreButton(onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 34.dp) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val ink = DesktopInk
     Box(
         modifier
-            .size(34.dp)
-            .clip(RoundedCornerShape(17.dp))
+            .size(size)
+            .clip(CircleShape)
             .background(if (hovered) ink.copy(alpha = 0.12f) else Color.Transparent)
             .hoverable(interaction)
             .clickable(onClick = onClick),

@@ -41,6 +41,7 @@ enum class DesktopUpdateChannel(val id: String) {
  */
 internal object DesktopUpdateSettings {
     private const val KEY_CHANNEL = "update_channel"
+    private const val KEY_AUTO_DOWNLOAD = "update_auto_download"
     private val persistence = DesktopPersistence()
 
     fun channel(): DesktopUpdateChannel {
@@ -61,6 +62,12 @@ internal object DesktopUpdateSettings {
     fun setChannel(channel: DesktopUpdateChannel) {
         persistence.saveString(KEY_CHANNEL, channel.id)
     }
+
+    fun autoDownload(): Boolean = persistence.boolean(KEY_AUTO_DOWNLOAD, default = true)
+
+    fun setAutoDownload(enabled: Boolean) {
+        persistence.saveBoolean(KEY_AUTO_DOWNLOAD, enabled)
+    }
 }
 
 /**
@@ -72,6 +79,7 @@ internal object DesktopUpdateChecker {
         val name: String,
         val downloadUrl: String,
         val sizeBytes: Long?,
+        val digest: String? = null,
     )
 
     data class UpdateInfo(
@@ -165,7 +173,8 @@ internal object DesktopUpdateChecker {
             val name = obj["name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
             val dlUrl = obj["browser_download_url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
             val size = obj["size"]?.jsonPrimitive?.longOrNull
-            ReleaseAsset(name, dlUrl, size)
+            val digest = obj["digest"]?.jsonPrimitive?.contentOrNull
+            ReleaseAsset(name, dlUrl, size, digest)
         }.orEmpty()
 
         val updateInfo = UpdateInfo(
@@ -187,12 +196,12 @@ internal object DesktopUpdateChecker {
     }
 
     /**
-     * Memilih URL installer yang paling sesuai dengan metode instalasi dan OS pengguna.
+     * Memilih aset rilis yang paling sesuai dengan metode instalasi dan OS pengguna.
      */
-    internal fun preferredInstallerUrl(
+    internal fun preferredAsset(
         assets: List<ReleaseAsset>,
         type: InstallType = DesktopSystemInfo.installType,
-    ): String? {
+    ): ReleaseAsset? {
         if (assets.isEmpty()) return null
 
         // Cari berdasarkan jenis instalasi saat ini
@@ -205,16 +214,23 @@ internal object DesktopUpdateChecker {
             InstallType.WINDOWS_INSTALLED -> assets.firstOrNull { it.name.endsWith("-setup.exe", ignoreCase = true) || it.name.endsWith(".exe", ignoreCase = true) || it.name.endsWith(".msi", ignoreCase = true) }
             else -> null
         }
-        if (preferred != null) return preferred.downloadUrl
+        if (preferred != null) return preferred
 
         // Fallback berdasarkan OS
-        val fallback = when {
+        return when {
             DesktopPlatform.isWindows -> assets.firstOrNull { it.name.endsWith("-setup.exe", ignoreCase = true) || it.name.endsWith(".exe", ignoreCase = true) || it.name.endsWith(".zip", ignoreCase = true) }
             DesktopPlatform.isLinux -> assets.firstOrNull { it.name.endsWith(".AppImage", ignoreCase = true) || it.name.endsWith(".deb", ignoreCase = true) }
             else -> assets.firstOrNull()
         }
-        return fallback?.downloadUrl
     }
+
+    /**
+     * Memilih URL installer yang paling sesuai dengan metode instalasi dan OS pengguna.
+     */
+    internal fun preferredInstallerUrl(
+        assets: List<ReleaseAsset>,
+        type: InstallType = DesktopSystemInfo.installType,
+    ): String? = preferredAsset(assets, type)?.downloadUrl
 
     private class Parsed(val parts: List<Int>, val preReleaseSuffix: String?)
 

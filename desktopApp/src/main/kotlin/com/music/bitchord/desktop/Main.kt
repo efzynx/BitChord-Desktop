@@ -203,6 +203,7 @@ private fun desktopMain() = application {
             BitChordDesktopApp()
         }
     }
+    DesktopMiniPlayerWindowHost()
 }
 
 private const val MIN_WINDOW_WIDTH_DP = 900.0
