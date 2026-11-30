@@ -330,52 +330,36 @@ jobs:
       - name: Generate Release Notes Body
         run: |
           : > release-notes.md
-          if [ "$IS_PRERELEASE" != "true" ]; then
+          if [ "$IS_PRERELEASE" = "true" ]; then
             cat << 'EOF' >> release-notes.md
-          <p align="center">
-            <img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/banners/banner-v1.10.1-bd.webp" alt="BitChord Desktop Release Banner" width="100%" />
-          </p>
+          > **Pre-release Testing Notice:** This beta build is intended for testing upcoming v1.10.2 features, strict update channel isolation, and the SHA-256 verified in-app auto-updater before the final stable release.
 
           EOF
           fi
           cat << 'EOF' >> release-notes.md
           # ${{ env.RELEASE_TITLE }}
 
-          BitChord Desktop v1.10.1 is now fully synced with upstream BitChord v1.10.1 and introduces over 20 new features, visual enhancements, audio tools, and reliability fixes — including Apple-style Liquid Glass and Light Mode, Music Video mode, Bit-Perfect audio, an Audio Spectrum Checker, Radio stations, Google Drive backups, official Linux package repositories, and an improved Windows installer.
+          BitChord Desktop ${{ env.VERSION }} builds upon the upstream v1.10.1 core with modular desktop architecture, configurable JVM memory and GC profiles, ReplayGain normalization for local music libraries, an always-on-top Compact Mini Player window, a SHA-256 verified in-app auto-updater, and strict Stable vs. Pre-release channel isolation.
 
           ---
 
           #### What's New
-          - **Liquid Glass Visuals:** Added Apple-inspired frosted Liquid Glass effects with a quick on/off toggle in Settings.
-          - **Light Mode & Theme Options:** Added full Light Mode alongside Dark Mode and automatic System theme matching.
-          - **Flat Ambient Glow:** Added an adaptive background glow colored smoothly to match your current album artwork.
-          - **Music Video Mode:** Switch directly between audio playback and music videos, with smart quality adjustment and auto-hidden lyrics while watching.
-          - **Bit-Perfect Audio:** Added Bit-Perfect playback mode so supported external audio devices receive clean, untouched sound.
-          - **Audio Spectrum Checker & Lossless Compare:** Visually inspect audio frequencies and compare Lossless vs. Hi-Res playback right inside the app.
-          - **Smart Audio Alignment:** Enjoy smoother beat matching and seamless transitions between songs.
-          - **Radio Stations:** Browse and listen to live Radio stations directly from BitChord Desktop.
-          - **Google Drive Backup & Restore:** Back up your library and settings manually or automatically to Google Drive with snapshot history and multi-device sync support.
-          - **Share Replay:** Create and share stylized Replay listening recap cards.
-          - **Performance Mode:** Added a High Performance mode for smoother scrolling and steadier pacing on high-refresh-rate displays.
-          - **Animation & Blend Controls:** Added dedicated toggles to reduce animations and turn off color blending effects.
-          - **Hide Player Lyrics Preview:** Added a button in the main player to quickly hide or show lyrics while listening.
-          - **Two-Finger Back Gesture Toggle:** Added a toggle in Settings to enable or disable the two-finger swipe-right back gesture.
-          - **Official Linux Repositories & Arch Package:** Install and auto-update BitChord through `APT` (Debian/Ubuntu), `DNF` (Fedora/RHEL), `AUR` (`paru`/`yay`), or standalone Arch packages.
+          - **In-App Auto-Updater (SHA-256 Verified):** Automatically downloads updates in the background, verifies SHA-256 checksums against release metadata (`digest`, `.sha256`, `SHA256SUMS.txt`, or release notes), and applies updates directly with one-click **Apply Update & Restart** for Linux AppImage, Windows Portable ZIP, and Windows EXE/MSI installers.
+          - **Strict Stable & Pre-release Channel Isolation:** Prevents Stable users from receiving pre-release update prompts, separates the Beta / Pre-release feed cleanly, and displays a confirmation warning dialog before switching into the pre-release channel.
+          - **Linux Repo Copy-Command Action:** Added a one-click **Copy command** button alongside APT (`DEB`), DNF (`RPM`), and AUR/Pacman (`Arch`) upgrade hints.
+          - **Compact Floating Mini Player:** Added an always-on-top Mini Player window displaying cover artwork, playback controls, progress bar, and the active synced lyric line (accessible from the `...` menu, tray menu, or `Ctrl+Shift+M`).
+          - **Local ReplayGain Support:** Extended `DesktopLocalMetadata` to parse `REPLAYGAIN_TRACK_GAIN`, `REPLAYGAIN_ALBUM_GAIN`, peak tags, and Opus `R128_*_GAIN` tags for accurate local volume normalization (`Off`, `Track`, `Album`) when Bit-Perfect mode is disabled.
+          - **Memory & GC Profiles:** Added selectable JVM heap and garbage-collector presets in Settings (`Compact 384 MB G1GC`, `Balanced 512 MB G1GC`, `High Capacity 1024 MB G1GC`, and `Low Latency 768 MB ZGC`) with live heap telemetry and manual artwork/GC memory trimming.
 
           #### Improvements & Optimizations
-          - **Redesigned Settings Menu:** Reorganized Settings into clean, mobile-inspired categories so options are faster to find.
-          - **Refreshed Local Music Experience:** Cleaner Local Music layout with dedicated local playlists and folder browsing.
-          - **Smoother Motion & Animations:** Polished transition curves and reduced visual stutter across playback, navigation, and popups.
-          - **Flexible Windows Setup Installer:** Added support for choosing a custom installation folder and cleanly replacing older versions during updates.
-          - **Synced with Upstream BitChord v1.10.1:** Fully synchronized with upstream BitChord v1.10.1, updating core playback stability, in-app base sync version info, and lyrics sources (LRCLIB, BetterLyrics, KuGou, YouTube Captions).
-          - **Refreshed Web Portal:** Added automatic latest stable changelog display, Linux distro install guides, and a new browser tab icon on the website.
+          - **Modular Desktop Architecture:** Split monolithic `DesktopApp.kt`, `DesktopSettingsUi.kt`, and `DesktopAudioEngine.kt` files into focused, maintainable feature modules.
+          - **Expanded CI Matrix:** Added automated verification across Linux, Windows, `:shared`, `:sharedUi`, and the Go party-server backend.
+          - **Simplified Bottom Player Bar:** Refined the right-hand bottom bar spacing and moved the Mini Player toggle into the `...` overflow menu to reduce visual clutter.
 
           #### Bug Fixes
-          - **Single Window Launch:** Fixed a bug where launching the app again could open multiple duplicate windows instead of bringing back the active window.
-          - **Clean App Updates:** Fixed issues where updating BitChord on Windows and Linux failed to cleanly overwrite the previous installation.
-          - **Local Music Cover Art:** Fixed missing album cover artwork when playing tracks from your local music folder.
-          - **Local Artist & Album Detection:** Fixed inconsistent artist and album grouping in the Local Music library.
-          - **Listen Together & Privacy Reliability:** Fixed reconnection reliability in Listen Together rooms and ensured personal tokens are never written to app logs.
+          - **Background Media & Tray Sync:** Fixed Linux MPRIS, Windows SMTC, scrobbling, and system tray updates stalling when the main window is closed to tray while using the Compact Mini Player.
+          - **Pre-release Versioning & Staging Safety:** Fixed SemVer comparison precedence for pre-release tags and ensured switching update channels cancels and clears incompatible staged downloads.
+          - **Live Heap Limit Telemetry:** Fixed the active heap readout in Settings showing accurate startup heap limits (`Runtime.getRuntime().maxMemory()`).
 
           ---
 
@@ -383,14 +367,14 @@ jobs:
 
           | Platform | Package Type | Filename Pattern | Description |
           | :--- | :--- | :--- | :--- |
-          | **Linux** | AppImage | `BitChord-*-x86_64.AppImage` | Universal Linux standalone executable (chmod +x & run) |
+          | **Linux** | AppImage | `BitChord-*-x86_64.AppImage` | Universal Linux standalone executable (supports in-app auto-update) |
           | **Linux** | DEB | `bitchord_*.deb` | Debian, Ubuntu, Linux Mint, Pop!_OS package |
           | **Linux** | RPM | `bitchord-*.rpm` | Fedora, RHEL, openSUSE package |
           | **Linux** | Arch | `bitchord-*-x86_64.pkg.tar.zst` | Arch Linux, EndeavourOS, CachyOS, Manjaro native package |
           | **Linux** | Tar.gz | `BitChord-*-linux-x64.tar.gz` | Portable archive, extract and execute `./BitChord/bin/BitChord` |
-          | **Windows** | Setup EXE | `BitChord-*.exe` | Modern per-user installer |
-          | **Windows** | MSI | `BitChord-*.msi` | Windows Installer package |
-          | **Windows** | Portable ZIP | `BitChord-*-windows-portable.zip` | Standalone portable bundle, no installation needed |
+          | **Windows** | Setup EXE | `BitChord-*.exe` | Modern per-user installer (supports in-app auto-update) |
+          | **Windows** | MSI | `BitChord-*.msi` | Windows Installer package (supports in-app auto-update) |
+          | **Windows** | Portable ZIP | `BitChord-*-windows-portable.zip` | Standalone portable bundle (supports in-app auto-update) |
 
           ---
 
@@ -398,11 +382,11 @@ jobs:
 
           - **Native Media Control Integration**: Linux MPRIS D-Bus player controls (Playerctl, GNOME/KDE media widgets) and Windows SMTC (System Media Transport Controls).
           - **Unthrottled Audio Streaming**: Built-in headless JavaFX WebEngine PoToken generation to bypass YouTube playback limits with HTTP Range audio chunking.
-          - **Studio Audio Fidelity**: Full lossless FLAC & Hi-Res Opus streaming via native FFmpeg 7.1 audio decoders and crossfade transitions.
-          - **Synchronized Lyrics**: Word-by-word and line-by-line real-time lyrics renderer with smooth scrolling.
+          - **Studio Audio Fidelity**: Full lossless FLAC & Hi-Res Opus streaming via native FFmpeg 7.1 audio decoders, ReplayGain normalization, and Automix crossfade transitions.
+          - **Synchronized Lyrics**: Word-by-word and line-by-line real-time lyrics renderer with Compact Mini Player support.
           - **Discord Rich Presence**: Native IPC Rich Presence integration displaying current track title, artist, playback state, and timestamp.
           - **Offline Storage & Local Library**: Background audio caching and local disk audio library scanner.
-          - **In-App Updater**: Direct release notification and version check against GitHub releases.
+          - **In-App Auto-Updater**: Background download, SHA-256 checksum verification, and strict channel isolation for Stable and Pre-release builds.
 
           ---
 
