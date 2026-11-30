@@ -587,4 +587,10 @@
     <string name="d_update_apply_failed">Falha ao aplicar atualização: %s</string>
     <string name="d_cancel_download">Cancelar</string>
     <string name="d_command_copied">Copiado</string>
+    <string name="d_prerelease_confirm_title">Mudar para o canal Beta / Pré-lançamento?</string>
+    <string name="d_prerelease_confirm_message">Versões de pré-lançamento trazem recursos antecipados que podem ser instáveis ou conter bugs. Você só receberá notificações de pré-lançamento até voltar para o Estável.</string>
+    <string name="d_switch_to_prerelease">Mudar para Pré-lançamento</string>
+    <string name="d_channel_badge_stable">Estável</string>
+    <string name="d_channel_badge_prerelease">Pré-lançamento</string>
+    <string name="d_up_to_date_channel_subtitle">Nenhum novo lançamento disponível no canal %s no momento.</string>
 </resources>

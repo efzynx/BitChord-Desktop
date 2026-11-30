@@ -587,4 +587,10 @@
     <string name="d_update_apply_failed">Update konnte nicht angewendet werden: %s</string>
     <string name="d_cancel_download">Abbrechen</string>
     <string name="d_command_copied">Kopiert</string>
+    <string name="d_prerelease_confirm_title">Zu Beta / Vorabversion wechseln?</string>
+    <string name="d_prerelease_confirm_message">Vorabversionen enthalten frühe Funktionen, die instabil sein oder Fehler enthalten können. Sie erhalten nur noch Benachrichtigungen über Vorabversionen, bis Sie zurück zu Stabil wechseln.</string>
+    <string name="d_switch_to_prerelease">Zu Vorabversion wechseln</string>
+    <string name="d_channel_badge_stable">Stabil</string>
+    <string name="d_channel_badge_prerelease">Vorabversion</string>
+    <string name="d_up_to_date_channel_subtitle">Derzeit sind keine neuen Releases im Kanal %s verfügbar.</string>
 </resources>

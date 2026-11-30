@@ -434,11 +434,23 @@ fun BitChordDesktopApp() {
         }
     }
     (autoUpdateState as? DesktopAutoUpdateState.ReadyToApply)
-        ?.takeIf { it.version != dismissedReadyUpdateVersion }
+        ?.takeIf { ready ->
+            ready.version != dismissedReadyUpdateVersion &&
+                ready.isPrerelease == (DesktopUpdateSettings.channel() == DesktopUpdateChannel.PRERELEASE)
+        }
         ?.let { ready ->
+            val channelTag = if (ready.isPrerelease) {
+                DesktopStrings["d_channel_badge_prerelease", "Pre-release"]
+            } else {
+                DesktopStrings["d_channel_badge_stable", "Stable"]
+            }
             AlertDialog(
                 onDismissRequest = { dismissedReadyUpdateVersion = ready.version },
-                title = { Text(DesktopStrings["d_update_ready_title", "Update ready to apply"]) },
+                title = {
+                    Text(
+                        "${DesktopStrings["d_update_ready_title", "Update ready to apply"]} ($channelTag)",
+                    )
+                },
                 text = {
                     Text(
                         DesktopStrings.format(
@@ -467,10 +479,19 @@ fun BitChordDesktopApp() {
                 },
             )
         }
-    availableUpdate?.let { update ->
-        AlertDialog(
-            onDismissRequest = { availableUpdate = null },
-            title = { Text(DesktopStrings["d_update_available", "Update available"]) },
+    availableUpdate
+        ?.takeIf { DesktopUpdateChecker.matchesChannel(it) }
+        ?.let { update ->
+            val channelTag = if (update.isPrerelease) {
+                DesktopStrings["d_channel_badge_prerelease", "Pre-release"]
+            } else {
+                DesktopStrings["d_channel_badge_stable", "Stable"]
+            }
+            AlertDialog(
+                onDismissRequest = { availableUpdate = null },
+                title = {
+                    Text("${DesktopStrings["d_update_available", "Update available"]} ($channelTag)")
+                },
             text = {
                 Text(
                     "BitChord ${update.version} is out — you have ${DesktopUpdateChecker.currentVersion}." +

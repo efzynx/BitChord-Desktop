@@ -587,4 +587,10 @@
     <string name="d_update_apply_failed">Nie udało się zastosować aktualizacji: %s</string>
     <string name="d_cancel_download">Anuluj</string>
     <string name="d_command_copied">Skopiowano</string>
+    <string name="d_prerelease_confirm_title">Przełączyć na kanał Beta / Pre-release?</string>
+    <string name="d_prerelease_confirm_message">Wersje przedpremierowe zawierają wczesne funkcje, które mogą być niestabilne lub zawierać błędy. Będziesz otrzymywać powiadomienia tylko o wydaniach pre-release do czasu powrotu do Stabilnego.</string>
+    <string name="d_switch_to_prerelease">Przełącz na Pre-release</string>
+    <string name="d_channel_badge_stable">Stabilny</string>
+    <string name="d_channel_badge_prerelease">Pre-release</string>
+    <string name="d_up_to_date_channel_subtitle">Brak nowych wydań w kanale %s w tej chwili.</string>
 </resources>

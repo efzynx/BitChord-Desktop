@@ -587,4 +587,10 @@
     <string name="d_update_apply_failed">Error al aplicar la actualización: %s</string>
     <string name="d_cancel_download">Cancelar</string>
     <string name="d_command_copied">Copiado</string>
+    <string name="d_prerelease_confirm_title">¿Cambiar al canal Beta / Pre-release?</string>
+    <string name="d_prerelease_confirm_message">Las versiones preliminares incluyen funciones tempranas que pueden ser inestables o tener errores. Solo recibirás avisos de versiones preliminares hasta volver a Estable.</string>
+    <string name="d_switch_to_prerelease">Cambiar a Pre-release</string>
+    <string name="d_channel_badge_stable">Estable</string>
+    <string name="d_channel_badge_prerelease">Pre-release</string>
+    <string name="d_up_to_date_channel_subtitle">No hay nuevas versiones disponibles en el canal %s en este momento.</string>
 </resources>

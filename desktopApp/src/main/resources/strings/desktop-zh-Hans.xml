@@ -587,4 +587,10 @@
     <string name="d_update_apply_failed">应用更新失败：%s</string>
     <string name="d_cancel_download">取消</string>
     <string name="d_command_copied">已复制</string>
+    <string name="d_prerelease_confirm_title">切换到 Beta / 预发布通道？</string>
+    <string name="d_prerelease_confirm_message">预发布版本包含早期特性，可能不稳定或存在缺陷。在切回稳定版之前，您将仅收到预发布版本的更新通知。</string>
+    <string name="d_switch_to_prerelease">切换到预发布版</string>
+    <string name="d_channel_badge_stable">稳定版</string>
+    <string name="d_channel_badge_prerelease">预发布版</string>
+    <string name="d_up_to_date_channel_subtitle">%s 通道当前暂无新版本。</string>
 </resources>

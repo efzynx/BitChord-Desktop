@@ -599,4 +599,10 @@
     <string name="d_update_apply_failed">Failed to apply update: %s</string>
     <string name="d_cancel_download">Cancel</string>
     <string name="d_command_copied">Copied</string>
+    <string name="d_prerelease_confirm_title">Switch to Beta / Pre-release?</string>
+    <string name="d_prerelease_confirm_message">Pre-release builds contain early features that may be unstable or contain bugs. You will only receive pre-release update notifications until you switch back to Stable.</string>
+    <string name="d_switch_to_prerelease">Switch to Pre-release</string>
+    <string name="d_channel_badge_stable">Stable</string>
+    <string name="d_channel_badge_prerelease">Pre-release</string>
+    <string name="d_up_to_date_channel_subtitle">No new releases available in the %s channel at this time.</string>
 </resources>

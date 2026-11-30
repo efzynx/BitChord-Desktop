@@ -587,4 +587,10 @@
     <string name="d_update_apply_failed">Güncelleme uygulanamadı: %s</string>
     <string name="d_cancel_download">İptal</string>
     <string name="d_command_copied">Kopyalandı</string>
+    <string name="d_prerelease_confirm_title">Beta / Ön Sürüm kanalına geçilsin mi?</string>
+    <string name="d_prerelease_confirm_message">Ön sürüm derlemeleri kararsız olabilecek veya hata içerebilecek erken özellikler içerir. Kararlı sürüme geri dönene kadar yalnızca ön sürüm güncelleme bildirimleri alırsınız.</string>
+    <string name="d_switch_to_prerelease">Ön Sürüme Geç</string>
+    <string name="d_channel_badge_stable">Kararlı</string>
+    <string name="d_channel_badge_prerelease">Ön Sürüm</string>
+    <string name="d_up_to_date_channel_subtitle">Şu anda %s kanalında yeni bir sürüm bulunmuyor.</string>
 </resources>

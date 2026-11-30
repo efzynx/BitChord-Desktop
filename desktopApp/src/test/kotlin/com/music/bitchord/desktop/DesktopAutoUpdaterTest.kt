@@ -14,6 +14,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 class DesktopAutoUpdaterTest {
 
@@ -326,5 +328,65 @@ class DesktopAutoUpdaterTest {
         assertEquals("BitChord-1.10.2-x86_64.AppImage", appImage.name)
         assertNotNull(portable)
         assertEquals("BitChord-1.10.2-windows-portable.zip", portable.name)
+    }
+
+    @Test
+    fun `update checker strictly isolates stable and prerelease channels`() {
+        runBlocking {
+        fun releaseJson(tag: String, prerelease: Boolean, draft: Boolean = false) = JsonObject(
+            mapOf(
+                "tag_name" to JsonPrimitive(tag),
+                "prerelease" to JsonPrimitive(prerelease),
+                "draft" to JsonPrimitive(draft),
+            ),
+        )
+
+        val releases = listOf(
+            releaseJson("v1.10.3-alpha.1", prerelease = true, draft = true),
+            releaseJson("v1.10.2-beta.2", prerelease = true),
+            releaseJson("v1.10.2-beta.1", prerelease = false), // tagged prerelease without GitHub flag
+            releaseJson("v1.10.2", prerelease = false),
+            releaseJson("v1.10.1", prerelease = false),
+        )
+
+        val pickedStable = DesktopUpdateChecker.selectTargetRelease(releases, DesktopUpdateChannel.STABLE)
+        assertEquals("v1.10.2", pickedStable?.get("tag_name")?.toString()?.trim('"'))
+
+        val pickedPre = DesktopUpdateChecker.selectTargetRelease(releases, DesktopUpdateChannel.PRERELEASE)
+        assertEquals("v1.10.2-beta.2", pickedPre?.get("tag_name")?.toString()?.trim('"'))
+
+        // When only prereleases exist, STABLE must return null.
+        val preOnly = listOf(releaseJson("v1.10.2-rc.1", prerelease = true))
+        assertNull(DesktopUpdateChecker.selectTargetRelease(preOnly, DesktopUpdateChannel.STABLE))
+
+        // When only stable releases exist, PRERELEASE must return null so it doesn't cross-notify.
+        val stableOnly = listOf(releaseJson("v1.10.2", prerelease = false))
+        assertNull(DesktopUpdateChecker.selectTargetRelease(stableOnly, DesktopUpdateChannel.PRERELEASE))
+
+        // SemVer prerelease precedence checks.
+        assertTrue(DesktopUpdateChecker.isNewer("1.10.2-rc.1", "1.10.2-beta.2"))
+        assertTrue(DesktopUpdateChecker.isNewer("1.10.2-beta.10", "1.10.2-beta.2"))
+        assertTrue(DesktopUpdateChecker.isNewer("1.10.2", "1.10.2-rc.1"))
+        assertFalse(DesktopUpdateChecker.isNewer("1.10.2-beta.1", "1.10.2"))
+
+        // Auto-updater must refuse downloading an update that does not match the active channel.
+        val preUpdate = DesktopUpdateChecker.UpdateInfo(
+            version = "1.10.2-beta.2",
+            releaseUrl = "https://example.invalid/pre",
+            downloadUrl = "https://example.invalid/pre.AppImage",
+            notes = null,
+            assets = listOf(
+                DesktopUpdateChecker.ReleaseAsset("BitChord-1.10.2-beta.2-x86_64.AppImage", "https://example.invalid/pre.AppImage", 10L),
+            ),
+            isPrerelease = true,
+        )
+        assertFalse(DesktopUpdateChecker.matchesChannel(preUpdate, DesktopUpdateChannel.STABLE))
+        assertTrue(DesktopUpdateChecker.matchesChannel(preUpdate, DesktopUpdateChannel.PRERELEASE))
+        val rejected = DesktopAutoUpdater.downloadAndVerify(
+            update = preUpdate,
+            channel = DesktopUpdateChannel.STABLE,
+        )
+        assertIs<DesktopAutoUpdateState.Idle>(rejected)
+        }
     }
 }

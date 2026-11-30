@@ -587,4 +587,10 @@
     <string name="d_update_apply_failed">अपडेट लागू करने में विफल: %s</string>
     <string name="d_cancel_download">रद्द करें</string>
     <string name="d_command_copied">कॉपी हो गया</string>
+    <string name="d_prerelease_confirm_title">बीटा / प्री-रिलीज़ चैनल पर स्विच करें?</string>
+    <string name="d_prerelease_confirm_message">प्री-रिलीज़ बिल्ड में शुरुआती सुविधाएँ होती हैं जो अस्थिर हो सकती हैं या उनमें बग हो सकते हैं। जब तक आप वापस स्टेबल पर नहीं जाते, आपको केवल प्री-रिलीज़ अपडेट सूचनाएँ मिलेंगी।</string>
+    <string name="d_switch_to_prerelease">प्री-रिलीज़ पर स्विच करें</string>
+    <string name="d_channel_badge_stable">स्टेबल</string>
+    <string name="d_channel_badge_prerelease">प्री-रिलीज़</string>
+    <string name="d_up_to_date_channel_subtitle">इस समय %s चैनल में कोई नया रिलीज़ उपलब्ध नहीं है।</string>
 </resources>

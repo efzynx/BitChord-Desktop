@@ -44,6 +44,7 @@ internal sealed interface DesktopAutoUpdateState {
         val stagedFile: Path,
         val sha256Hex: String,
         val notes: String?,
+        val isPrerelease: Boolean = false,
     ) : DesktopAutoUpdateState
 
     data class Applying(
@@ -104,8 +105,12 @@ internal object DesktopAutoUpdater {
     fun stagingRoot(): Path =
         DesktopSingleInstance.defaultStateDirectory().resolve("updates")
 
-    fun startBackgroundDownload(update: DesktopUpdateChecker.UpdateInfo) {
+    fun startBackgroundDownload(
+        update: DesktopUpdateChecker.UpdateInfo,
+        channel: DesktopUpdateChannel = DesktopUpdateSettings.channel(),
+    ) {
         if (!isSelfUpdateSupported) return
+        if (!DesktopUpdateChecker.matchesChannel(update, channel)) return
         val current = _state.value
         if (current is DesktopAutoUpdateState.Downloading && current.version == update.version) return
         if (current is DesktopAutoUpdateState.Verifying && current.version == update.version) return
@@ -114,7 +119,7 @@ internal object DesktopAutoUpdater {
 
         activeJob.getAndSet(null)?.cancel()
         val job = updaterScope.launch {
-            downloadAndVerify(update)
+            downloadAndVerify(update, channel = channel)
         }
         activeJob.set(job)
     }
@@ -126,10 +131,24 @@ internal object DesktopAutoUpdater {
         }
     }
 
+    fun resetForChannelSwitch() {
+        activeJob.getAndSet(null)?.cancel()
+        if (_state.value !is DesktopAutoUpdateState.Applying) {
+            _state.value = DesktopAutoUpdateState.Idle
+        }
+    }
+
     suspend fun downloadAndVerify(
         update: DesktopUpdateChecker.UpdateInfo,
         stagingBaseDir: Path = stagingRoot(),
+        channel: DesktopUpdateChannel = DesktopUpdateSettings.channel(),
     ): DesktopAutoUpdateState = withContext(Dispatchers.IO) {
+        if (!DesktopUpdateChecker.matchesChannel(update, channel)) {
+            if (_state.value !is DesktopAutoUpdateState.Applying) {
+                _state.value = DesktopAutoUpdateState.Idle
+            }
+            return@withContext DesktopAutoUpdateState.Idle
+        }
         val asset = DesktopUpdateChecker.preferredAsset(update.assets)
         if (asset == null) {
             val err = DesktopAutoUpdateState.Error(
@@ -173,6 +192,7 @@ internal object DesktopAutoUpdater {
                     stagedFile = stagedFile,
                     sha256Hex = expectedSha256,
                     notes = update.notes,
+                    isPrerelease = update.isPrerelease || DesktopUpdateChecker.isPrereleaseVersion(update.version),
                 )
                 _state.value = ready
                 return@withContext ready
@@ -232,6 +252,7 @@ internal object DesktopAutoUpdater {
                 stagedFile = stagedFile,
                 sha256Hex = expectedSha256,
                 notes = update.notes,
+                isPrerelease = update.isPrerelease || DesktopUpdateChecker.isPrereleaseVersion(update.version),
             )
             _state.value = ready
             ready
@@ -256,9 +277,17 @@ internal object DesktopAutoUpdater {
      * Validates the staged payload, launches the detached OS updater script,
      * releases locks/audio, and exits the current process so the update applies cleanly.
      */
-    suspend fun applyAndRestart(): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun applyAndRestart(
+        channel: DesktopUpdateChannel = DesktopUpdateSettings.channel(),
+    ): Result<Unit> = withContext(Dispatchers.IO) {
         val ready = _state.value as? DesktopAutoUpdateState.ReadyToApply
             ?: return@withContext Result.failure(IllegalStateException("No verified update ready to apply"))
+        val expectedPrerelease = channel == DesktopUpdateChannel.PRERELEASE
+        val actualPrerelease = ready.isPrerelease || DesktopUpdateChecker.isPrereleaseVersion(ready.version)
+        if (actualPrerelease != expectedPrerelease) {
+            _state.value = DesktopAutoUpdateState.Idle
+            return@withContext Result.failure(IllegalStateException("Staged update does not match the active release channel"))
+        }
         val updateTarget = target
             ?: return@withContext Result.failure(IllegalStateException("In-app self-update is not supported for this install type"))
 

@@ -597,4 +597,10 @@
     <string name="d_update_apply_failed">Gagal menerapkan pembaruan: %s</string>
     <string name="d_cancel_download">Batal</string>
     <string name="d_command_copied">Disalin</string>
+    <string name="d_prerelease_confirm_title">Pindah ke saluran Beta / Pra-rilis?</string>
+    <string name="d_prerelease_confirm_message">Build pra-rilis berisi fitur awal yang mungkin belum stabil atau memiliki bug. Anda hanya akan menerima notifikasi pembaruan pra-rilis sampai berpindah kembali ke Stabil.</string>
+    <string name="d_switch_to_prerelease">Pindah ke Pra-rilis</string>
+    <string name="d_channel_badge_stable">Stabil</string>
+    <string name="d_channel_badge_prerelease">Pra-rilis</string>
+    <string name="d_up_to_date_channel_subtitle">Belum ada rilis baru di saluran %s saat ini.</string>
 </resources>

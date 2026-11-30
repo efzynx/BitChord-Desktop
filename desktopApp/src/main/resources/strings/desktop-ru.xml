@@ -587,4 +587,10 @@
     <string name="d_update_apply_failed">Не удалось применить обновление: %s</string>
     <string name="d_cancel_download">Отмена</string>
     <string name="d_command_copied">Скопировано</string>
+    <string name="d_prerelease_confirm_title">Переключиться на канал Beta / Pre-release?</string>
+    <string name="d_prerelease_confirm_message">Предварительные сборки содержат ранние функции, которые могут работать нестабильно или содержать ошибки. До возврата на Стабильный канал вы будете получать уведомления только о предварительных выпусках.</string>
+    <string name="d_switch_to_prerelease">Переключиться на Pre-release</string>
+    <string name="d_channel_badge_stable">Стабильный</string>
+    <string name="d_channel_badge_prerelease">Pre-release</string>
+    <string name="d_up_to_date_channel_subtitle">В канале %s сейчас нет новых выпусков.</string>
 </resources>

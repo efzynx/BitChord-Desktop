@@ -587,4 +587,10 @@
     <string name="d_update_apply_failed">アップデートの適用に失敗しました: %s</string>
     <string name="d_cancel_download">キャンセル</string>
     <string name="d_command_copied">コピーしました</string>
+    <string name="d_prerelease_confirm_title">ベータ / プレリリースチャンネルに切り替えますか？</string>
+    <string name="d_prerelease_confirm_message">プレリリース版には不安定だったり不具合を含んだりする先行機能が含まれます。安定版に戻すまで、プレリリース版の更新通知のみを受け取ります。</string>
+    <string name="d_switch_to_prerelease">プレリリースに切り替え</string>
+    <string name="d_channel_badge_stable">安定版</string>
+    <string name="d_channel_badge_prerelease">プレリリース</string>
+    <string name="d_up_to_date_channel_subtitle">現在 %s チャンネルに新しいリリースはありません。</string>
 </resources>

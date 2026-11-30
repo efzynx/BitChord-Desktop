@@ -587,4 +587,10 @@
     <string name="d_update_apply_failed">Impossibile applicare l’aggiornamento: %s</string>
     <string name="d_cancel_download">Annulla</string>
     <string name="d_command_copied">Copiato</string>
+    <string name="d_prerelease_confirm_title">Passare al canale Beta / Pre-release?</string>
+    <string name="d_prerelease_confirm_message">Le versioni preliminari contengono funzionalità in anteprima che potrebbero essere instabili o presentare bug. Riceverai solo notifiche di pre-release finché non tornerai a Stabile.</string>
+    <string name="d_switch_to_prerelease">Passa a Pre-release</string>
+    <string name="d_channel_badge_stable">Stabile</string>
+    <string name="d_channel_badge_prerelease">Pre-release</string>
+    <string name="d_up_to_date_channel_subtitle">Al momento non ci sono nuove versioni nel canale %s.</string>
 </resources>

@@ -69,6 +69,7 @@ import kotlinx.coroutines.launch
 internal fun DesktopUpdatesPage(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var updateChannel by remember { mutableStateOf(DesktopUpdateSettings.channel()) }
+    var pendingPrereleaseConfirm by remember { mutableStateOf(false) }
     var autoDownload by remember { mutableStateOf(DesktopUpdateSettings.autoDownload()) }
     var updateStatus by remember {
         mutableStateOf<DesktopUpdateChecker.UpdateCheckStatus>(DesktopUpdateChecker.UpdateCheckStatus.Idle)
@@ -85,9 +86,16 @@ internal fun DesktopUpdatesPage(onDismiss: () -> Unit) {
                 DesktopAutoUpdater.isSelfUpdateSupported &&
                 DesktopAutoUpdater.state.value is DesktopAutoUpdateState.Idle
             ) {
-                DesktopAutoUpdater.startBackgroundDownload(result.update)
+                DesktopAutoUpdater.startBackgroundDownload(result.update, channel = channel)
             }
         }
+    }
+
+    fun applyChannelSwitch(newChannel: DesktopUpdateChannel) {
+        DesktopAutoUpdater.resetForChannelSwitch()
+        updateChannel = newChannel
+        DesktopUpdateSettings.setChannel(newChannel)
+        triggerCheck(newChannel)
     }
 
     // Run check on first open
@@ -112,9 +120,12 @@ internal fun DesktopUpdatesPage(onDismiss: () -> Unit) {
                 UpdateChannelCard(
                     channel = updateChannel,
                     onChannelChange = { newChannel ->
-                        updateChannel = newChannel
-                        DesktopUpdateSettings.setChannel(newChannel)
-                        triggerCheck(newChannel)
+                        if (newChannel == updateChannel) return@UpdateChannelCard
+                        if (updateChannel == DesktopUpdateChannel.STABLE && newChannel == DesktopUpdateChannel.PRERELEASE) {
+                            pendingPrereleaseConfirm = true
+                        } else {
+                            applyChannelSwitch(newChannel)
+                        }
                     },
                     autoDownload = autoDownload,
                     onAutoDownloadChange = { enabled ->
@@ -122,7 +133,7 @@ internal fun DesktopUpdatesPage(onDismiss: () -> Unit) {
                         DesktopUpdateSettings.setAutoDownload(enabled)
                         val avail = updateStatus as? DesktopUpdateChecker.UpdateCheckStatus.UpdateAvailable
                         if (enabled && avail != null && DesktopAutoUpdater.isSelfUpdateSupported) {
-                            DesktopAutoUpdater.startBackgroundDownload(avail.update)
+                            DesktopAutoUpdater.startBackgroundDownload(avail.update, channel = updateChannel)
                         }
                     },
                 )
@@ -134,9 +145,9 @@ internal fun DesktopUpdatesPage(onDismiss: () -> Unit) {
                     status = updateStatus,
                     autoUpdateState = autoUpdateState,
                     onCheckAgain = { triggerCheck(updateChannel) },
-                    onStartDownload = { DesktopAutoUpdater.startBackgroundDownload(it) },
+                    onStartDownload = { DesktopAutoUpdater.startBackgroundDownload(it, channel = updateChannel) },
                     onCancelDownload = { DesktopAutoUpdater.cancelDownload() },
-                    onApplyRestart = { scope.launch { DesktopAutoUpdater.applyAndRestart() } },
+                    onApplyRestart = { scope.launch { DesktopAutoUpdater.applyAndRestart(channel = updateChannel) } },
                 )
             }
 
@@ -148,6 +159,50 @@ internal fun DesktopUpdatesPage(onDismiss: () -> Unit) {
             // Section 4: Installation & Uninstallation Guide
             item {
                 InstallationInfoCard()
+            }
+        }
+    }
+
+    if (pendingPrereleaseConfirm) {
+        DesktopDialogPanel(
+            onDismiss = { pendingPrereleaseConfirm = false },
+            maxWidth = 440,
+            popup = true,
+        ) {
+            Column(Modifier.fillMaxWidth().padding(22.dp)) {
+                Text(
+                    text = DesktopStrings["d_prerelease_confirm_title", "Switch to Beta / Pre-release?"],
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = DesktopInk,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = DesktopStrings[
+                        "d_prerelease_confirm_message",
+                        "Pre-release builds contain early features that may be unstable or contain bugs. You will only receive pre-release update notifications until you switch back to Stable.",
+                    ],
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DesktopSecondary,
+                )
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                ) {
+                    DesktopGlassPillButton(
+                        text = DesktopStrings["cancel", "Cancel"],
+                        onClick = { pendingPrereleaseConfirm = false },
+                    )
+                    DesktopGlassPillButton(
+                        text = DesktopStrings["d_switch_to_prerelease", "Switch to Pre-release"],
+                        accent = true,
+                        onClick = {
+                            pendingPrereleaseConfirm = false
+                            applyChannelSwitch(DesktopUpdateChannel.PRERELEASE)
+                        },
+                    )
+                }
             }
         }
     }
@@ -373,6 +428,11 @@ private fun UpdateStatusCard(
                 }
 
                 is DesktopUpdateChecker.UpdateCheckStatus.UpToDate -> {
+                    val channelLabel = if (status.channel == DesktopUpdateChannel.PRERELEASE) {
+                        DesktopStrings["d_channel_badge_prerelease", "Pre-release"]
+                    } else {
+                        DesktopStrings["d_channel_badge_stable", "Stable"]
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -394,7 +454,11 @@ private fun UpdateStatusCard(
                                 color = DesktopInk,
                             )
                             Text(
-                                text = DesktopStrings["d_up_to_date_subtitle", "No new releases available at this time."],
+                                text = DesktopStrings.format(
+                                    "d_up_to_date_channel_subtitle",
+                                    channelLabel,
+                                    fallback = "No new releases available in the %s channel at this time.",
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = DesktopSecondary,
                             )
@@ -404,6 +468,12 @@ private fun UpdateStatusCard(
 
                 is DesktopUpdateChecker.UpdateCheckStatus.UpdateAvailable -> {
                     val update = status.update
+                    val badgeColor = if (update.isPrerelease) Color(0xFFF59E0B) else DesktopAccent
+                    val badgeLabel = if (update.isPrerelease) {
+                        DesktopStrings["d_channel_badge_prerelease", "Pre-release"]
+                    } else {
+                        DesktopStrings["d_channel_badge_stable", "Stable"]
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -425,7 +495,23 @@ private fun UpdateStatusCard(
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = DesktopAccent,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(badgeColor.copy(alpha = 0.16f))
+                                    .border(0.5.dp, badgeColor.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = badgeLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = badgeColor,
+                                )
+                            }
                         }
 
                         if (!update.notes.isNullOrBlank()) {

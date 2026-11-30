@@ -587,4 +587,10 @@
     <string name="d_update_apply_failed">החלת העדכון נכשלה: %s</string>
     <string name="d_cancel_download">ביטול</string>
     <string name="d_command_copied">הועתק</string>
+    <string name="d_prerelease_confirm_title">לעבור לערוץ Beta / Pre-release?</string>
+    <string name="d_prerelease_confirm_message">גרסאות טרום-הפצה כוללות תכונות מוקדמות שעשויות להיות לא יציבות או להכיל באגים. תקבל התראות על גרסאות טרום-הפצה בלבד עד שתחזור לערוץ היציב.</string>
+    <string name="d_switch_to_prerelease">עבור ל-Pre-release</string>
+    <string name="d_channel_badge_stable">יציב</string>
+    <string name="d_channel_badge_prerelease">טרום-הפצה</string>
+    <string name="d_up_to_date_channel_subtitle">אין גרסאות חדשות בערוץ %s כרגע.</string>
 </resources>

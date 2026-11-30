@@ -587,4 +587,10 @@
     <string name="d_update_apply_failed">Échec de l’application de la mise à jour : %s</string>
     <string name="d_cancel_download">Annuler</string>
     <string name="d_command_copied">Copié</string>
+    <string name="d_prerelease_confirm_title">Passer au canal Bêta / Pré-version ?</string>
+    <string name="d_prerelease_confirm_message">Les pré-versions contiennent des fonctionnalités récentes pouvant être instables ou comporter des bogues. Vous ne recevrez que les notifications de pré-versions jusqu’au retour sur Stable.</string>
+    <string name="d_switch_to_prerelease">Passer en Pré-version</string>
+    <string name="d_channel_badge_stable">Stable</string>
+    <string name="d_channel_badge_prerelease">Pré-version</string>
+    <string name="d_up_to_date_channel_subtitle">Aucune nouvelle version disponible dans le canal %s pour le moment.</string>
 </resources>

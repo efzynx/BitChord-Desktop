@@ -94,7 +94,11 @@ internal object DesktopUpdateChecker {
     sealed interface UpdateCheckStatus {
         object Idle : UpdateCheckStatus
         object Checking : UpdateCheckStatus
-        data class UpToDate(val currentVersion: String, val releaseUrl: String? = null) : UpdateCheckStatus
+        data class UpToDate(
+            val currentVersion: String,
+            val releaseUrl: String? = null,
+            val channel: DesktopUpdateChannel = DesktopUpdateChannel.STABLE,
+        ) : UpdateCheckStatus
         data class UpdateAvailable(val update: UpdateInfo) : UpdateCheckStatus
         data class Error(val message: String) : UpdateCheckStatus
     }
@@ -138,6 +142,7 @@ internal object DesktopUpdateChecker {
             return UpdateCheckStatus.UpToDate(
                 currentVersion = currentVersion,
                 releaseUrl = "https://github.com/efzynx/BitChord-Desktop/releases",
+                channel = channel,
             )
         }
 
@@ -150,23 +155,22 @@ internal object DesktopUpdateChecker {
         val releases = runCatching { json.parseToJsonElement(response.bodyAsText()).jsonArray }.getOrNull()
             ?: return UpdateCheckStatus.Error(DesktopStrings["d_update_invalid_json", "Invalid GitHub release response."])
 
-        val targetRelease = releases.mapNotNull { it as? JsonObject }.firstOrNull { obj ->
-            val draft = obj["draft"]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: false
-            val pre = obj["prerelease"]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: false
-            if (draft) return@firstOrNull false
-            if (channel == DesktopUpdateChannel.STABLE) {
-                !pre
-            } else {
-                true
-            }
-        } ?: return UpdateCheckStatus.UpToDate(currentVersion, "https://github.com/efzynx/BitChord-Desktop/releases")
+        val targetRelease = selectTargetRelease(
+            releases = releases.mapNotNull { it as? JsonObject },
+            channel = channel,
+        ) ?: return UpdateCheckStatus.UpToDate(
+            currentVersion = currentVersion,
+            releaseUrl = "https://github.com/efzynx/BitChord-Desktop/releases",
+            channel = channel,
+        )
 
         val tag = targetRelease["tag_name"]?.jsonPrimitive?.contentOrNull
             ?: return UpdateCheckStatus.Error("Tag rilis tidak ditemukan.")
         val url = targetRelease["html_url"]?.jsonPrimitive?.contentOrNull
             ?: "https://github.com/efzynx/BitChord-Desktop/releases"
         val latest = tag.removePrefix("v")
-        val isPre = targetRelease["prerelease"]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: false
+        val rawPre = targetRelease["prerelease"]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: false
+        val isPre = isPrereleaseRelease(tag, rawPre)
 
         val assets = targetRelease["assets"]?.jsonArray?.mapNotNull { el ->
             val obj = el as? JsonObject ?: return@mapNotNull null
@@ -189,7 +193,7 @@ internal object DesktopUpdateChecker {
         if (isNewer(latest, currentVersion)) {
             UpdateCheckStatus.UpdateAvailable(updateInfo)
         } else {
-            UpdateCheckStatus.UpToDate(currentVersion, url)
+            UpdateCheckStatus.UpToDate(currentVersion, url, channel)
         }
     }.getOrElse {
         UpdateCheckStatus.Error(it.message ?: DesktopStrings["d_update_error", "An error occurred while checking for updates."])
@@ -235,36 +239,93 @@ internal object DesktopUpdateChecker {
     private class Parsed(val parts: List<Int>, val preReleaseSuffix: String?)
 
     private fun parse(raw: String): Parsed {
-        val dash = raw.indexOf('-')
-        val base = if (dash >= 0) raw.substring(0, dash) else raw
-        val suffix = if (dash >= 0) raw.substring(dash + 1) else null
+        val clean = raw.removePrefix("v").trim()
+        val dash = clean.indexOf('-')
+        val base = if (dash >= 0) clean.substring(0, dash) else clean
+        val suffix = if (dash >= 0) clean.substring(dash + 1).takeIf { it.isNotBlank() } else null
         return Parsed(base.split('.').map { it.toIntOrNull() ?: 0 }, suffix)
     }
 
-    /** Perbandingan versi numerik dan pra-rilis. */
-    internal fun isNewer(latest: String, current: String): Boolean {
-        val l = parse(latest)
-        val c = parse(current)
-        for (i in 0 until maxOf(l.parts.size, c.parts.size)) {
-            val a = l.parts.getOrElse(i) { 0 }
-            val b = c.parts.getOrElse(i) { 0 }
-            if (a != b) return a > b
-        }
-        // Base numbers are equal (e.g. 1.9.2 vs 1.9.2)
-        if (l.preReleaseSuffix == null && c.preReleaseSuffix != null) return true
-        if (l.preReleaseSuffix != null && c.preReleaseSuffix == null) return false
-        if (l.preReleaseSuffix != null && c.preReleaseSuffix != null) {
-            val lNums = l.preReleaseSuffix.split('.').mapNotNull { it.toIntOrNull() }
-            val cNums = c.preReleaseSuffix.split('.').mapNotNull { it.toIntOrNull() }
-            for (i in 0 until maxOf(lNums.size, cNums.size)) {
-                val a = lNums.getOrElse(i) { 0 }
-                val b = cNums.getOrElse(i) { 0 }
-                if (a != b) return a > b
+    internal fun isPrereleaseVersion(raw: String): Boolean =
+        parse(raw).preReleaseSuffix != null
+
+    internal fun isPrereleaseRelease(tagName: String, githubPrereleaseFlag: Boolean): Boolean =
+        githubPrereleaseFlag || isPrereleaseVersion(tagName)
+
+    /**
+     * Memilih rilis non-draft dengan versi tertinggi yang cocok dengan saluran yang dipilih:
+     * - [DesktopUpdateChannel.STABLE]: hanya rilis stabil (non-prerelease).
+     * - [DesktopUpdateChannel.PRERELEASE]: hanya rilis pra-release (beta/alpha/rc/preview).
+     */
+    internal fun selectTargetRelease(
+        releases: List<JsonObject>,
+        channel: DesktopUpdateChannel,
+    ): JsonObject? {
+        val candidates = releases.filter { obj ->
+            val draft = obj["draft"]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: false
+            if (draft) return@filter false
+            val tag = obj["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@filter false
+            val preFlag = obj["prerelease"]?.jsonPrimitive?.contentOrNull?.toBoolean() ?: false
+            val isPre = isPrereleaseRelease(tag, preFlag)
+            when (channel) {
+                DesktopUpdateChannel.STABLE -> !isPre
+                DesktopUpdateChannel.PRERELEASE -> isPre
             }
-            return l.preReleaseSuffix > c.preReleaseSuffix
         }
-        return false
+        return candidates.maxWithOrNull { a, b ->
+            val tagA = a["tag_name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val tagB = b["tag_name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            compareVersions(tagA, tagB)
+        }
     }
+
+    internal fun matchesChannel(
+        update: UpdateInfo,
+        channel: DesktopUpdateChannel = DesktopUpdateSettings.channel(),
+    ): Boolean {
+        val isPre = update.isPrerelease || isPrereleaseVersion(update.version)
+        return when (channel) {
+            DesktopUpdateChannel.STABLE -> !isPre
+            DesktopUpdateChannel.PRERELEASE -> isPre
+        }
+    }
+
+    /** Perbandingan versi SemVer lengkap beserta segmen pra-rilis. */
+    internal fun compareVersions(aRaw: String, bRaw: String): Int {
+        val a = parse(aRaw)
+        val b = parse(bRaw)
+        for (i in 0 until maxOf(a.parts.size, b.parts.size)) {
+            val av = a.parts.getOrElse(i) { 0 }
+            val bv = b.parts.getOrElse(i) { 0 }
+            if (av != bv) return av.compareTo(bv)
+        }
+        val aPre = a.preReleaseSuffix
+        val bPre = b.preReleaseSuffix
+        if (aPre == null && bPre == null) return 0
+        if (aPre == null) return 1
+        if (bPre == null) return -1
+
+        val aSegs = aPre.split('.')
+        val bSegs = bPre.split('.')
+        for (i in 0 until maxOf(aSegs.size, bSegs.size)) {
+            val aSeg = aSegs.getOrNull(i) ?: return -1
+            val bSeg = bSegs.getOrNull(i) ?: return 1
+            val aNum = aSeg.toIntOrNull()
+            val bNum = bSeg.toIntOrNull()
+            val cmp = when {
+                aNum != null && bNum != null -> aNum.compareTo(bNum)
+                aNum != null -> -1 // SemVer: numeric identifiers have lower precedence than non-numeric
+                bNum != null -> 1
+                else -> aSeg.lowercase().compareTo(bSeg.lowercase())
+            }
+            if (cmp != 0) return cmp
+        }
+        return 0
+    }
+
+    /** Perbandingan versi numerik dan pra-rilis. */
+    internal fun isNewer(latest: String, current: String): Boolean =
+        compareVersions(latest, current) > 0
 
     /** Formats pre-release versions for Arch PKGBUILD/.PKGINFO (`1.10.1-rc.1` -> `1.10.1rc1`). */
     internal fun formatArchPkgVersion(raw: String): String {
