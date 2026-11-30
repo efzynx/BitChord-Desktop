@@ -202,4 +202,70 @@ class DesktopImprovementsTest {
             DesktopKeyboardShortcuts.clearTransientState()
         }
     }
+
+    @Test
+    fun `DesktopAnalysisRuntime reuses unpacked binaries when size and stamp match without reading bytes`() {
+        val stamp = "1048576:1700000000000:1.10.2-beta.1"
+        assertTrue(
+            DesktopAnalysisRuntime.shouldReuseUnpackedFile(
+                targetSize = 1_048_576L,
+                expectedSize = 1_048_576L,
+                targetModifiedMs = 1_700_000_005_000L,
+                builtAtMs = 1_700_000_000_000L,
+                storedStamp = stamp,
+                expectedStamp = stamp,
+            ),
+        )
+        // Rebuilt library with different version stamp or newer build timestamp must re-unpack
+        assertFalse(
+            DesktopAnalysisRuntime.shouldReuseUnpackedFile(
+                targetSize = 1_048_576L,
+                expectedSize = 1_048_576L,
+                targetModifiedMs = 1_700_000_005_000L,
+                builtAtMs = 1_700_000_000_000L,
+                storedStamp = "1048576:1700000000000:1.10.1",
+                expectedStamp = stamp,
+            ),
+        )
+        assertFalse(
+            DesktopAnalysisRuntime.shouldReuseUnpackedFile(
+                targetSize = 1_048_576L,
+                expectedSize = 1_048_576L,
+                targetModifiedMs = 1_699_999_000_000L,
+                builtAtMs = 1_700_000_000_000L,
+                storedStamp = stamp,
+                expectedStamp = stamp,
+            ),
+        )
+        // Missing or mismatched size must re-unpack
+        assertFalse(
+            DesktopAnalysisRuntime.shouldReuseUnpackedFile(
+                targetSize = -1L,
+                expectedSize = 1_048_576L,
+                targetModifiedMs = 0L,
+                builtAtMs = 1_700_000_000_000L,
+                storedStamp = stamp,
+                expectedStamp = stamp,
+            ),
+        )
+    }
+
+    @Test
+    fun `DesktopJvmMemoryProfile includes string deduplication, soft-ref tuning, and CDS flags`() {
+        for (profile in listOf(
+            DesktopJvmMemoryProfile.COMPACT,
+            DesktopJvmMemoryProfile.BALANCED,
+            DesktopJvmMemoryProfile.HIGH_CAPACITY,
+        )) {
+            assertTrue("-XX:+UseStringDeduplication" in profile.jvmFlags, "${profile.name} missing UseStringDeduplication")
+            assertTrue("-XX:SoftRefLRUPolicyMSPerMB=250" in profile.jvmFlags, "${profile.name} missing SoftRefLRUPolicyMSPerMB")
+            assertTrue("-Xshare:auto" in profile.jvmFlags, "${profile.name} missing -Xshare:auto")
+        }
+        assertTrue("-Xshare:auto" in DesktopJvmMemoryProfile.LOW_LATENCY.jvmFlags)
+        assertTrue("-XX:SoftRefLRUPolicyMSPerMB=250" in DesktopJvmMemoryProfile.LOW_LATENCY.jvmFlags)
+
+        DesktopDisplayPerformance.applyFramePacing(enabled = true, refreshRate = 120)
+        assertEquals("true", System.getProperty("skiko.vsync.enabled"))
+        assertEquals("true", System.getProperty("compose.swing.render.on.graphics"))
+    }
 }

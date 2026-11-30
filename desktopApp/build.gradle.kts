@@ -513,7 +513,7 @@ val windowsPortableAssemble by tasks.registering {
                 appendLine("set \"HERE=%~dp0\"")
                 appendLine("set \"RUNNER=java\"")
                 appendLine("if defined JAVA_HOME set \"RUNNER=%JAVA_HOME%\\bin\\java\"")
-                appendLine("set \"JVM_PROFILE_FLAGS=-Xms64m -Xmx512m -XX:+UseG1GC -XX:G1PeriodicGCInterval=10000 -XX:G1PeriodicGCSystemLoadThreshold=0\"")
+                appendLine("set \"JVM_PROFILE_FLAGS=-Xms64m -Xmx512m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:G1PeriodicGCInterval=10000 -XX:G1PeriodicGCSystemLoadThreshold=0 -XX:SoftRefLRUPolicyMSPerMB=250 -Xshare:auto\"")
                 appendLine("set \"PROFILE_FILE=%LOCALAPPDATA%\\bitchord\\jvm-profile.flags\"")
                 appendLine("if exist \"%PROFILE_FILE%\" (")
                 appendLine("    set /p CUSTOM_FLAGS=<\"%PROFILE_FILE%\"")
@@ -763,7 +763,14 @@ compose.desktop {
         }.get()
         mainClass = composeMainClass
         jvmArgs("-Xms64m", "-Xmx512m")
-        jvmArgs("-XX:+UseG1GC", "-XX:G1PeriodicGCInterval=10000", "-XX:G1PeriodicGCSystemLoadThreshold=0")
+        jvmArgs(
+            "-XX:+UseG1GC",
+            "-XX:+UseStringDeduplication",
+            "-XX:G1PeriodicGCInterval=10000",
+            "-XX:G1PeriodicGCSystemLoadThreshold=0",
+            "-XX:SoftRefLRUPolicyMSPerMB=250",
+            "-Xshare:auto",
+        )
         jvmArgs("-Dbitchord.version=$appVersion")
         if (desktopModuleIndexUrl.isNotBlank()) {
             jvmArgs("-Dbitchord.module.index=$desktopModuleIndexUrl")

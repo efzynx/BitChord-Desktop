@@ -29,8 +29,11 @@ internal enum class DesktopJvmMemoryProfile(
             "-Xms48m",
             "-Xmx384m",
             "-XX:+UseG1GC",
+            "-XX:+UseStringDeduplication",
             "-XX:G1PeriodicGCInterval=5000",
             "-XX:G1PeriodicGCSystemLoadThreshold=0",
+            "-XX:SoftRefLRUPolicyMSPerMB=250",
+            "-Xshare:auto",
         ),
     ),
     BALANCED(
@@ -41,8 +44,11 @@ internal enum class DesktopJvmMemoryProfile(
             "-Xms64m",
             "-Xmx512m",
             "-XX:+UseG1GC",
+            "-XX:+UseStringDeduplication",
             "-XX:G1PeriodicGCInterval=10000",
             "-XX:G1PeriodicGCSystemLoadThreshold=0",
+            "-XX:SoftRefLRUPolicyMSPerMB=250",
+            "-Xshare:auto",
         ),
     ),
     HIGH_CAPACITY(
@@ -53,8 +59,11 @@ internal enum class DesktopJvmMemoryProfile(
             "-Xms128m",
             "-Xmx1024m",
             "-XX:+UseG1GC",
+            "-XX:+UseStringDeduplication",
             "-XX:G1PeriodicGCInterval=15000",
             "-XX:G1PeriodicGCSystemLoadThreshold=0",
+            "-XX:SoftRefLRUPolicyMSPerMB=250",
+            "-Xshare:auto",
         ),
     ),
     LOW_LATENCY(
@@ -65,6 +74,8 @@ internal enum class DesktopJvmMemoryProfile(
             "-Xms128m",
             "-Xmx768m",
             "-XX:+UseZGC",
+            "-XX:SoftRefLRUPolicyMSPerMB=250",
+            "-Xshare:auto",
         ),
     );
 

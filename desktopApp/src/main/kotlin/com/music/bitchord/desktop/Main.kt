@@ -71,10 +71,11 @@ fun main(args: Array<String> = emptyArray()) {
             available = { DesktopPoTokenWebView.available },
         ).asTokenProvider(),
     )
-    // The public "apps open right now" count; see Presence.
-    DesktopPresence.install()
-    // Scheduled Google Drive automatic backups, running silently in the background when enabled.
-    DesktopDriveBackup.startScheduler()
+    // Apply persisted Skiko vsync / frame-pacing hints before AWT/Skiko initializes any surface.
+    DesktopDisplayPerformance.applyFramePacing(
+        enabled = DesktopAppearanceSettings.highPerformanceMode.value,
+        refreshRate = DesktopAppearanceSettings.performanceRefreshRate.value,
+    )
     desktopMain()
 }
 
@@ -102,6 +103,14 @@ private fun desktopMain() = application {
     LaunchedEffect(maximized) {
         if (DesktopPlatform.isMac) {
             DesktopMacFrame.updateCornerRadius(maximized)
+        }
+    }
+    // Defer non-critical background telemetry & backup scheduler until after the window opens.
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1_200L)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            DesktopPresence.install()
+            DesktopDriveBackup.startScheduler()
         }
     }
     Window(

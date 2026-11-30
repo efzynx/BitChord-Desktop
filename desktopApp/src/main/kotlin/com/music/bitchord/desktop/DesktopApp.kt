@@ -420,6 +420,8 @@ fun BitChordDesktopApp() {
     val showWelcomeMessage by DesktopAppearanceSettings.showWelcomeMessage.collectAsState()
     val autoUpdateState by DesktopAutoUpdater.state.collectAsState()
     LaunchedEffect(Unit) {
+        // Yield initial frame & Home request before checking GitHub releases.
+        delay(2_000L)
         val found = DesktopUpdateChecker.check()
         if (found != null) {
             if (DesktopAutoUpdater.isSelfUpdateSupported && DesktopUpdateSettings.autoDownload()) {
@@ -2835,25 +2837,32 @@ fun BitChordDesktopApp() {
         }
     }
 
+    // Warm up the Automix analyser only when Automix is actually turned on.
+    LaunchedEffect(automix) {
+        if (!automix) return@LaunchedEffect
+        delay(1_500L)
+        withContext(Dispatchers.IO) { DesktopAnalysisRuntime.ensureStarted() }
+    }
+
     LaunchedEffect(Unit) {
-        // Unpacks the analyser and its models on first run.
-        DesktopAnalysisRuntime.ensureStarted()
         DesktopHorizontalScroll.install()
-        // A download record is a claim about a folder this app does not own, so it can outlive the
-        // file it names or hold stale quality flags. Checked once at startup before local scan.
-        val onDisk = withContext(Dispatchers.IO) { DesktopDownloadManager.verified(downloads) }
-        if (onDisk != downloads) {
-            if (onDisk.size != downloads.size) {
-                DesktopTrackLog.log(
-                    "downloads: ${downloads.size - onDisk.size} recorded file(s) are gone; forgetting them",
-                )
-            }
-            downloads = onDisk
-            persistence.saveDownloads(onDisk)
-        }
-        localSongs = withContext(Dispatchers.IO) { DesktopLocalMusic.scan(onDisk) }
-        launch(Dispatchers.IO) { DesktopDownloadManager.prefetchArtworkForDownloads(onDisk) }
+        // Start fetching Home immediately without blocking on disk download verification or local music scanning.
         loadHome()
+        launch {
+            val onDisk = withContext(Dispatchers.IO) { DesktopDownloadManager.verified(downloads) }
+            if (onDisk != downloads) {
+                if (onDisk.size != downloads.size) {
+                    DesktopTrackLog.log(
+                        "downloads: ${downloads.size - onDisk.size} recorded file(s) are gone; forgetting them",
+                    )
+                }
+                downloads = onDisk
+                withContext(Dispatchers.IO) { persistence.saveDownloads(onDisk) }
+            }
+            localSongs = withContext(Dispatchers.IO) { DesktopLocalMusic.scan(onDisk) }
+            delay(1_500L)
+            withContext(Dispatchers.IO) { DesktopDownloadManager.prefetchArtworkForDownloads(onDisk) }
+        }
     }
 
     // The feed is the account's: signing in, out or across to another channel is a different Home,
@@ -3378,9 +3387,11 @@ fun BitChordDesktopApp() {
         onShare = ::shareSong,
     )
 
+    val mainWindowVisible by DesktopWindowVisibility.visible.collectAsState()
+
     // What the shared player reads as settings, kept in step with the window's own.
     SideEffect {
-        DesktopPlayerSettings.animatedCanvas.value = animatedCanvas
+        DesktopPlayerSettings.animatedCanvas.value = animatedCanvas && mainWindowVisible
         DesktopPlayerSettings.fullBleedArtwork.value = fullBleedArtwork
         DesktopPlayerSettings.legacyMeshGradient.value = legacyMeshGradient
         DesktopPlayerSettings.playerTheme.value = if (legacyMeshGradient) com.music.bitchord.data.settings.PlayerTheme.LEGACY else com.music.bitchord.data.settings.PlayerTheme.DEFAULT
@@ -3809,12 +3820,19 @@ fun BitChordDesktopApp() {
         }
         val glassSurfaceOn = liquidGlass && DesktopPlatform.supportsLiquidGlass && !reduceDynamicBlur
         val glassClickOn = glassSurfaceOn && glassClickAnimations && !reduceAnimation
+        var wasMainWindowVisible by remember { mutableStateOf(mainWindowVisible) }
+        LaunchedEffect(mainWindowVisible) {
+            if (wasMainWindowVisible && !mainWindowVisible) {
+                DesktopArtworkCache.trimMemory()
+            }
+            wasMainWindowVisible = mainWindowVisible
+        }
         CompositionLocalProvider(
             LocalDesktopPalette provides activePalette,
             LocalContentColor provides activePalette.ink,
             LocalNowPlaying provides selectedSong,
             LocalDesktopIsPlaying provides playback.isPlaying,
-            LocalPlayingBarsMotion provides (playback.isPlaying && !overlays.nowPlaying && !reduceAnimation),
+            LocalPlayingBarsMotion provides (mainWindowVisible && playback.isPlaying && !overlays.nowPlaying && !reduceAnimation),
             LocalPillSegmentedGlassStyle provides PillSegmentedGlassStyle(
                 enabled = glassSurfaceOn,
                 clickAnimation = glassClickOn,
@@ -3829,9 +3847,10 @@ fun BitChordDesktopApp() {
                 containerColor = DesktopBackground,
                 // Only Replay dresses itself unless ambient backdrop is on; everywhere else the chrome sits on the plain surface.
                 backdrop = { transparentBase ->
-                    val ambientArtworkUrl = replaySummary.songs.firstOrNull()?.song?.thumbnailUrl
+                    val ambientArtworkUrl = (replaySummary.songs.firstOrNull()?.song?.thumbnailUrl
                         .takeIf { overlays.replay }
-                        ?: selectedSong?.thumbnailUrl.takeIf { ambientBackdrop }
+                        ?: selectedSong?.thumbnailUrl.takeIf { ambientBackdrop })
+                        .takeIf { mainWindowVisible }
                     DesktopPageBackdrop(
                         artworkUrl = ambientArtworkUrl,
                         transparentBase = transparentBase,
@@ -5121,7 +5140,7 @@ fun BitChordDesktopApp() {
                             state = artistState,
                             fallbackName = route.target.name,
                             browseId = route.target.browseId,
-                            animatedArtistBanner = animatedArtistBanner,
+                            animatedArtistBanner = animatedArtistBanner && mainWindowVisible,
                             isPlaying = playback.isPlaying,
                             onTogglePlayPause = { if (selectedSong != null) togglePlayPauseFromUser() },
                             onRetry = {
@@ -5177,7 +5196,7 @@ fun BitChordDesktopApp() {
                             },
                             onSavePlaylist = ::saveCollectionAsPlaylist,
                             onDownloadAll = ::downloadAll,
-                            animatedCanvas = animatedCanvas,
+                            animatedCanvas = animatedCanvas && mainWindowVisible,
                             onToggleLike = { song ->
                                 toggleLike(song)
                             },
