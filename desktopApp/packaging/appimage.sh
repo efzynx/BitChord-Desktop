@@ -19,6 +19,10 @@ APPDIR="$STAGE/BitChord.AppDir"
 
 mkdir -p "$APPDIR/usr"
 cp -a "$APP_DIR_SRC/." "$APPDIR/usr/"
+if [ -f "$APPDIR/usr/lib/app/BitChord.cfg" ]; then
+    grep -Ev '^java-options=(-Xms|-Xmx|-XX:\+UseG1GC|-XX:G1PeriodicGC)' "$APPDIR/usr/lib/app/BitChord.cfg" > "$APPDIR/usr/lib/app/BitChord.cfg.tmp"
+    mv "$APPDIR/usr/lib/app/BitChord.cfg.tmp" "$APPDIR/usr/lib/app/BitChord.cfg"
+fi
 if [ -f "$ROOT/backend/party-server" ]; then
     echo "Including party-server for Listen Together in AppImage..."
     cp "$ROOT/backend/party-server" "$APPDIR/usr/bin/party-server"
@@ -29,6 +33,16 @@ fi
 cat > "$APPDIR/AppRun" <<'APPRUN'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
+PROFILE_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/bitchord/jvm-profile.flags"
+DEFAULT_JVM_FLAGS="-Xms64m -Xmx512m -XX:+UseG1GC -XX:G1PeriodicGCInterval=10000 -XX:G1PeriodicGCSystemLoadThreshold=0"
+JVM_PROFILE_FLAGS="$DEFAULT_JVM_FLAGS"
+if [ -f "$PROFILE_FILE" ]; then
+    CUSTOM_FLAGS="$(cat "$PROFILE_FILE" 2>/dev/null || true)"
+    if [ -n "$CUSTOM_FLAGS" ]; then
+        JVM_PROFILE_FLAGS="$CUSTOM_FLAGS"
+    fi
+fi
+export JAVA_TOOL_OPTIONS="$JVM_PROFILE_FLAGS ${JAVA_TOOL_OPTIONS:-}"
 exec "$HERE/usr/bin/BitChord" "$@"
 APPRUN
 chmod +x "$APPDIR/AppRun"

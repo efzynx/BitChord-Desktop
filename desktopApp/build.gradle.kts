@@ -513,7 +513,13 @@ val windowsPortableAssemble by tasks.registering {
                 appendLine("set \"HERE=%~dp0\"")
                 appendLine("set \"RUNNER=java\"")
                 appendLine("if defined JAVA_HOME set \"RUNNER=%JAVA_HOME%\\bin\\java\"")
-                append("\"%RUNNER%\" -Xms64m -Xmx512m -XX:+UseG1GC -XX:G1PeriodicGCInterval=10000 -XX:G1PeriodicGCSystemLoadThreshold=0 -Dbitchord.version=$version")
+                appendLine("set \"JVM_PROFILE_FLAGS=-Xms64m -Xmx512m -XX:+UseG1GC -XX:G1PeriodicGCInterval=10000 -XX:G1PeriodicGCSystemLoadThreshold=0\"")
+                appendLine("set \"PROFILE_FILE=%LOCALAPPDATA%\\bitchord\\jvm-profile.flags\"")
+                appendLine("if exist \"%PROFILE_FILE%\" (")
+                appendLine("    set /p CUSTOM_FLAGS=<\"%PROFILE_FILE%\"")
+                appendLine("    if defined CUSTOM_FLAGS set \"JVM_PROFILE_FLAGS=%CUSTOM_FLAGS%\"")
+                appendLine(")")
+                append("\"%RUNNER%\" %JVM_PROFILE_FLAGS% -Dbitchord.version=$version")
                 if (moduleIndex.isNotBlank()) append(" -Dbitchord.module.index=$moduleIndex")
                 if (lastfmKey.isNotBlank() && lastfmSharedSecret.isNotBlank()) {
                     append(" -Dbitchord.lastfm.key=$lastfmKey -Dbitchord.lastfm.secret=$lastfmSharedSecret")
@@ -855,4 +861,39 @@ compose.desktop {
         }
     }
 
+}
+
+// Allow `./gradlew :desktopApp:run` to honor the user's saved Memory & GC profile without
+// baking local preferences into distributable `BitChord.cfg` packages.
+tasks.matching { it.name == "run" || it.name == "runDistributable" }.configureEach {
+    if (this is JavaExec) {
+        val dataDir = if (hostIsWindows) {
+            val localAppData = System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
+                ?: System.getenv("APPDATA")?.takeIf { it.isNotBlank() }
+                ?: "${System.getProperty("user.home")}\\AppData\\Local"
+            file("$localAppData\\bitchord")
+        } else {
+            val xdgData = System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() }
+                ?: "${System.getProperty("user.home")}/.local/share"
+            file("$xdgData/bitchord")
+        }
+        val profileFlagsFile = file("${dataDir.absolutePath}/jvm-profile.flags")
+        doFirst {
+            if (profileFlagsFile.isFile) {
+                val customFlags = profileFlagsFile.readText(Charsets.UTF_8)
+                    .trim()
+                    .split(Regex("\\s+"))
+                    .filter { it.isNotBlank() }
+                if (customFlags.isNotEmpty()) {
+                    val filtered = jvmArgs.orEmpty().filterNot { arg ->
+                        arg.startsWith("-Xms") ||
+                            arg.startsWith("-Xmx") ||
+                            arg.startsWith("-XX:+Use") ||
+                            arg.startsWith("-XX:G1PeriodicGC")
+                    }
+                    jvmArgs = filtered + customFlags
+                }
+            }
+        }
+    }
 }
