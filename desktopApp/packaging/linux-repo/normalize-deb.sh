@@ -93,7 +93,7 @@ PY
 # Strip hardcoded heap/GC options so /usr/bin/bitchord can apply the user's JVM profile.
 CFG_FILE="$WORK/pkg/opt/bitchord/lib/app/BitChord.cfg"
 if [ -f "$CFG_FILE" ]; then
-    grep -Ev '^java-options=(-Xms|-Xmx|-XX:\+UseG1GC|-XX:G1PeriodicGC)' "$CFG_FILE" > "${CFG_FILE}.tmp"
+    grep -Ev '^java-options=(-Xms|-Xmx|-XX:\+UseG1GC|-XX:\+UseStringDeduplication|-XX:G1PeriodicGC|-XX:SoftRefLRUPolicyMSPerMB|-Xshare:)' "$CFG_FILE" > "${CFG_FILE}.tmp"
     mv "${CFG_FILE}.tmp" "$CFG_FILE"
 fi
 

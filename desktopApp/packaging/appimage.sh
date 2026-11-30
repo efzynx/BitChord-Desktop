@@ -20,7 +20,7 @@ APPDIR="$STAGE/BitChord.AppDir"
 mkdir -p "$APPDIR/usr"
 cp -a "$APP_DIR_SRC/." "$APPDIR/usr/"
 if [ -f "$APPDIR/usr/lib/app/BitChord.cfg" ]; then
-    grep -Ev '^java-options=(-Xms|-Xmx|-XX:\+UseG1GC|-XX:G1PeriodicGC)' "$APPDIR/usr/lib/app/BitChord.cfg" > "$APPDIR/usr/lib/app/BitChord.cfg.tmp"
+    grep -Ev '^java-options=(-Xms|-Xmx|-XX:\+UseG1GC|-XX:\+UseStringDeduplication|-XX:G1PeriodicGC|-XX:SoftRefLRUPolicyMSPerMB|-Xshare:)' "$APPDIR/usr/lib/app/BitChord.cfg" > "$APPDIR/usr/lib/app/BitChord.cfg.tmp"
     mv "$APPDIR/usr/lib/app/BitChord.cfg.tmp" "$APPDIR/usr/lib/app/BitChord.cfg"
 fi
 if [ -f "$ROOT/backend/party-server" ]; then

@@ -33,7 +33,7 @@ mkdir -p "$WORK"/{BUILD,RPMS,SOURCES,SPECS,SRPMS,STAGE/opt/bitchord,STAGE/usr/bi
 cp -a "$APP_DIR_SRC/." "$WORK/STAGE/opt/bitchord/"
 CFG_FILE="$WORK/STAGE/opt/bitchord/lib/app/BitChord.cfg"
 if [ -f "$CFG_FILE" ]; then
-    grep -Ev '^java-options=(-Xms|-Xmx|-XX:\+UseG1GC|-XX:G1PeriodicGC)' "$CFG_FILE" > "${CFG_FILE}.tmp"
+    grep -Ev '^java-options=(-Xms|-Xmx|-XX:\+UseG1GC|-XX:\+UseStringDeduplication|-XX:G1PeriodicGC|-XX:SoftRefLRUPolicyMSPerMB|-Xshare:)' "$CFG_FILE" > "${CFG_FILE}.tmp"
     mv "${CFG_FILE}.tmp" "$CFG_FILE"
 fi
 if [ -f "$ROOT/backend/party-server" ]; then
