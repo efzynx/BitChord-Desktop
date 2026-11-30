@@ -295,15 +295,16 @@ class DesktopAutoUpdaterTest {
 
     @Test
     fun `apply script builders safely quote paths and verify asset selection`() {
+        val targetLinuxPath = Path.of("/home/user/My Apps/BitChord.AppImage")
         val linuxScript = DesktopAutoUpdater.buildLinuxAppImageApplyScript(
             pid = 4242L,
             stagedAppImage = Path.of("/tmp/stage/BitChord-1.10.2.AppImage"),
-            targetAppImage = Path.of("/home/user/My Apps/BitChord.AppImage"),
+            targetAppImage = targetLinuxPath,
             scriptFile = Path.of("/tmp/stage/apply-update.sh"),
             stageDir = Path.of("/tmp/stage"),
         )
         assertTrue(linuxScript.contains("TARGET_PID=\"4242\""))
-        assertTrue(linuxScript.contains("'/home/user/My Apps/BitChord.AppImage'"))
+        assertTrue(linuxScript.contains("'${targetLinuxPath.toAbsolutePath()}'"))
         assertTrue(linuxScript.contains("chmod +x"))
 
         val winScript = DesktopAutoUpdater.buildWindowsPortableApplyScript(
