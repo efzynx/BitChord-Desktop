@@ -35,9 +35,11 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.WavingHand
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -1050,6 +1052,48 @@ internal fun LazyListScope.desktopSettingsMiscSection(
                         Switch(checked = state.showNerdStats, onCheckedChange = state.onShowNerdStatsChange, colors = desktopSwitchColors())
                     },
                     onClick = { state.onShowNerdStatsChange(!state.showNerdStats) },
+                )
+            }
+            val showWelcome by DesktopAppearanceSettings.showWelcomeMessage.collectAsState()
+            row(
+                DesktopStrings["d_show_welcome_message", "Show welcome message on startup"],
+                DesktopStrings["d_show_welcome_message_subtitle", "Display a dismissible greeting when opening BitChord Desktop"],
+                "welcome",
+                "startup",
+            ) {
+                DesktopSettingsRow(
+                    icon = Icons.Rounded.WavingHand,
+                    title = DesktopStrings["d_show_welcome_message", "Show welcome message on startup"],
+                    subtitle = DesktopStrings["d_show_welcome_message_subtitle", "Display a dismissible greeting when opening BitChord Desktop"],
+                    trailing = {
+                        Switch(
+                            checked = showWelcome,
+                            onCheckedChange = DesktopAppearanceSettings::setShowWelcomeMessage,
+                            colors = desktopSwitchColors(),
+                        )
+                    },
+                    onClick = { DesktopAppearanceSettings.setShowWelcomeMessage(!showWelcome) },
+                )
+            }
+            val autoMusicVideo by DesktopAppearanceSettings.autoMusicVideo.collectAsState()
+            row(
+                DesktopStrings["d_auto_music_video", "Auto-switch to music video"],
+                DesktopStrings["d_auto_music_video_subtitle", "Automatically play video when a track has a music video instead of keeping audio mode"],
+                "video",
+                "music video",
+            ) {
+                DesktopSettingsRow(
+                    icon = Icons.Rounded.OndemandVideo,
+                    title = DesktopStrings["d_auto_music_video", "Auto-switch to music video"],
+                    subtitle = DesktopStrings["d_auto_music_video_subtitle", "Automatically play video when a track has a music video instead of keeping audio mode"],
+                    trailing = {
+                        Switch(
+                            checked = autoMusicVideo,
+                            onCheckedChange = DesktopAppearanceSettings::setAutoMusicVideo,
+                            colors = desktopSwitchColors(),
+                        )
+                    },
+                    onClick = { DesktopAppearanceSettings.setAutoMusicVideo(!autoMusicVideo) },
                 )
             }
             val swipeBackGesture by DesktopAppearanceSettings.swipeBackGesture.collectAsState()

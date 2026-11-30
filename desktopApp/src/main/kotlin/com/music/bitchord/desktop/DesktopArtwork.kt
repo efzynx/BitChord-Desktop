@@ -1,5 +1,8 @@
 package com.music.bitchord.desktop
 
+import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.data.model.PLAYER_ART_PX
+import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.artworkAt
 
 import androidx.compose.foundation.background
@@ -21,8 +24,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.Image
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Request
 import androidx.compose.ui.graphics.decodeToImageBitmap
 import java.net.URI
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 
 /**
  * Decoded artwork, kept to a budget.
@@ -48,22 +56,164 @@ internal object DesktopArtworkCache {
         it.width.toLong() * it.height.toLong() * 4L
     }
 
+    internal val artworkDirectory: Path by lazy {
+        val base = if (DesktopPlatform.isWindows) {
+            DesktopSingleInstance.defaultStateDirectory()
+        } else {
+            val cacheHome = System.getenv("XDG_CACHE_HOME")?.takeIf(String::isNotBlank)
+                ?: "${System.getProperty("user.home")}/.cache"
+            Path.of(cacheHome, "bitchord")
+        }
+        base.resolve("artwork").also { runCatching { Files.createDirectories(it) } }
+    }
+
     /** Everything held, dropped — what the Storage settings' "Clear image cache" does. */
-    fun clear() = images.clear()
+    fun clear() {
+        images.clear()
+        runCatching {
+            if (Files.isDirectory(artworkDirectory)) {
+                Files.list(artworkDirectory).use { stream ->
+                    stream.filter(Files::isRegularFile).forEach { Files.deleteIfExists(it) }
+                }
+            }
+        }
+    }
 
     /** Drops memory-heavy artwork entries when app goes idle or to background. */
     fun trimMemory() = images.trimTo(budgetBytes / 2)
 
-    suspend fun load(url: String?): ImageBitmap? {
+    suspend fun load(url: String?, diskDir: Path = artworkDirectory): ImageBitmap? {
         if (url.isNullOrBlank()) return null
         images.get(url)?.let { return it }
-        return runCatching {
+
+        if (isRemoteUrl(url)) {
+            readFromDisk(url, diskDir)?.let { cachedBytes ->
+                val decoded = runCatching { cachedBytes.decodeToImageBitmap() }.getOrNull()
+                if (decoded != null) {
+                    images.put(url, decoded)
+                    return decoded
+                }
+            }
+        }
+
+        val fetchedBytes = fetchBytes(url) ?: return null
+        val decoded = runCatching { fetchedBytes.decodeToImageBitmap() }.getOrNull() ?: return null
+        if (isRemoteUrl(url)) {
+            writeToDisk(url, fetchedBytes, diskDir)
+        }
+        images.put(url, decoded)
+        return decoded
+    }
+
+    /**
+     * Fetches and persists artwork bytes to [diskDir] so downloaded Songs, Artists, and Albums
+     * retain their covers when the app runs offline.
+     */
+    internal suspend fun cacheForOffline(
+        url: String?,
+        diskDir: Path = artworkDirectory,
+        targetPixels: List<Int> = listOf(CARD_ART_PX, PLAYER_ART_PX, ROW_ART_PX),
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (url.isNullOrBlank() || !isRemoteUrl(url)) return@withContext false
+        if (hasDiskEntry(url, diskDir)) return@withContext true
+
+        val candidates = buildList {
+            targetPixels.forEach { px ->
+                url.artworkAt(px)?.let(::add)
+            }
+            add(url)
+        }.distinct()
+
+        for (candidate in candidates) {
+            val bytes = fetchBytes(candidate) ?: continue
+            if (bytes.isEmpty()) continue
+            writeToDisk(url, bytes, diskDir)
+            if (candidate != url) {
+                writeToDisk(candidate, bytes, diskDir)
+            }
+            return@withContext true
+        }
+        false
+    }
+
+    internal fun canonicalUrlKey(url: String): String = url
+        .replace(Regex("""w\d+-h\d+"""), "w0-h0")
+        .replace(Regex("""=s\d+"""), "=s0")
+        .replace(Regex("""/(?:maxresdefault|sddefault|hqdefault|mqdefault)\.(jpg|webp)(\?.*)?$"""), "/default.$1")
+
+    private fun isRemoteUrl(url: String): Boolean =
+        url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
+
+    private fun hasDiskEntry(url: String, diskDir: Path): Boolean {
+        val exact = diskPath(url, diskDir)
+        if (Files.isRegularFile(exact) && runCatching { Files.size(exact) > 0 }.getOrDefault(false)) {
+            return true
+        }
+        val canonical = diskPath(canonicalUrlKey(url), diskDir)
+        return Files.isRegularFile(canonical) && runCatching { Files.size(canonical) > 0 }.getOrDefault(false)
+    }
+
+    private fun readFromDisk(url: String, diskDir: Path): ByteArray? {
+        val exact = diskPath(url, diskDir)
+        readIfNonEmpty(exact)?.let { return it }
+        val canonical = canonicalUrlKey(url)
+        if (canonical != url) {
+            readIfNonEmpty(diskPath(canonical, diskDir))?.let { return it }
+        }
+        return null
+    }
+
+    private fun readIfNonEmpty(path: Path): ByteArray? = runCatching {
+        if (Files.isRegularFile(path) && Files.size(path) > 0L) Files.readAllBytes(path) else null
+    }.getOrNull()
+
+    internal fun writeToDisk(url: String, bytes: ByteArray, diskDir: Path = artworkDirectory) {
+        if (bytes.isEmpty()) return
+        runCatching { Files.createDirectories(diskDir) }
+        writeAtomically(diskPath(url, diskDir), bytes)
+        val canonical = canonicalUrlKey(url)
+        if (canonical != url) {
+            writeAtomically(diskPath(canonical, diskDir), bytes)
+        }
+    }
+
+    private fun writeAtomically(dest: Path, bytes: ByteArray) {
+        runCatching {
+            val tmp = dest.resolveSibling("${dest.fileName}.tmp")
+            Files.write(tmp, bytes)
+            runCatching {
+                Files.move(tmp, dest, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            }.getOrElse {
+                Files.move(tmp, dest, StandardCopyOption.REPLACE_EXISTING)
+            }
+        }
+    }
+
+    private fun diskPath(key: String, diskDir: Path): Path {
+        val hex = MessageDigest.getInstance("SHA-256")
+            .digest(key.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+            .take(32)
+        return diskDir.resolve("$hex.img")
+    }
+
+    private fun fetchBytes(url: String): ByteArray? = runCatching {
+        if (isRemoteUrl(url)) {
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", "BitChord-Desktop")
+                .build()
+            DesktopDownloadHttp.client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@runCatching null
+                response.body.bytes()
+            }
+        } else {
             URI(url).toURL().openConnection().apply {
                 connectTimeout = 10_000
                 readTimeout = 10_000
-            }.getInputStream().use { stream -> stream.readBytes().decodeToImageBitmap() }
-        }.getOrNull()?.also { images.put(url, it) }
-    }
+            }.getInputStream().use { stream -> stream.readBytes() }
+        }
+    }.getOrNull()
 }
 
 /** Artwork, fetched at the size the surface drawing it actually needs. */

@@ -2,9 +2,15 @@ package com.music.bitchord.desktop
 
 import com.music.bitchord.data.model.Song
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import java.net.URI
 import java.nio.file.Files
@@ -43,7 +49,7 @@ object DesktopDownloadManager {
             val target = directory.resolve("$safeName.$extension")
             val temporary = directory.resolve(".$safeName.$extension.part")
             if (Files.isRegularFile(target) && Files.size(target) > 0L) {
-                return Result.success(finishedSong(song, target, stream.format))
+                return Result.success(completeDownload(song, target, stream.format))
             }
 
             if (manifest) {
@@ -60,7 +66,7 @@ object DesktopDownloadManager {
                 }
                 check(Files.size(temporary) > 0L) { "Download failed: nothing was sent" }
                 Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING)
-                return Result.success(finishedSong(song, target, stream.format))
+                return Result.success(completeDownload(song, target, stream.format))
             }
 
             val existing = if (Files.isRegularFile(temporary)) Files.size(temporary) else 0L
@@ -109,7 +115,7 @@ object DesktopDownloadManager {
             }.getOrElse {
                 Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING)
             }
-            Result.success(finishedSong(song, target, stream.format))
+            Result.success(completeDownload(song, target, stream.format))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Throwable) {
@@ -158,6 +164,16 @@ object DesktopDownloadManager {
         return verifiedSongs
     }
 
+    private suspend fun completeDownload(
+        song: Song,
+        target: Path,
+        streamFormat: DesktopStreamFormat? = null,
+    ): Song {
+        val completed = finishedSong(song, target, streamFormat)
+        withTimeoutOrNull(8_000L) { DesktopArtworkCache.cacheForOffline(completed.thumbnailUrl) }
+        return completed
+    }
+
     private fun finishedSong(
         song: Song,
         target: Path,
@@ -172,6 +188,29 @@ object DesktopDownloadManager {
         return completed
     }
 
+    /**
+     * Prefetches remote artwork for existing downloads into [DesktopArtworkCache.artworkDirectory]
+     * so Songs, Artists, and Albums display full cover art in offline mode.
+     */
+    suspend fun prefetchArtworkForDownloads(downloads: List<Song>) {
+        val urls = downloads.asSequence()
+            .mapNotNull { it.thumbnailUrl }
+            .filter { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
+            .distinct()
+            .toList()
+        if (urls.isEmpty()) return
+        val gate = Semaphore(4)
+        coroutineScope {
+            urls.forEach { url ->
+                launch(Dispatchers.IO) {
+                    gate.withPermit {
+                        withTimeoutOrNull(10_000L) { DesktopArtworkCache.cacheForOffline(url) }
+                    }
+                }
+            }
+        }
+    }
+
     private fun refreshSavedQuality(
         song: Song,
         file: Path,
@@ -184,11 +223,17 @@ object DesktopDownloadManager {
         val resolved = DesktopLocalMetadata.resolveAudioQuality(probed, file.extension, streamFormat)
         val probedIsLossless = DesktopStreamFormat(codec = probed.codec ?: resolved.sourceQuality).isLossless ||
             streamFormat?.isLossless == true
+        val offlineThumb = song.thumbnailUrl ?: probed.artworkPath?.let { path ->
+            runCatching { Path.of(path).toUri().toString() }.getOrNull()
+        }
         return if (probedIsLossless) {
             song.copy(
+                thumbnailUrl = offlineThumb,
                 sourceQuality = resolved.sourceQuality ?: song.sourceQuality,
                 sourceHiRes = resolved.sourceHiRes || song.sourceHiRes,
             )
+        } else if (offlineThumb != song.thumbnailUrl) {
+            song.copy(thumbnailUrl = offlineThumb)
         } else {
             song
         }

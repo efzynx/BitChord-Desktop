@@ -603,4 +603,20 @@
     <string name="d_channel_badge_stable">Stabil</string>
     <string name="d_channel_badge_prerelease">Pra-rilis</string>
     <string name="d_up_to_date_channel_subtitle">Belum ada rilis baru di saluran %s saat ini.</string>
+    <string name="d_welcome_morning">Selamat pagi</string>
+    <string name="d_welcome_morning_named">Selamat pagi, %s</string>
+    <string name="d_welcome_afternoon">Selamat siang</string>
+    <string name="d_welcome_afternoon_named">Selamat siang, %s</string>
+    <string name="d_welcome_evening">Selamat sore</string>
+    <string name="d_welcome_evening_named">Selamat sore, %s</string>
+    <string name="d_welcome_night">Selamat datang kembali</string>
+    <string name="d_welcome_night_named">Selamat datang kembali, %s</string>
+    <string name="d_welcome_version_subtitle">BitChord Desktop v%s</string>
+    <string name="d_welcome_body">Pemutar musik desktop Anda siap digunakan. Jelajahi pustaka Anda, aktifkan Mini Player ringkas kapan saja melalui menu opsi (Ctrl+Shift+M), atau atur preferensi audio dan memori di Pengaturan.</string>
+    <string name="d_dont_show_again">Jangan tampilkan lagi</string>
+    <string name="d_start_listening">Mulai Mendengarkan</string>
+    <string name="d_show_welcome_message">Tampilkan pesan selamat datang saat startup</string>
+    <string name="d_show_welcome_message_subtitle">Tampilkan sapaan singkat yang dapat ditutup saat membuka BitChord Desktop</string>
+    <string name="d_auto_music_video">Otomatis beralih ke mode video musik</string>
+    <string name="d_auto_music_video_subtitle">Putar video secara otomatis jika lagu memiliki video musik alih-alih mempertahankan mode audio</string>
 </resources>

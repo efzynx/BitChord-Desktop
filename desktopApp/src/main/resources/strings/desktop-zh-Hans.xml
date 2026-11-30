@@ -593,4 +593,20 @@
     <string name="d_channel_badge_stable">稳定版</string>
     <string name="d_channel_badge_prerelease">预发布版</string>
     <string name="d_up_to_date_channel_subtitle">%s 通道当前暂无新版本。</string>
+    <string name="d_welcome_morning">早上好</string>
+    <string name="d_welcome_morning_named">早上好，%s</string>
+    <string name="d_welcome_afternoon">下午好</string>
+    <string name="d_welcome_afternoon_named">下午好，%s</string>
+    <string name="d_welcome_evening">晚上好</string>
+    <string name="d_welcome_evening_named">晚上好，%s</string>
+    <string name="d_welcome_night">欢迎回来</string>
+    <string name="d_welcome_night_named">欢迎回来，%s</string>
+    <string name="d_welcome_version_subtitle">BitChord Desktop v%s</string>
+    <string name="d_welcome_body">桌面音乐播放器已就绪。您可以浏览音乐库，随时通过菜单 (Ctrl+Shift+M) 打开迷你播放器，或在设置中调整播放与内存选项。</string>
+    <string name="d_dont_show_again">不再显示</string>
+    <string name="d_start_listening">开始聆听</string>
+    <string name="d_show_welcome_message">启动时显示欢迎消息</string>
+    <string name="d_show_welcome_message_subtitle">打开 BitChord Desktop 时显示可关闭的欢迎问候</string>
+    <string name="d_auto_music_video">自动切换到音乐视频</string>
+    <string name="d_auto_music_video_subtitle">当曲目包含音乐视频时自动播放视频，而不是保持音频模式</string>
 </resources>

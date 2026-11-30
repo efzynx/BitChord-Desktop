@@ -593,4 +593,20 @@
     <string name="d_channel_badge_stable">Kararlı</string>
     <string name="d_channel_badge_prerelease">Ön Sürüm</string>
     <string name="d_up_to_date_channel_subtitle">Şu anda %s kanalında yeni bir sürüm bulunmuyor.</string>
+    <string name="d_welcome_morning">Günaydın</string>
+    <string name="d_welcome_morning_named">Günaydın, %s</string>
+    <string name="d_welcome_afternoon">İyi günler</string>
+    <string name="d_welcome_afternoon_named">İyi günler, %s</string>
+    <string name="d_welcome_evening">İyi akşamlar</string>
+    <string name="d_welcome_evening_named">İyi akşamlar, %s</string>
+    <string name="d_welcome_night">Tekrar hoş geldiniz</string>
+    <string name="d_welcome_night_named">Tekrar hoş geldiniz, %s</string>
+    <string name="d_welcome_version_subtitle">BitChord Desktop v%s</string>
+    <string name="d_welcome_body">Masaüstü müzik çalarınız hazır. Kitaplığınıza göz atın, taşma menüsünden (Ctrl+Shift+M) Mini Oynatıcıya geçin veya Ayarlar’dan oynatma ve bellek tercihlerinizi düzenleyin.</string>
+    <string name="d_dont_show_again">Bir daha gösterme</string>
+    <string name="d_start_listening">Dinlemeye Başla</string>
+    <string name="d_show_welcome_message">Başlangıçta karşılama mesajını göster</string>
+    <string name="d_show_welcome_message_subtitle">BitChord Desktop açılırken kapatılabilir bir karşılama mesajı gösterir</string>
+    <string name="d_auto_music_video">Müzik videosuna otomatik geç</string>
+    <string name="d_auto_music_video_subtitle">Ses modunu korumak yerine müzik videosu olan parçalarda videoyu otomatik oynatır</string>
 </resources>

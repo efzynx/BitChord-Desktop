@@ -593,4 +593,20 @@
     <string name="d_channel_badge_stable">יציב</string>
     <string name="d_channel_badge_prerelease">טרום-הפצה</string>
     <string name="d_up_to_date_channel_subtitle">אין גרסאות חדשות בערוץ %s כרגע.</string>
+    <string name="d_welcome_morning">בוקר טוב</string>
+    <string name="d_welcome_morning_named">בוקר טוב, %s</string>
+    <string name="d_welcome_afternoon">צהריים טובים</string>
+    <string name="d_welcome_afternoon_named">צהריים טובים, %s</string>
+    <string name="d_welcome_evening">ערב טוב</string>
+    <string name="d_welcome_evening_named">ערב טוב, %s</string>
+    <string name="d_welcome_night">ברוך שובך</string>
+    <string name="d_welcome_night_named">ברוך שובך, %s</string>
+    <string name="d_welcome_version_subtitle">BitChord Desktop v%s</string>
+    <string name="d_welcome_body">נגן המוזיקה שלך מוכן. עיין בספרייה, עבור למיני-נגן מתפריט האפשרויות (Ctrl+Shift+M) או התאם את הגדרות השמע והזיכרון.</string>
+    <string name="d_dont_show_again">אל תציג שוב</string>
+    <string name="d_start_listening">התחל להאזין</string>
+    <string name="d_show_welcome_message">הצג הודעת פתיחה בהפעלה</string>
+    <string name="d_show_welcome_message_subtitle">הצג ברכת פתיחה הניתנת לסגירה בעת פתיחת BitChord Desktop</string>
+    <string name="d_auto_music_video">עבור אוטומטית לקליפ וידאו</string>
+    <string name="d_auto_music_video_subtitle">נגן וידאו אוטומטית כאשר לרצועה יש קליפ במקום להישאר במצב שמע בלבד</string>
 </resources>

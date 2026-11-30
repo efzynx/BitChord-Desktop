@@ -593,4 +593,20 @@
     <string name="d_channel_badge_stable">Stabilny</string>
     <string name="d_channel_badge_prerelease">Pre-release</string>
     <string name="d_up_to_date_channel_subtitle">Brak nowych wydań w kanale %s w tej chwili.</string>
+    <string name="d_welcome_morning">Dzień dobry</string>
+    <string name="d_welcome_morning_named">Dzień dobry, %s</string>
+    <string name="d_welcome_afternoon">Miłego popołudnia</string>
+    <string name="d_welcome_afternoon_named">Miłego popołudnia, %s</string>
+    <string name="d_welcome_evening">Dobry wieczór</string>
+    <string name="d_welcome_evening_named">Dobry wieczór, %s</string>
+    <string name="d_welcome_night">Witamy ponownie</string>
+    <string name="d_welcome_night_named">Witamy ponownie, %s</string>
+    <string name="d_welcome_version_subtitle">BitChord Desktop v%s</string>
+    <string name="d_welcome_body">Twój odtwarzacz muzyki jest gotowy. Przeglądaj bibliotekę, włącz kompaktowy Mini Player z menu (Ctrl+Shift+M) lub dostosuj ustawienia dźwięku i pamięci.</string>
+    <string name="d_dont_show_again">Nie pokazuj ponownie</string>
+    <string name="d_start_listening">Zacznij słuchać</string>
+    <string name="d_show_welcome_message">Pokazuj wiadomość powitalną przy starcie</string>
+    <string name="d_show_welcome_message_subtitle">Wyświetla opcjonalne powitanie po otwarciu BitChord Desktop</string>
+    <string name="d_auto_music_video">Automatycznie przełączaj na teledysk</string>
+    <string name="d_auto_music_video_subtitle">Automatycznie odtwarzaj wideo, gdy utwór ma teledysk, zamiast pozostawać w trybie audio</string>
 </resources>

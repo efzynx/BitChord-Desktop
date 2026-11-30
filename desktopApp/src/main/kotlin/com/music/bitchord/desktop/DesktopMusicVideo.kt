@@ -876,14 +876,31 @@ internal object DesktopMusicVideoEngine {
         engineJob?.cancel()
         engineJob = scope.launch {
             combine(
-                engine.state,
-                surfaceCount,
-                DesktopVersionSwitcher.audioOnlyVideos,
-                DesktopPlayerHost.videoFullscreen,
-                reloadNonce,
-            ) { st, surfaces, audioOnly, fullscreen, nonce ->
+                combine(
+                    engine.state,
+                    surfaceCount,
+                    DesktopVersionSwitcher.audioOnlyVideos,
+                    DesktopVersionSwitcher.explicitlySwitchedVideosFlow,
+                ) { st, surfaces, audioOnly, explicitVideos ->
+                    listOf(st, surfaces, audioOnly, explicitVideos)
+                },
+                combine(
+                    DesktopAppearanceSettings.autoMusicVideo,
+                    DesktopPlayerHost.videoFullscreen,
+                    reloadNonce,
+                ) { autoVideo, fullscreen, nonce ->
+                    Triple(autoVideo, fullscreen, nonce)
+                },
+            ) { left, (autoVideo, fullscreen, nonce) ->
+                val st = left[0] as DesktopPlaybackState
+                val surfaces = left[1] as Int
+                @Suppress("UNCHECKED_CAST")
+                val audioOnly = left[2] as Set<String>
+                @Suppress("UNCHECKED_CAST")
+                val explicitVideos = left[3] as Set<String>
                 val song = st.song
-                val targetId = if (surfaces > 0 && song != null && song.isVideo && song.videoId !in audioOnly && song.videoId !in noPicture) {
+                val videoAllowed = autoVideo || (song != null && song.videoId in explicitVideos)
+                val targetId = if (surfaces > 0 && song != null && song.isVideo && videoAllowed && song.videoId !in audioOnly && song.videoId !in noPicture) {
                     song.videoId
                 } else {
                     null
@@ -984,7 +1001,7 @@ internal object DesktopMusicVideoEngine {
         clearSurfaceState()
         val cap = capFor(videoId)
         val stream = resolveWithRetries(videoId, cap) ?: return
-        val minAspect = if (videoId in DesktopVersionSwitcher.explicitlySwitchedVideos) EXPLICIT_MIN_ASPECT else MIN_VIDEO_ASPECT
+        val minAspect = if (videoId in DesktopVersionSwitcher.explicitlySwitchedVideosFlow.value) EXPLICIT_MIN_ASPECT else MIN_VIDEO_ASPECT
         if (stream.aspect > 0f && stream.aspect < minAspect) {
             noPicture.add(videoId)
             return
@@ -1321,16 +1338,20 @@ internal object DesktopVersionSwitcher {
     private val _audioOnlyVideos = MutableStateFlow<Set<String>>(emptySet())
     val audioOnlyVideos: StateFlow<Set<String>> = _audioOnlyVideos.asStateFlow()
 
-    internal val explicitlySwitchedVideos: MutableSet<String> = Collections.synchronizedSet(HashSet())
+    private val _explicitlySwitchedVideos = MutableStateFlow<Set<String>>(emptySet())
+    val explicitlySwitchedVideosFlow: StateFlow<Set<String>> = _explicitlySwitchedVideos.asStateFlow()
 
     private val pairedVideoToAudio = ConcurrentHashMap<String, Song>()
     private val pairedAudioToVideo = ConcurrentHashMap<String, Song>()
 
     private var switchJob: Job? = null
 
-    fun showsVideoPicture(videoId: String): Boolean = videoId !in _audioOnlyVideos.value
+    fun showsVideoPicture(videoId: String): Boolean {
+        if (videoId in _audioOnlyVideos.value) return false
+        return DesktopAppearanceSettings.autoMusicVideo.value || videoId in _explicitlySwitchedVideos.value
+    }
 
-    fun isShowingVideo(song: Song): Boolean = song.isVideo && song.videoId !in _audioOnlyVideos.value
+    fun isShowingVideo(song: Song): Boolean = song.isVideo && showsVideoPicture(song.videoId)
 
     fun isVersionMissing(song: Song): Boolean = song.videoId in _missingVersions.value
 
@@ -1351,9 +1372,9 @@ internal object DesktopVersionSwitcher {
         }
         if (_switching.value) return
 
-        // Fast toggle when staying on a video track whose picture was suppressed locally.
-        if (song.isVideo && song.videoId in _audioOnlyVideos.value) {
-            explicitlySwitchedVideos.add(song.videoId)
+        // Fast toggle when staying on a video track that is currently in audio-only view.
+        if (song.isVideo && !isShowingVideo(song)) {
+            _explicitlySwitchedVideos.update { it + song.videoId }
             _audioOnlyVideos.update { it - song.videoId }
             DesktopMusicVideoEngine.forgetVideoBlockers(song.videoId)
             return
@@ -1364,6 +1385,7 @@ internal object DesktopVersionSwitcher {
             _switching.value = true
             try {
                 if (song.isVideo) {
+                    _explicitlySwitchedVideos.update { it - song.videoId }
                     val audio = pairedVideoToAudio[song.videoId]
                         ?: YtMusicRepository.cachedAudioVersion(song.videoId)
                         ?: runCatching { YtMusicRepository.resolveAudio(song) }.getOrNull()
@@ -1415,7 +1437,7 @@ internal object DesktopVersionSwitcher {
                     )
                     pairedAudioToVideo[song.videoId] = target
                     pairedVideoToAudio[target.videoId] = song
-                    explicitlySwitchedVideos.add(target.videoId)
+                    _explicitlySwitchedVideos.update { it + target.videoId }
                     _audioOnlyVideos.update { it - target.videoId }
                     DesktopMusicVideoEngine.forgetVideoBlockers(target.videoId)
                     val result = engine.swapToVersion(sourceSong = song, targetSong = target)

@@ -593,4 +593,20 @@
     <string name="d_channel_badge_stable">Estável</string>
     <string name="d_channel_badge_prerelease">Pré-lançamento</string>
     <string name="d_up_to_date_channel_subtitle">Nenhum novo lançamento disponível no canal %s no momento.</string>
+    <string name="d_welcome_morning">Bom dia</string>
+    <string name="d_welcome_morning_named">Bom dia, %s</string>
+    <string name="d_welcome_afternoon">Boa tarde</string>
+    <string name="d_welcome_afternoon_named">Boa tarde, %s</string>
+    <string name="d_welcome_evening">Boa noite</string>
+    <string name="d_welcome_evening_named">Boa noite, %s</string>
+    <string name="d_welcome_night">Bem-vindo de volta</string>
+    <string name="d_welcome_night_named">Bem-vindo de volta, %s</string>
+    <string name="d_welcome_version_subtitle">BitChord Desktop v%s</string>
+    <string name="d_welcome_body">Seu reprodutor de música está pronto. Explore sua biblioteca, abra o Mini Player compacto pelo menu (Ctrl+Shift+M) ou ajuste reprodução e memória nas Configurações.</string>
+    <string name="d_dont_show_again">Não mostrar novamente</string>
+    <string name="d_start_listening">Começar a ouvir</string>
+    <string name="d_show_welcome_message">Mostrar mensagem de boas-vindas ao iniciar</string>
+    <string name="d_show_welcome_message_subtitle">Exibe uma saudação opcional ao abrir o BitChord Desktop</string>
+    <string name="d_auto_music_video">Alternar automaticamente para videoclipe</string>
+    <string name="d_auto_music_video_subtitle">Reproduzir vídeo automaticamente quando uma faixa tiver videoclipe em vez de manter o modo áudio</string>
 </resources>

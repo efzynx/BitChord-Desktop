@@ -593,4 +593,20 @@
     <string name="d_channel_badge_stable">安定版</string>
     <string name="d_channel_badge_prerelease">プレリリース</string>
     <string name="d_up_to_date_channel_subtitle">現在 %s チャンネルに新しいリリースはありません。</string>
+    <string name="d_welcome_morning">おはようございます</string>
+    <string name="d_welcome_morning_named">おはようございます、%s</string>
+    <string name="d_welcome_afternoon">こんにちは</string>
+    <string name="d_welcome_afternoon_named">こんにちは、%s</string>
+    <string name="d_welcome_evening">こんばんは</string>
+    <string name="d_welcome_evening_named">こんばんは、%s</string>
+    <string name="d_welcome_night">おかえりなさい</string>
+    <string name="d_welcome_night_named">おかえりなさい、%s</string>
+    <string name="d_welcome_version_subtitle">BitChord Desktop v%s</string>
+    <string name="d_welcome_body">デスクトップ音楽プレーヤーの準備が整いました。ライブラリの閲覧やメニュー (Ctrl+Shift+M) からのミニプレーヤー切り替え、設定での再生・メモリ管理が行えます。</string>
+    <string name="d_dont_show_again">今後表示しない</string>
+    <string name="d_start_listening">再生を始める</string>
+    <string name="d_show_welcome_message">起動時にウェルカムメッセージを表示</string>
+    <string name="d_show_welcome_message_subtitle">BitChord Desktop を開いたときに閉じられる挨拶メッセージを表示します</string>
+    <string name="d_auto_music_video">ミュージックビデオへ自動切り替え</string>
+    <string name="d_auto_music_video_subtitle">音声モードを維持せず、ビデオ付きトラックを自動でビデオ再生します</string>
 </resources>

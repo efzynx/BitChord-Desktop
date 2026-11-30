@@ -593,4 +593,20 @@
     <string name="d_channel_badge_stable">स्टेबल</string>
     <string name="d_channel_badge_prerelease">प्री-रिलीज़</string>
     <string name="d_up_to_date_channel_subtitle">इस समय %s चैनल में कोई नया रिलीज़ उपलब्ध नहीं है।</string>
+    <string name="d_welcome_morning">सुप्रभात</string>
+    <string name="d_welcome_morning_named">सुप्रभात, %s</string>
+    <string name="d_welcome_afternoon">नमस्कार</string>
+    <string name="d_welcome_afternoon_named">नमस्कार, %s</string>
+    <string name="d_welcome_evening">शुभ संध्या</string>
+    <string name="d_welcome_evening_named">शुभ संध्या, %s</string>
+    <string name="d_welcome_night">वापसी पर स्वागत है</string>
+    <string name="d_welcome_night_named">वापसी पर स्वागत है, %s</string>
+    <string name="d_welcome_version_subtitle">BitChord Desktop v%s</string>
+    <string name="d_welcome_body">आपका डेस्कटॉप म्यूज़िक प्लेयर तैयार है। अपनी लाइब्रेरी ब्राउज़ करें, मेनू (Ctrl+Shift+M) से मिनी प्लेयर खोलें, या सेटिंग्स में प्लेबैक और मेमोरी विकल्प चुनें।</string>
+    <string name="d_dont_show_again">दोबारा न दिखाएँ</string>
+    <string name="d_start_listening">सुनना शुरू करें</string>
+    <string name="d_show_welcome_message">स्टार्टअप पर स्वागत संदेश दिखाएँ</string>
+    <string name="d_show_welcome_message_subtitle">BitChord Desktop खोलने पर बंद करने योग्य अभिवादन दिखाएँ</string>
+    <string name="d_auto_music_video">म्यूज़िक वीडियो पर अपने-आप स्विच करें</string>
+    <string name="d_auto_music_video_subtitle">ऑडियो मोड रखने के बजाय वीडियो होने पर अपने-आप वीडियो चलाएँ</string>
 </resources>

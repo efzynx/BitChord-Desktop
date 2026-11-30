@@ -593,4 +593,20 @@
     <string name="d_channel_badge_stable">Stabil</string>
     <string name="d_channel_badge_prerelease">Vorabversion</string>
     <string name="d_up_to_date_channel_subtitle">Derzeit sind keine neuen Releases im Kanal %s verfügbar.</string>
+    <string name="d_welcome_morning">Guten Morgen</string>
+    <string name="d_welcome_morning_named">Guten Morgen, %s</string>
+    <string name="d_welcome_afternoon">Guten Tag</string>
+    <string name="d_welcome_afternoon_named">Guten Tag, %s</string>
+    <string name="d_welcome_evening">Guten Abend</string>
+    <string name="d_welcome_evening_named">Guten Abend, %s</string>
+    <string name="d_welcome_night">Willkommen zurück</string>
+    <string name="d_welcome_night_named">Willkommen zurück, %s</string>
+    <string name="d_welcome_version_subtitle">BitChord Desktop v%s</string>
+    <string name="d_welcome_body">Ihr Desktop-Musikplayer ist bereit. Durchsuchen Sie Ihre Mediathek, wechseln Sie jederzeit über das Menü (Ctrl+Shift+M) zum Mini Player oder passen Sie Wiedergabe und Speicher in den Einstellungen an.</string>
+    <string name="d_dont_show_again">Nicht mehr anzeigen</string>
+    <string name="d_start_listening">Jetzt anhören</string>
+    <string name="d_show_welcome_message">Willkommensgruß beim Start anzeigen</string>
+    <string name="d_show_welcome_message_subtitle">Eine schließbare Begrüßung beim Öffnen von BitChord Desktop anzeigen</string>
+    <string name="d_auto_music_video">Automatisch zu Musikvideos wechseln</string>
+    <string name="d_auto_music_video_subtitle">Videos automatisch abspielen, wenn ein Titel ein Musikvideo hat, statt im Audiomodus zu bleiben</string>
 </resources>

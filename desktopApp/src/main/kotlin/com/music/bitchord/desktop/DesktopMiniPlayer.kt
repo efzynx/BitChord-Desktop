@@ -118,6 +118,7 @@ internal object DesktopMiniPlayer {
     @Volatile private var onNext: () -> Unit = {}
     @Volatile private var onSeek: (Float) -> Unit = {}
     @Volatile private var onExpandMain: () -> Unit = {}
+    @Volatile private var canStayHiddenInBackground: () -> Boolean = { false }
 
     fun open() {
         _open.value = true
@@ -125,6 +126,9 @@ internal object DesktopMiniPlayer {
 
     fun close() {
         _open.value = false
+        if (!DesktopWindowVisibility.visible.value && !canStayHiddenInBackground()) {
+            onExpandMain()
+        }
     }
 
     fun toggle() {
@@ -158,6 +162,7 @@ internal object DesktopMiniPlayer {
         onSeek: (Float) -> Unit,
         onExpandMain: () -> Unit,
         hasPrevious: () -> Boolean = { false },
+        canStayHiddenInBackground: () -> Boolean = { false },
     ) {
         this.onPlayPause = onPlayPause
         this.onPrevious = onPrevious
@@ -165,6 +170,7 @@ internal object DesktopMiniPlayer {
         this.onSeek = onSeek
         this.onExpandMain = onExpandMain
         this.hasPreviousProvider = hasPrevious
+        this.canStayHiddenInBackground = canStayHiddenInBackground
         publishSnapshot()
     }
 

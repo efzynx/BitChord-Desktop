@@ -593,4 +593,20 @@
     <string name="d_channel_badge_stable">Estable</string>
     <string name="d_channel_badge_prerelease">Pre-release</string>
     <string name="d_up_to_date_channel_subtitle">No hay nuevas versiones disponibles en el canal %s en este momento.</string>
+    <string name="d_welcome_morning">Buenos días</string>
+    <string name="d_welcome_morning_named">Buenos días, %s</string>
+    <string name="d_welcome_afternoon">Buenas tardes</string>
+    <string name="d_welcome_afternoon_named">Buenas tardes, %s</string>
+    <string name="d_welcome_evening">Buenas noches</string>
+    <string name="d_welcome_evening_named">Buenas noches, %s</string>
+    <string name="d_welcome_night">Bienvenido de nuevo</string>
+    <string name="d_welcome_night_named">Bienvenido de nuevo, %s</string>
+    <string name="d_welcome_version_subtitle">BitChord Desktop v%s</string>
+    <string name="d_welcome_body">Tu reproductor de música de escritorio está listo. Explora tu biblioteca, cambia al Mini Reproductor compacto desde el menú (Ctrl+Shift+M) o ajusta reproducción y memoria en Configuración.</string>
+    <string name="d_dont_show_again">No mostrar de nuevo</string>
+    <string name="d_start_listening">Empezar a escuchar</string>
+    <string name="d_show_welcome_message">Mostrar mensaje de bienvenida al iniciar</string>
+    <string name="d_show_welcome_message_subtitle">Muestra un saludo opcional al abrir BitChord Desktop</string>
+    <string name="d_auto_music_video">Cambiar automáticamente a video musical</string>
+    <string name="d_auto_music_video_subtitle">Reproducir video automáticamente cuando una canción tenga video musical en lugar de mantener el modo de audio</string>
 </resources>

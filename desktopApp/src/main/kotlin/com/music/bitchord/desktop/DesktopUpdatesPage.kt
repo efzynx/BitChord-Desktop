@@ -21,11 +21,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Computer
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
@@ -53,12 +51,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -534,79 +530,10 @@ private fun UpdateStatusCard(
                         Spacer(Modifier.height(14.dp))
 
                         DesktopSystemInfo.installType.upgradeHint?.let { hint ->
-                            val upgradeCmd = DesktopSystemInfo.installType.upgradeCommand
-                            var copiedCommand by remember(upgradeCmd) { mutableStateOf(false) }
-                            LaunchedEffect(copiedCommand) {
-                                if (copiedCommand) {
-                                    delay(2_000L)
-                                    copiedCommand = false
-                                }
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(DesktopInk.copy(alpha = 0.05f))
-                                    .border(0.5.dp, DesktopCardEdge, RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    text = hint,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = DesktopInk.copy(alpha = 0.90f),
-                                )
-                                if (upgradeCmd != null) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(DesktopInk.copy(alpha = 0.06f))
-                                            .border(0.5.dp, DesktopCardEdge, RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        Text(
-                                            text = upgradeCmd,
-                                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                                            color = DesktopInk,
-                                            modifier = Modifier.weight(1f).padding(end = 10.dp),
-                                        )
-                                        Row(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(
-                                                    if (copiedCommand) DesktopAccent.copy(alpha = 0.16f) else DesktopInk.copy(alpha = 0.08f),
-                                                )
-                                                .clickable {
-                                                    DesktopExternalLinks.copy(upgradeCmd)
-                                                    copiedCommand = true
-                                                }
-                                                .padding(horizontal = 9.dp, vertical = 5.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = if (copiedCommand) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-                                                contentDescription = null,
-                                                tint = if (copiedCommand) DesktopAccent else DesktopInk.copy(alpha = 0.85f),
-                                                modifier = Modifier.size(13.dp),
-                                            )
-                                            Text(
-                                                text = if (copiedCommand) {
-                                                    DesktopStrings["d_command_copied", "Copied"]
-                                                } else {
-                                                    DesktopStrings["d_copy_command", "Copy command"]
-                                                },
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Medium,
-                                                color = if (copiedCommand) DesktopAccent else DesktopInk,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                            DesktopUpgradeHintBox(
+                                hint = hint,
+                                upgradeCommand = DesktopSystemInfo.installType.upgradeCommand,
+                            )
                             Spacer(Modifier.height(10.dp))
                         }
 

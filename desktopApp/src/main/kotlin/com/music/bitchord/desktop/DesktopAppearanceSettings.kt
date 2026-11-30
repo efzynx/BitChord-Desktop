@@ -177,6 +177,8 @@ internal object DesktopAppearanceSettings {
     )
     private val _smoothTransitions = flag(KEY_SMOOTH_TRANSITIONS, true)
     private val _glassClickAnimations = flag(KEY_GLASS_CLICK_ANIMATIONS, true)
+    private val _showWelcomeMessage = flag(KEY_SHOW_WELCOME_MESSAGE, true)
+    private val _autoMusicVideo = flag(KEY_AUTO_MUSIC_VIDEO, false)
 
     /** App-wide appearance mode (`System`, `Light`, `Dark`). */
     val themeMode: StateFlow<DesktopThemeMode> = _themeMode
@@ -237,6 +239,12 @@ internal object DesktopAppearanceSettings {
 
     /** Tactile Liquid Glass squish and catchlight ripple animations when clicking controls. */
     val glassClickAnimations: StateFlow<Boolean> = _glassClickAnimations
+
+    /** Shows a dismissible welcome dialog when opening BitChord Desktop. */
+    val showWelcomeMessage: StateFlow<Boolean> = _showWelcomeMessage
+
+    /** Automatically plays video streams for video-flagged tracks instead of requiring a manual switch. */
+    val autoMusicVideo: StateFlow<Boolean> = _autoMusicVideo
 
     init {
         if (_highPerformanceMode.value) {
@@ -360,6 +368,10 @@ internal object DesktopAppearanceSettings {
 
     fun setGlassClickAnimations(value: Boolean) = write(KEY_GLASS_CLICK_ANIMATIONS, value, _glassClickAnimations)
 
+    fun setShowWelcomeMessage(value: Boolean) = write(KEY_SHOW_WELCOME_MESSAGE, value, _showWelcomeMessage)
+
+    fun setAutoMusicVideo(value: Boolean) = write(KEY_AUTO_MUSIC_VIDEO, value, _autoMusicVideo)
+
     private fun write(key: String, value: Boolean, into: MutableStateFlow<Boolean>) {
         DesktopPersistence().saveBoolean(key, value)
         into.value = value
@@ -384,4 +396,6 @@ internal object DesktopAppearanceSettings {
     internal const val KEY_AMBIENT_BACKDROP_STYLE = "ambient_backdrop_style"
     internal const val KEY_SMOOTH_TRANSITIONS = "smooth_transitions"
     internal const val KEY_GLASS_CLICK_ANIMATIONS = "glass_click_animations"
+    internal const val KEY_SHOW_WELCOME_MESSAGE = "show_welcome_message"
+    internal const val KEY_AUTO_MUSIC_VIDEO = "auto_music_video"
 }

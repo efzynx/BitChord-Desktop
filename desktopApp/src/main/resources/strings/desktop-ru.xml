@@ -593,4 +593,20 @@
     <string name="d_channel_badge_stable">Стабильный</string>
     <string name="d_channel_badge_prerelease">Pre-release</string>
     <string name="d_up_to_date_channel_subtitle">В канале %s сейчас нет новых выпусков.</string>
+    <string name="d_welcome_morning">Доброе утро</string>
+    <string name="d_welcome_morning_named">Доброе утро, %s</string>
+    <string name="d_welcome_afternoon">Добрый день</string>
+    <string name="d_welcome_afternoon_named">Добрый день, %s</string>
+    <string name="d_welcome_evening">Добрый вечер</string>
+    <string name="d_welcome_evening_named">Добрый вечер, %s</string>
+    <string name="d_welcome_night">С возвращением</string>
+    <string name="d_welcome_night_named">С возвращением, %s</string>
+    <string name="d_welcome_version_subtitle">BitChord Desktop v%s</string>
+    <string name="d_welcome_body">Настольный музыкальный плеер готов к работе. Открывайте медиатеку, переключайтесь в компактный мини-плеер через меню (Ctrl+Shift+M) или настраивайте звук и память.</string>
+    <string name="d_dont_show_again">Больше не показывать</string>
+    <string name="d_start_listening">Начать прослушивание</string>
+    <string name="d_show_welcome_message">Показывать приветствие при запуске</string>
+    <string name="d_show_welcome_message_subtitle">Показывать отключаемое приветственное окно при открытии BitChord Desktop</string>
+    <string name="d_auto_music_video">Автопереключение на музыкальное видео</string>
+    <string name="d_auto_music_video_subtitle">Автоматически воспроизводить видео для треков с клипами вместо аудиорежима</string>
 </resources>

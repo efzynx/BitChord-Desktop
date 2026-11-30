@@ -605,4 +605,20 @@
     <string name="d_channel_badge_stable">Stable</string>
     <string name="d_channel_badge_prerelease">Pre-release</string>
     <string name="d_up_to_date_channel_subtitle">No new releases available in the %s channel at this time.</string>
+    <string name="d_welcome_morning">Good morning</string>
+    <string name="d_welcome_morning_named">Good morning, %s</string>
+    <string name="d_welcome_afternoon">Good afternoon</string>
+    <string name="d_welcome_afternoon_named">Good afternoon, %s</string>
+    <string name="d_welcome_evening">Good evening</string>
+    <string name="d_welcome_evening_named">Good evening, %s</string>
+    <string name="d_welcome_night">Welcome back</string>
+    <string name="d_welcome_night_named">Welcome back, %s</string>
+    <string name="d_welcome_version_subtitle">BitChord Desktop v%s</string>
+    <string name="d_welcome_body">Your desktop music player is ready. Browse your library, switch to the Compact Mini Player anytime from the overflow menu (Ctrl+Shift+M), or tailor playback and memory preferences in Settings.</string>
+    <string name="d_dont_show_again">Don’t show again</string>
+    <string name="d_start_listening">Start Listening</string>
+    <string name="d_show_welcome_message">Show welcome message on startup</string>
+    <string name="d_show_welcome_message_subtitle">Display a dismissible greeting when opening BitChord Desktop</string>
+    <string name="d_auto_music_video">Auto-switch to music video</string>
+    <string name="d_auto_music_video_subtitle">Automatically play video when a track has a music video instead of keeping audio mode</string>
 </resources>

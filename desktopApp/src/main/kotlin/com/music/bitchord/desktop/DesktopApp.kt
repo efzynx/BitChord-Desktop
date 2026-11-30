@@ -422,6 +422,8 @@ fun BitChordDesktopApp() {
     val persistence = remember { DesktopPersistence() }
     var availableUpdate by remember { mutableStateOf<DesktopUpdateChecker.UpdateInfo?>(null) }
     var dismissedReadyUpdateVersion by remember { mutableStateOf<String?>(null) }
+    var welcomeDismissedThisSession by remember { mutableStateOf(false) }
+    val showWelcomeMessage by DesktopAppearanceSettings.showWelcomeMessage.collectAsState()
     val autoUpdateState by DesktopAutoUpdater.state.collectAsState()
     LaunchedEffect(Unit) {
         val found = DesktopUpdateChecker.check()
@@ -432,100 +434,6 @@ fun BitChordDesktopApp() {
                 availableUpdate = found
             }
         }
-    }
-    (autoUpdateState as? DesktopAutoUpdateState.ReadyToApply)
-        ?.takeIf { ready ->
-            ready.version != dismissedReadyUpdateVersion &&
-                ready.isPrerelease == (DesktopUpdateSettings.channel() == DesktopUpdateChannel.PRERELEASE)
-        }
-        ?.let { ready ->
-            val channelTag = if (ready.isPrerelease) {
-                DesktopStrings["d_channel_badge_prerelease", "Pre-release"]
-            } else {
-                DesktopStrings["d_channel_badge_stable", "Stable"]
-            }
-            AlertDialog(
-                onDismissRequest = { dismissedReadyUpdateVersion = ready.version },
-                title = {
-                    Text(
-                        "${DesktopStrings["d_update_ready_title", "Update ready to apply"]} ($channelTag)",
-                    )
-                },
-                text = {
-                    Text(
-                        DesktopStrings.format(
-                            "d_update_ready_desc",
-                            ready.version,
-                            fallback = "BitChord v%1\$s has been downloaded and verified. Restart to apply now.",
-                        ) +
-                            "\n\n" +
-                            DesktopStrings.format(
-                                "d_checksum_verified",
-                                "${ready.sha256Hex.take(12)}…",
-                                fallback = "SHA-256 verified (%s)",
-                            ) +
-                            (ready.notes?.takeIf { it.isNotBlank() }?.let { "\n\n${it.take(500)}" } ?: ""),
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = { scope.launch { DesktopAutoUpdater.applyAndRestart() } }) {
-                        Text(DesktopStrings["d_apply_restart", "Apply Update & Restart"])
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { dismissedReadyUpdateVersion = ready.version }) {
-                        Text(DesktopStrings["d_later", "Later"])
-                    }
-                },
-            )
-        }
-    availableUpdate
-        ?.takeIf { DesktopUpdateChecker.matchesChannel(it) }
-        ?.let { update ->
-            val channelTag = if (update.isPrerelease) {
-                DesktopStrings["d_channel_badge_prerelease", "Pre-release"]
-            } else {
-                DesktopStrings["d_channel_badge_stable", "Stable"]
-            }
-            AlertDialog(
-                onDismissRequest = { availableUpdate = null },
-                title = {
-                    Text("${DesktopStrings["d_update_available", "Update available"]} ($channelTag)")
-                },
-            text = {
-                Text(
-                    "BitChord ${update.version} is out — you have ${DesktopUpdateChecker.currentVersion}." +
-                        (DesktopSystemInfo.installType.upgradeHint?.let { "\n\n$it" } ?: "") +
-                        (update.notes?.takeIf { it.isNotBlank() }?.let { "\n\n${it.take(600)}" } ?: ""),
-                )
-            },
-            confirmButton = {
-                val upgradeCmd = DesktopSystemInfo.installType.upgradeCommand
-                if (DesktopAutoUpdater.isSelfUpdateSupported) {
-                    TextButton(onClick = {
-                        DesktopAutoUpdater.startBackgroundDownload(update)
-                        availableUpdate = null
-                    }) { Text(DesktopStrings["d_download_verify_update", "Download & Verify Update"]) }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (upgradeCmd != null) {
-                            TextButton(onClick = {
-                                DesktopExternalLinks.copy(upgradeCmd)
-                            }) { Text(DesktopStrings["d_copy_command", "Copy command"]) }
-                        }
-                        TextButton(onClick = {
-                            DesktopExternalLinks.open(update.downloadUrl ?: update.releaseUrl)
-                            availableUpdate = null
-                        }) { Text(DesktopStrings["d_download", "Download"]) }
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { availableUpdate = null }) {
-                    Text(DesktopStrings["d_later", "Later"])
-                }
-            },
-        )
     }
     var destination by remember { mutableStateOf(DesktopDestination.LISTEN_NOW) }
     var query by remember { mutableStateOf("") }
@@ -2808,11 +2716,12 @@ fun BitChordDesktopApp() {
         if (trayIconEnabled) tray.start()
         onDispose { tray.stop() }
     }
+    val miniPlayerOpen by DesktopMiniPlayer.open.collectAsState()
     // Deliberately not a key on the effect above.
-    DisposableEffect(trayIconEnabled, closeToTray) {
-        // The listener's choice, with the tray as its precondition: hiding with no tray to come
-        // back from leaves an audible process and no window.
-        DesktopWindowVisibility.keepRunningWhenClosed = trayIconEnabled && closeToTray
+    DisposableEffect(trayIconEnabled, closeToTray, miniPlayerOpen) {
+        // Keep audio running when closing the main window if either close-to-tray is active
+        // or the Compact Mini Player is open (it provides an expand button back to main).
+        DesktopWindowVisibility.keepRunningWhenClosed = (trayIconEnabled && closeToTray) || miniPlayerOpen
         onDispose { DesktopWindowVisibility.keepRunningWhenClosed = false }
     }
     LaunchedEffect(tray, trayIconEnabled) {
@@ -2953,6 +2862,7 @@ fun BitChordDesktopApp() {
             persistence.saveDownloads(onDisk)
         }
         localSongs = withContext(Dispatchers.IO) { DesktopLocalMusic.scan(onDisk) }
+        launch(Dispatchers.IO) { DesktopDownloadManager.prefetchArtworkForDownloads(onDisk) }
         loadHome()
     }
 
@@ -2975,6 +2885,7 @@ fun BitChordDesktopApp() {
             downloads = (listOf(saved) + downloads.filterNot { it.videoId == saved.videoId }).take(200)
             persistence.saveDownloads(downloads)
             localMusicRevision++
+            launch(Dispatchers.IO) { DesktopDownloadManager.prefetchArtworkForDownloads(listOf(saved)) }
         }
     }
 
@@ -3573,7 +3484,6 @@ fun BitChordDesktopApp() {
     val sharedLyrics = lyrics?.lines
     val sharedLyricsSource = remember(lyrics) { lyrics?.source?.let(::lyricsSourceNamed) }
     val sharedLyricsUnavailable = !lyricsLoading && sharedLyrics.isNullOrEmpty()
-    val miniPlayerOpen by DesktopMiniPlayer.open.collectAsState()
     LaunchedEffect(playbackEngine) {
         DesktopMiniPlayer.bindEngine(playbackEngine)
     }
@@ -3708,6 +3618,7 @@ fun BitChordDesktopApp() {
             },
             onExpandMain = { DesktopWindowVisibility.show() },
             hasPrevious = { liveQueue.hasPrevious },
+            canStayHiddenInBackground = { trayIconEnabled && closeToTray },
         )
     }
 
@@ -3913,6 +3824,10 @@ fun BitChordDesktopApp() {
                                 overlays.signIn = false
                                 true
                             }
+                            showWelcomeMessage && !welcomeDismissedThisSession -> {
+                                welcomeDismissedThisSession = true
+                                true
+                            }
                             // The player's own layers first — the lyrics, the queue, a
                             // drawer — in the order Android's back reaches them.
                             overlays.nowPlaying && PlayerBack.dispatch() -> true
@@ -4100,6 +4015,8 @@ fun BitChordDesktopApp() {
                     val playerSheetVisible = overlays.nowPlaying && selectedSong != null
                     val versionSwitching by DesktopVersionSwitcher.switching.collectAsState()
                     val audioOnlyVideos by DesktopVersionSwitcher.audioOnlyVideos.collectAsState()
+                    val explicitVideos by DesktopVersionSwitcher.explicitlySwitchedVideosFlow.collectAsState()
+                    val autoMusicVideo by DesktopAppearanceSettings.autoMusicVideo.collectAsState()
                     val missingAudioVideo by DesktopVersionSwitcher.missingVersions.collectAsState()
                     fun toggleCurrentAudioVideo(targetSong: Song) {
                         DesktopVersionSwitcher.toggleCurrentTrack(
@@ -4353,7 +4270,9 @@ fun BitChordDesktopApp() {
                                                 IntOffset(targetX, targetY)
                                             },
                                     ) {
-                                        val playerShowingVideo = current.isVideo && current.videoId !in audioOnlyVideos
+                                        val playerShowingVideo = current.isVideo &&
+                                            current.videoId !in audioOnlyVideos &&
+                                            (autoMusicVideo || current.videoId in explicitVideos)
                                         val playerVideoMissing = !playerShowingVideo && current.videoId in missingAudioVideo
                                         DesktopSongMenuFor(
                                             song = playerSong,
@@ -4621,6 +4540,54 @@ fun BitChordDesktopApp() {
                             initialSong = target,
                             availableLocalSongs = (localSongs + downloads).distinctBy { it.localPath ?: it.videoId },
                             onDismiss = { overlays.spectrumTarget = null },
+                        )
+                    }
+                    val readyUpdateForModal = (autoUpdateState as? DesktopAutoUpdateState.ReadyToApply)
+                        ?.takeIf { ready ->
+                            ready.version != dismissedReadyUpdateVersion &&
+                                ready.isPrerelease == (DesktopUpdateSettings.channel() == DesktopUpdateChannel.PRERELEASE)
+                        }
+                    val availableUpdateForModal = availableUpdate?.takeIf {
+                        readyUpdateForModal == null && DesktopUpdateChecker.matchesChannel(it)
+                    }
+                    if (readyUpdateForModal != null || availableUpdateForModal != null) {
+                        DesktopUpdateNotificationModal(
+                            readyUpdate = readyUpdateForModal,
+                            availableUpdate = availableUpdateForModal,
+                            onApplyAndRestart = { scope.launch { DesktopAutoUpdater.applyAndRestart() } },
+                            onStartSelfDownload = { upd ->
+                                DesktopAutoUpdater.startBackgroundDownload(upd)
+                                availableUpdate = null
+                            },
+                            onOpenExternalDownload = { upd ->
+                                DesktopExternalLinks.open(upd.downloadUrl ?: upd.releaseUrl)
+                                availableUpdate = null
+                            },
+                            onDismiss = {
+                                if (readyUpdateForModal != null) {
+                                    dismissedReadyUpdateVersion = readyUpdateForModal.version
+                                } else {
+                                    availableUpdate = null
+                                }
+                            },
+                        )
+                    } else if (
+                        showWelcomeMessage &&
+                        !welcomeDismissedThisSession &&
+                        !overlays.signIn &&
+                        !overlays.accounts
+                    ) {
+                        val welcomeListenerName = activeAccount?.profiles
+                            ?.firstOrNull { it.profileId == activeProfileId }
+                            ?.name?.takeIf(String::isNotBlank)
+                            ?: activeAccount?.name?.takeIf(String::isNotBlank)
+                        DesktopWelcomeModal(
+                            listenerName = welcomeListenerName,
+                            onDismiss = { welcomeDismissedThisSession = true },
+                            onDisableForever = {
+                                DesktopAppearanceSettings.setShowWelcomeMessage(false)
+                                welcomeDismissedThisSession = true
+                            },
                         )
                     }
                     }

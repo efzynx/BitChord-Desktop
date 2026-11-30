@@ -593,4 +593,20 @@
     <string name="d_channel_badge_stable">Stabile</string>
     <string name="d_channel_badge_prerelease">Pre-release</string>
     <string name="d_up_to_date_channel_subtitle">Al momento non ci sono nuove versioni nel canale %s.</string>
+    <string name="d_welcome_morning">Buongiorno</string>
+    <string name="d_welcome_morning_named">Buongiorno, %s</string>
+    <string name="d_welcome_afternoon">Buon pomeriggio</string>
+    <string name="d_welcome_afternoon_named">Buon pomeriggio, %s</string>
+    <string name="d_welcome_evening">Buonasera</string>
+    <string name="d_welcome_evening_named">Buonasera, %s</string>
+    <string name="d_welcome_night">Bentornato</string>
+    <string name="d_welcome_night_named">Bentornato, %s</string>
+    <string name="d_welcome_version_subtitle">BitChord Desktop v%s</string>
+    <string name="d_welcome_body">Il tuo lettore musicale desktop è pronto. Esplora la libreria, attiva il Mini Player compatto dal menu (Ctrl+Shift+M) o personalizza riproduzione e memoria nelle Impostazioni.</string>
+    <string name="d_dont_show_again">Non mostrare più</string>
+    <string name="d_start_listening">Inizia ad ascoltare</string>
+    <string name="d_show_welcome_message">Mostra messaggio di benvenuto all’avvio</string>
+    <string name="d_show_welcome_message_subtitle">Mostra un saluto chiudibile all’apertura di BitChord Desktop</string>
+    <string name="d_auto_music_video">Passa automaticamente al video musicale</string>
+    <string name="d_auto_music_video_subtitle">Riproduce automaticamente il video quando un brano ha un video musicale invece della sola modalità audio</string>
 </resources>

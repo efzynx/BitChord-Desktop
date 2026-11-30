@@ -593,4 +593,20 @@
     <string name="d_channel_badge_stable">穩定版</string>
     <string name="d_channel_badge_prerelease">搶先版</string>
     <string name="d_up_to_date_channel_subtitle">%s 通道目前沒有可用的新版本。</string>
+    <string name="d_welcome_morning">早安</string>
+    <string name="d_welcome_morning_named">早安，%s</string>
+    <string name="d_welcome_afternoon">午安</string>
+    <string name="d_welcome_afternoon_named">午安，%s</string>
+    <string name="d_welcome_evening">晚安</string>
+    <string name="d_welcome_evening_named">晚安，%s</string>
+    <string name="d_welcome_night">歡迎回來</string>
+    <string name="d_welcome_night_named">歡迎回來，%s</string>
+    <string name="d_welcome_version_subtitle">BitChord Desktop v%s</string>
+    <string name="d_welcome_body">桌面音樂播放器已準備就緒。您可以瀏覽音樂庫，隨時透過選單 (Ctrl+Shift+M) 開啟迷你播放器，或在設定中調整播放與記憶體偏好。</string>
+    <string name="d_dont_show_again">不再顯示</string>
+    <string name="d_start_listening">開始聆聽</string>
+    <string name="d_show_welcome_message">啟動時顯示歡迎訊息</string>
+    <string name="d_show_welcome_message_subtitle">開啟 BitChord Desktop 時顯示可關閉的問候視窗</string>
+    <string name="d_auto_music_video">自動切換至音樂影片</string>
+    <string name="d_auto_music_video_subtitle">當曲目包含音樂影片時自動播放影片，而非保持音訊模式</string>
 </resources>

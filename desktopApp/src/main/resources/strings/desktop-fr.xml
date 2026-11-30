@@ -593,4 +593,20 @@
     <string name="d_channel_badge_stable">Stable</string>
     <string name="d_channel_badge_prerelease">Pré-version</string>
     <string name="d_up_to_date_channel_subtitle">Aucune nouvelle version disponible dans le canal %s pour le moment.</string>
+    <string name="d_welcome_morning">Bonjour</string>
+    <string name="d_welcome_morning_named">Bonjour, %s</string>
+    <string name="d_welcome_afternoon">Bon après-midi</string>
+    <string name="d_welcome_afternoon_named">Bon après-midi, %s</string>
+    <string name="d_welcome_evening">Bonsoir</string>
+    <string name="d_welcome_evening_named">Bonsoir, %s</string>
+    <string name="d_welcome_night">Bon retour</string>
+    <string name="d_welcome_night_named">Bon retour, %s</string>
+    <string name="d_welcome_version_subtitle">BitChord Desktop v%s</string>
+    <string name="d_welcome_body">Votre lecteur de musique est prêt. Parcourez votre bibliothèque, passez au Mini Lecteur compact depuis le menu (Ctrl+Shift+M) ou personnalisez la lecture et la mémoire dans les Paramètres.</string>
+    <string name="d_dont_show_again">Ne plus afficher</string>
+    <string name="d_start_listening">Commencer l’écoute</string>
+    <string name="d_show_welcome_message">Afficher le message d’accueil au démarrage</string>
+    <string name="d_show_welcome_message_subtitle">Afficher un message d’accueil facultatif à l’ouverture de BitChord Desktop</string>
+    <string name="d_auto_music_video">Passer automatiquement à la vidéo musicale</string>
+    <string name="d_auto_music_video_subtitle">Lire la vidéo automatiquement lorsqu’un titre en possède une au lieu de rester en mode audio</string>
 </resources>
