@@ -21,9 +21,9 @@ on:
         type: boolean
         default: false
       publish_aur:
-        description: 'Force push AUR package update even for pre-release builds'
+        description: 'Publish package update to AUR (uncheck to skip)'
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: write
@@ -566,7 +566,7 @@ jobs:
   publish-aur:
     name: Publish AUR Package (bitchord-desktop-bin)
     needs: [prepare-release, build-linux, publish-release]
-    if: needs.prepare-release.outputs.should_release == 'true' && inputs.draft != true && github.event.inputs.draft != 'true' && (needs.prepare-release.outputs.is_prerelease == 'false' || inputs.publish_aur == true || github.event.inputs.publish_aur == 'true')
+    if: needs.prepare-release.outputs.should_release == 'true' && inputs.draft != true && github.event.inputs.draft != 'true' && inputs.publish_aur != false && github.event.inputs.publish_aur != 'false'
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.prepare-release.outputs.version }}
