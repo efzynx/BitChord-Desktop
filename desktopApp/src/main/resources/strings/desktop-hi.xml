@@ -407,6 +407,10 @@
     <string name="d_import_backup">फ़ाइल से बैकअप आयात करें</string>
     <string name="d_import_backup_subtitle">सहेजी गई JSON बैकअप फ़ाइल से प्लेलिस्ट, आँकड़े और सेटिंग्स रीस्टोर करें</string>
     <string name="d_import_backup_done">%1$d प्लेलिस्ट और %2$d महीने का इतिहास रीस्टोर किया गया</string>
+    <string name="d_export_mobile_backup">BitChord Mobile के लिए एक्सपोर्ट करें</string>
+    <string name="d_export_mobile_backup_subtitle">Replay आँकड़े और संगत सेटिंग्स को BitChord Android बैकअप फ़ॉर्मैट में सहेजें</string>
+    <string name="d_export_mobile_backup_done">Mobile के लिए %1$d महीनों के Replay आँकड़े और %2$d सेटिंग्स %3$s में एक्सपोर्ट की गईं</string>
+    <string name="d_import_mobile_backup_done">BitChord Mobile से %1$d महीनों के Replay आँकड़े और %2$d सेटिंग्स रीस्टोर की गईं</string>
     <string name="d_backup_security_note">सुरक्षा के लिए खाता कुकीज़, क्रेडेंशियल और लिंक की गई सेवा टोकन बैकअप में शामिल नहीं होते।</string>
     <string name="d_drive_account">खाता</string>
     <string name="d_drive_connect">Google Drive कनेक्ट करें</string>

@@ -1,7 +1,12 @@
 import java.net.URI
+import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.zip.Deflater
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 /** What the packages, the launcher and the settings footer all say. */
@@ -463,6 +468,163 @@ tasks.named<Jar>("jar") {
 /** A Windows build that can be assembled here, since an installer cannot be. */
 val windowsPortableDir = layout.buildDirectory.dir("windows-portable")
 
+private fun shouldKeepRuntimeJarEntry(
+    jarName: String,
+    entryName: String,
+    os: String,
+    arm64: Boolean,
+): Boolean = when {
+    jarName.startsWith("onnxruntime-") && entryName.startsWith("ai/onnxruntime/native/") -> {
+        val keepPrefix = when (os) {
+            "windows" -> "ai/onnxruntime/native/win-x64/"
+            "macos" -> if (arm64) "ai/onnxruntime/native/osx-aarch64/" else "ai/onnxruntime/native/osx-x64/"
+            else -> if (arm64) "ai/onnxruntime/native/linux-aarch64/" else "ai/onnxruntime/native/linux-x64/"
+        }
+        entryName.startsWith(keepPrefix) && !entryName.contains(".dSYM/")
+    }
+    jarName.startsWith("sqlite-jdbc-") && entryName.startsWith("org/sqlite/native/") -> {
+        val arch = if (arm64) "aarch64" else "x86_64"
+        when (os) {
+            "windows" -> entryName.startsWith("org/sqlite/native/Windows/$arch/")
+            "macos" -> entryName.startsWith("org/sqlite/native/Mac/$arch/")
+            else -> entryName.startsWith("org/sqlite/native/Linux/$arch/") ||
+                entryName.startsWith("org/sqlite/native/Linux-Musl/$arch/")
+        }
+    }
+    jarName.startsWith("jna-") && !jarName.startsWith("jna-platform-") && entryName.startsWith("com/sun/jna/") -> {
+        val top = entryName.removePrefix("com/sun/jna/").substringBefore('/', "")
+        val isNativeDir = top.startsWith("darwin-") ||
+            top.startsWith("dragonflybsd-") ||
+            top.startsWith("freebsd-") ||
+            top.startsWith("linux-") ||
+            top.startsWith("openbsd-") ||
+            top.startsWith("sunos-") ||
+            top.startsWith("win32-")
+        if (!isNativeDir) {
+            true
+        } else {
+            val keepDir = when (os) {
+                "windows" -> "win32-x86-64"
+                "macos" -> if (arm64) "darwin-aarch64" else "darwin-x86-64"
+                else -> if (arm64) "linux-aarch64" else "linux-x86-64"
+            }
+            top == keepDir
+        }
+    }
+    jarName.startsWith("junixsocket-native-common-") && entryName.startsWith("lib/") -> {
+        if (os != "linux") {
+            false
+        } else {
+            val keepPrefix = if (arm64) "lib/aarch64-Linux-clang/" else "lib/amd64-Linux-clang/"
+            entryName.startsWith(keepPrefix)
+        }
+    }
+    jarName.startsWith("quickjs-jvm") && entryName.startsWith("jni/") -> {
+        val keepPrefix = when (os) {
+            "windows" -> "jni/windows_x64/"
+            "macos" -> if (arm64) "jni/macos_aarch64/" else "jni/macos_x64/"
+            else -> if (arm64) "jni/linux_aarch64/" else "jni/linux_x64/"
+        }
+        entryName.startsWith(keepPrefix)
+    }
+    jarName.startsWith("truffle-runtime-") && entryName.startsWith("META-INF/resources/engine/libtruffleattach/") -> {
+        val keepPrefix = when (os) {
+            "windows" -> "META-INF/resources/engine/libtruffleattach/windows/amd64/"
+            "macos" -> if (arm64) {
+                "META-INF/resources/engine/libtruffleattach/darwin/aarch64/"
+            } else {
+                "META-INF/resources/engine/libtruffleattach/darwin/amd64/"
+            }
+            else -> if (arm64) {
+                "META-INF/resources/engine/libtruffleattach/linux/aarch64/"
+            } else {
+                "META-INF/resources/engine/libtruffleattach/linux/amd64/"
+            }
+        }
+        entryName.startsWith(keepPrefix)
+    }
+    else -> true
+}
+
+private fun isSlimmedMultiPlatformJar(jarName: String): Boolean =
+    jarName.startsWith("onnxruntime-") ||
+        jarName.startsWith("sqlite-jdbc-") ||
+        (jarName.startsWith("jna-") && !jarName.startsWith("jna-platform-")) ||
+        jarName.startsWith("junixsocket-native-common-") ||
+        jarName.startsWith("quickjs-jvm") ||
+        jarName.startsWith("truffle-runtime-")
+
+private fun copyRuntimeJarSlimmed(source: File, target: File, os: String, arm64: Boolean) {
+    if (!isSlimmedMultiPlatformJar(source.name)) {
+        source.copyTo(target, overwrite = true)
+        return
+    }
+    ZipFile(source).use { zip ->
+        ZipOutputStream(target.outputStream().buffered()).use { out ->
+            out.setLevel(Deflater.BEST_COMPRESSION)
+            val entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                if (!shouldKeepRuntimeJarEntry(source.name, entry.name, os, arm64)) continue
+                val copy = ZipEntry(entry.name).apply {
+                    time = entry.time
+                }
+                out.putNextEntry(copy)
+                if (!entry.isDirectory) {
+                    zip.getInputStream(entry).use { it.copyTo(out) }
+                }
+                out.closeEntry()
+            }
+        }
+    }
+}
+
+val slimRuntimeOutDir = layout.buildDirectory.dir("compose/slim-runtime/$targetOs-${if (isArm64) "arm64" else "x64"}")
+
+val prepareSlimRuntimeJars by tasks.registering {
+    group = "distribution"
+    description = "Strips foreign-OS and foreign-arch native libraries from multi-platform runtime JARs."
+    val runtime = configurations.named("runtimeClasspath")
+    val outDir = slimRuntimeOutDir
+    val os = targetOs
+    val arm64 = isArm64
+
+    inputs.files(runtime)
+    inputs.property("targetOs", os)
+    inputs.property("isArm64", arm64)
+    outputs.dir(outDir)
+
+    doLast {
+        val dir = outDir.get().asFile
+        dir.deleteRecursively()
+        dir.mkdirs()
+
+        val seen = HashSet<String>()
+        var rawBytes = 0L
+        var slimBytes = 0L
+        runtime.get().files
+            .filter { it.isFile && it.extension.equals("jar", ignoreCase = true) }
+            .forEachIndexed { index, src ->
+                val outName = if (seen.add(src.name)) src.name else "${index}_${src.name}"
+                val dst = File(dir, outName)
+                copyRuntimeJarSlimmed(src, dst, os, arm64)
+                rawBytes += src.length()
+                slimBytes += dst.length()
+            }
+        val savedMb = (rawBytes - slimBytes) / (1024.0 * 1024.0)
+        logger.lifecycle(
+            String.format(
+                Locale.ROOT,
+                "prepareSlimRuntimeJars (%s): %.1f MB -> %.1f MB (saved %.1f MB)",
+                os,
+                rawBytes / (1024.0 * 1024.0),
+                slimBytes / (1024.0 * 1024.0),
+                savedMb,
+            ),
+        )
+    }
+}
+
 val windowsPortableAssemble by tasks.registering {
     group = "distribution"
     description = "Lays out a Windows-runnable folder: application jars, Windows natives, launcher."
@@ -494,12 +656,12 @@ val windowsPortableAssemble by tasks.registering {
         lib.deleteRecursively()
         lib.mkdirs()
 
-        // Named by coordinate rather than by file name.
+        // Named by coordinate rather than by file name, trimming foreign-OS/arch natives cleanly.
         runtime.get().incoming.artifacts.artifacts.forEach { artifact ->
             val id = artifact.id.componentIdentifier
             val group = (id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier)?.group
             val name = if (group.isNullOrBlank()) artifact.file.name else "$group.${artifact.file.name}"
-            artifact.file.copyTo(File(lib, name), overwrite = true)
+            copyRuntimeJarSlimmed(artifact.file, File(lib, name), targetOs, isArm64)
         }
         appJar.get().asFile.copyTo(File(lib, "bitchord-app.jar"), overwrite = true)
 
@@ -868,6 +1030,21 @@ compose.desktop {
         }
     }
 
+}
+
+// Route standard jpackage distributable/installer tasks through stripped single-target runtime JARs.
+afterEvaluate {
+    val mainJarFile = tasks.named<Jar>("jar").flatMap { it.archiveFile }
+    val slimRuntimeTree = project.fileTree(slimRuntimeOutDir) {
+        include("*.jar")
+        builtBy(prepareSlimRuntimeJars)
+    }
+    tasks.withType<AbstractJPackageTask>().configureEach {
+        if (!name.contains("Release", ignoreCase = true)) {
+            dependsOn(prepareSlimRuntimeJars)
+            files.setFrom(mainJarFile, slimRuntimeTree)
+        }
+    }
 }
 
 // Allow `./gradlew :desktopApp:run` to honor the user's saved Memory & GC profile without

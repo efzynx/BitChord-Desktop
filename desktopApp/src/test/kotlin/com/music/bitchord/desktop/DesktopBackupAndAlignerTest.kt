@@ -135,6 +135,12 @@ class DesktopBackupAndAlignerTest {
         assertFailsWith<IllegalArgumentException> {
             DesktopBackup.decodeJsonBytes("""{"app":"bitchord","schemaVersion":999}""".encodeToByteArray())
         }
+        assertFailsWith<IllegalArgumentException> {
+            DesktopBackup.decodeJsonBytes("""{"app":"bitchord","version":999,"settings":{}}""".encodeToByteArray())
+        }
+        assertFailsWith<IllegalStateException> {
+            DesktopBackup.decodeJsonBytes("""{"notABackup":true}""".encodeToByteArray())
+        }
     }
 
     @Test
@@ -679,6 +685,100 @@ class DesktopBackupAndAlignerTest {
             assertTrue(DesktopAppearanceSettings.autoHideLyricsInVideo.value)
         } finally {
             DesktopAppearanceSettings.setAutoHideLyricsInVideo(prev)
+        }
+    }
+
+    @Test
+    fun `cross platform mobile export and import roundtrip preserves replay stats, types, and desktop library`() {
+        val sourcePrefs = Preferences.userRoot().node("com.music.bitchord.desktop.test.xsrc.${UUID.randomUUID()}")
+        val targetPrefs = Preferences.userRoot().node("com.music.bitchord.desktop.test.xdst.${UUID.randomUUID()}")
+        try {
+            val src = DesktopPersistence(sourcePrefs)
+            src.saveBoolean("automix", true)
+            src.saveBoolean("shuffle", true)
+            src.saveString("playback_speed", "1.25")
+            src.saveString("crossfade_seconds", "6")
+            src.saveString("repeat_mode", "ONE")
+            src.saveString("audio_quality", "HIGH")
+            src.saveInt("lyrics_offset_ms", -120)
+
+            val track = Song(
+                videoId = "yt-123",
+                title = "Midnight City",
+                artist = "M83, Guest",
+                thumbnailUrl = "https://img.example/m83.jpg",
+                albumName = "Hurry Up",
+                albumId = "alb-1",
+            )
+            val buckets = listOf(
+                DesktopListeningStats.BackupBucket(
+                    month = "2026-11",
+                    tracks = listOf(DesktopListeningStats.BackupTrack(DesktopPersistence.encodeSongFields(track), 300_000L, 2)),
+                    hours = List(24) { if (it == 20) 300_000L else 0L },
+                    days = mapOf("2026-11-15" to 300_000L),
+                ),
+                // Undated legacy bucket must be excluded from Mobile export since Mobile requires YYYY-MM.
+                DesktopListeningStats.BackupBucket(
+                    month = DesktopListeningStats.LEGACY_MONTH,
+                    tracks = listOf(DesktopListeningStats.BackupTrack(DesktopPersistence.encodeSongFields(track), 60_000L, 1)),
+                ),
+            )
+
+            val mobileSnapshot = DesktopBackup.captureMobileSnapshot(
+                persistence = src,
+                versionName = "1.10.2-beta.5",
+                buckets = buckets,
+            )
+            assertEquals("bitchord", mobileSnapshot.app)
+            assertEquals(1, mobileSnapshot.version)
+            assertEquals(1, mobileSnapshot.listening.size)
+            assertEquals("2026-11", mobileSnapshot.listening.single().month)
+            assertEquals("yt-123", mobileSnapshot.listening.single().tracks.single().id)
+            assertEquals("M83", mobileSnapshot.listening.single().artists.single().name)
+            assertEquals("Hurry Up", mobileSnapshot.listening.single().albums.single().name)
+            assertEquals(300_000L, mobileSnapshot.listening.single().days[15])
+            assertEquals("float", mobileSnapshot.settings["playback_speed"]?.type)
+            assertEquals("1.25", mobileSnapshot.settings["playback_speed"]?.value)
+            assertEquals("int", mobileSnapshot.settings["crossfade_seconds"]?.type)
+            assertEquals("6", mobileSnapshot.settings["crossfade_seconds"]?.value)
+            assertEquals("int", mobileSnapshot.settings["repeat_mode"]?.type)
+            assertEquals("1", mobileSnapshot.settings["repeat_mode"]?.value)
+            assertEquals("bool", mobileSnapshot.settings["smart_fade_enabled"]?.type)
+            assertEquals("true", mobileSnapshot.settings["smart_fade_enabled"]?.value)
+
+            val mobileBytes = DesktopBackup.encodeMobileJsonBytes(mobileSnapshot, pretty = true)
+            val decoded = DesktopBackup.decodeJsonBytes(mobileBytes)
+            assertTrue(decoded.fromMobile)
+
+            val dst = DesktopPersistence(targetPrefs)
+            val existingSong = Song(videoId = "keep-1", title = "Keep Me", artist = "Local", thumbnailUrl = null)
+            dst.saveLikedIds(setOf("keep-1"))
+            dst.savePlaylists(listOf(DesktopPlaylist(id = "pl-keep", title = "Saved Playlist", songs = listOf(existingSong))))
+
+            val importedBuckets = mutableListOf<DesktopListeningStats.BackupBucket>()
+            val summary = DesktopBackup.applySnapshot(
+                file = decoded,
+                persistence = dst,
+                importListening = { importedBuckets.addAll(it) },
+            )
+
+            assertTrue(summary.fromMobile)
+            assertEquals(1, summary.months)
+            assertEquals(1, importedBuckets.size)
+            assertEquals(300_000L, importedBuckets.single().days["2026-11-15"])
+            assertTrue(dst.boolean("automix", false))
+            assertTrue(dst.boolean("shuffle", false))
+            assertEquals("1.25", dst.string("playback_speed"))
+            assertEquals("6", dst.string("crossfade_seconds"))
+            assertEquals("ONE", dst.string("repeat_mode"))
+            assertEquals("HIGH", dst.string("audio_quality"))
+            assertEquals(-120, dst.int("lyrics_offset_ms", 0))
+            // Desktop-only library items must remain intact when restoring a Mobile backup.
+            assertEquals(setOf("keep-1"), dst.likedIds())
+            assertEquals(listOf("pl-keep"), dst.playlists().map { it.id })
+        } finally {
+            runCatching { sourcePrefs.removeNode() }
+            runCatching { targetPrefs.removeNode() }
         }
     }
 }

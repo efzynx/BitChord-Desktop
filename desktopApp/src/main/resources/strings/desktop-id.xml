@@ -417,6 +417,10 @@
     <string name="d_import_backup">Impor cadangan dari file</string>
     <string name="d_import_backup_subtitle">Pulihkan playlist, statistik putar, dan pengaturan dari file JSON tersimpan</string>
     <string name="d_import_backup_done">Berhasil memulihkan %1$d playlist dan %2$d bulan riwayat putar</string>
+    <string name="d_export_mobile_backup">Ekspor untuk BitChord Mobile</string>
+    <string name="d_export_mobile_backup_subtitle">Simpan statistik Replay dan pengaturan yang kompatibel dalam format cadangan BitChord Android</string>
+    <string name="d_export_mobile_backup_done">Berhasil mengekspor %1$d bulan statistik Replay dan %2$d pengaturan untuk Mobile ke %3$s</string>
+    <string name="d_import_mobile_backup_done">Berhasil memulihkan %1$d bulan statistik Replay dan %2$d pengaturan dari BitChord Mobile</string>
     <string name="d_backup_security_note">Cookie akun, kredensial, dan token layanan tertaut dikecualikan dari cadangan demi keamanan Anda.</string>
     <string name="d_drive_account">Akun</string>
     <string name="d_drive_connect">Hubungkan Google Drive</string>

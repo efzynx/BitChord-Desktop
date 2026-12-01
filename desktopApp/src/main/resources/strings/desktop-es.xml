@@ -407,6 +407,10 @@
     <string name="d_import_backup">Importar copia desde archivo</string>
     <string name="d_import_backup_subtitle">Restaurar listas, estadísticas y ajustes desde una copia JSON guardada</string>
     <string name="d_import_backup_done">Se restauraron %1$d listas y %2$d meses de historial</string>
+    <string name="d_export_mobile_backup">Exportar para BitChord Mobile</string>
+    <string name="d_export_mobile_backup_subtitle">Guardar estadísticas Replay y ajustes compatibles en el formato de copia de BitChord Android</string>
+    <string name="d_export_mobile_backup_done">Se exportaron %1$d meses de Replay y %2$d ajustes para Mobile a %3$s</string>
+    <string name="d_import_mobile_backup_done">Se restauraron %1$d meses de Replay y %2$d ajustes desde BitChord Mobile</string>
     <string name="d_backup_security_note">Por seguridad, las cookies, credenciales y tokens de servicios vinculados no se incluyen.</string>
     <string name="d_drive_account">Cuenta</string>
     <string name="d_drive_connect">Conectar Google Drive</string>

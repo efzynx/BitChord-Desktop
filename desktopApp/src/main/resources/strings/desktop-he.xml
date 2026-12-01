@@ -407,6 +407,10 @@
     <string name="d_import_backup">ייבא גיבוי מקובץ</string>
     <string name="d_import_backup_subtitle">שחזר פלייליסטים, נתוני האזנה והגדרות מקובץ JSON שמור</string>
     <string name="d_import_backup_done">שוחזרו %1$d פלייליסטים ו-%2$d חודשי היסטוריה</string>
+    <string name="d_export_mobile_backup">ייצא עבור BitChord Mobile</string>
+    <string name="d_export_mobile_backup_subtitle">שמור נתוני Replay והגדרות תואמות בפורמט הגיבוי של BitChord Android</string>
+    <string name="d_export_mobile_backup_done">יוצאו %1$d חודשי Replay ו-%2$d הגדרות לנייד אל %3$s</string>
+    <string name="d_import_mobile_backup_done">שוחזרו %1$d חודשי Replay ו-%2$d הגדרות מ-BitChord Mobile</string>
     <string name="d_backup_security_note">עוגיות חשבון, אישורים ואסימונים אינם נכללים בגיבויים מטעמי אבטחה.</string>
     <string name="d_drive_account">חשבון</string>
     <string name="d_drive_connect">חבר את Google Drive</string>

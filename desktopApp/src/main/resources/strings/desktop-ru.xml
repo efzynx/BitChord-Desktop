@@ -407,6 +407,10 @@
     <string name="d_import_backup">Импорт из файла</string>
     <string name="d_import_backup_subtitle">Восстановить плейлисты, статистику и настройки из файла JSON</string>
     <string name="d_import_backup_done">Восстановлено %1$d плейлистов и %2$d мес. истории</string>
+    <string name="d_export_mobile_backup">Экспорт для BitChord Mobile</string>
+    <string name="d_export_mobile_backup_subtitle">Сохранить статистику Replay и совместимые настройки в формате резервной копии BitChord Android</string>
+    <string name="d_export_mobile_backup_done">Экспортировано %1$d мес. статистики Replay и %2$d настроек для Mobile в %3$s</string>
+    <string name="d_import_mobile_backup_done">Восстановлено %1$d мес. статистики Replay и %2$d настроек из BitChord Mobile</string>
     <string name="d_backup_security_note">Файлы cookie, учётные данные и токены сервисов исключены из соображений безопасности.</string>
     <string name="d_drive_account">Аккаунт</string>
     <string name="d_drive_connect">Подключить Google Диск</string>

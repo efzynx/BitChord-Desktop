@@ -84,7 +84,6 @@ internal object DesktopDriveBackup {
     private const val SCHEDULER_INITIAL_DELAY_MS = 15_000L
 
     private val FILENAME_TIME_FMT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC)
-    private val MOBILE_MONTH_REGEX = Regex("""\d{4}-\d{2}""")
     private val SUMMARY_REGEX = Regex("""(\d+)p,(\d+)l,(\d+)m""")
     private val mobileJson = Json { ignoreUnknownKeys = true }
 
@@ -162,12 +161,9 @@ internal object DesktopDriveBackup {
         data class Failed(val message: String, val restoring: Boolean) : ActionResult
     }
 
-    @Serializable
-    internal data class MobilePrefValue(
-        val type: String = "",
-        val value: String? = null,
-        val values: List<String> = emptyList(),
-    )
+    internal typealias MobilePrefValue = DesktopBackup.MobilePrefValue
+    internal typealias MobileTrackEntry = DesktopBackup.MobileTrackEntry
+    internal typealias MobileStoredBucket = DesktopBackup.MobileStoredBucket
 
     @Serializable
     internal data class MobileDeviceManifest(
@@ -179,27 +175,6 @@ internal object DesktopDriveBackup {
         val versionName: String = "",
         val months: Map<String, String> = emptyMap(),
         val settings: Map<String, MobilePrefValue> = emptyMap(),
-    )
-
-    @Serializable
-    internal data class MobileTrackEntry(
-        val id: String = "",
-        val title: String = "",
-        val artist: String = "",
-        val album: String? = null,
-        val albumId: String? = null,
-        val art: String? = null,
-        val ms: Long = 0L,
-        val plays: Int = 0,
-    )
-
-    @Serializable
-    internal data class MobileStoredBucket(
-        val version: Int = 1,
-        val month: String = "",
-        val tracks: List<MobileTrackEntry> = emptyList(),
-        val hours: List<Long> = emptyList(),
-        val days: Map<Int, Long> = emptyMap(),
     )
 
     private val prefs: Preferences = Preferences.userRoot().node("com.music.bitchord.desktop.drive")
@@ -927,56 +902,13 @@ internal object DesktopDriveBackup {
     internal fun parseMobileStoredBucket(jsonBytes: ByteArray): DesktopListeningStats.BackupBucket? {
         val raw = runCatching { mobileJson.decodeFromString(MobileStoredBucket.serializer(), jsonBytes.decodeToString()) }
             .getOrNull() ?: return null
-        val month = raw.month.takeIf(String::isNotBlank) ?: return null
-        val tracks = raw.tracks.mapNotNull { t ->
-            if (t.id.isBlank()) return@mapNotNull null
-            val song = Song(
-                videoId = t.id,
-                title = t.title,
-                artist = t.artist,
-                thumbnailUrl = t.art,
-                albumName = t.album,
-                albumId = t.albumId,
-            )
-            DesktopListeningStats.BackupTrack(
-                songEncoded = DesktopPersistence.encodeSongFields(song),
-                listenedMs = t.ms.coerceAtLeast(0L),
-                plays = t.plays.coerceAtLeast(0),
-            )
-        }
-        val days = buildMap {
-            if (MOBILE_MONTH_REGEX.matches(month)) {
-                raw.days.forEach { (dayInt, ms) ->
-                    if (dayInt in 1..31 && ms > 0L) {
-                        put("$month-${dayInt.toString().padStart(2, '0')}", ms)
-                    }
-                }
-            }
-        }
-        return DesktopListeningStats.BackupBucket(
-            month = month,
-            tracks = tracks,
-            hours = raw.hours.take(24),
-            days = days,
-        )
+        return DesktopBackup.convertMobileBucket(raw)
     }
 
     internal fun applyMobileSettingsToDesktop(
         settings: Map<String, MobilePrefValue>,
         persistence: DesktopPersistence = DesktopPersistence(),
-    ): Int {
-        val booleans = LinkedHashMap<String, Boolean>()
-        val strings = LinkedHashMap<String, String>()
-        val ints = LinkedHashMap<String, Int>()
-        settings.forEach { (key, pref) ->
-            when (pref.type) {
-                "bool" -> pref.value?.toBooleanStrictOrNull()?.let { booleans[key] = it }
-                "string" -> pref.value?.let { strings[key] = it }
-                "int" -> pref.value?.toIntOrNull()?.let { ints[key] = it }
-            }
-        }
-        return DesktopBackup.applyMobilePreferences(booleans, strings, ints, persistence)
-    }
+    ): Int = DesktopBackup.applyMobileSettings(settings, persistence)
 
     private fun decodeMobileManifest(bytes: ByteArray): MobileDeviceManifest =
         mobileJson.decodeFromString(MobileDeviceManifest.serializer(), bytes.decodeToString())

@@ -407,6 +407,10 @@
     <string name="d_import_backup">Dosyadan yedek içe aktar</string>
     <string name="d_import_backup_subtitle">Kayıtlı JSON yedeğinden listeleri, istatistikleri ve ayarları geri yükle</string>
     <string name="d_import_backup_done">%1$d liste ve %2$d aylık geçmiş geri yüklendi</string>
+    <string name="d_export_mobile_backup">BitChord Mobile için dışa aktar</string>
+    <string name="d_export_mobile_backup_subtitle">Replay istatistiklerini ve uyumlu ayarları BitChord Android yedek biçiminde kaydet</string>
+    <string name="d_export_mobile_backup_done">Mobile için %1$d aylık Replay ve %2$d ayar %3$s dosyasına aktarıldı</string>
+    <string name="d_import_mobile_backup_done">BitChord Mobile\'dan %1$d aylık Replay ve %2$d ayar geri yüklendi</string>
     <string name="d_backup_security_note">Güvenliğiniz için hesap çerezleri, kimlik bilgileri ve bağlı hizmet belirteçleri hariç tutulur.</string>
     <string name="d_drive_account">Hesap</string>
     <string name="d_drive_connect">Google Drive\'a Bağlan</string>

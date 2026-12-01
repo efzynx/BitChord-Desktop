@@ -407,6 +407,10 @@
     <string name="d_import_backup">ファイルからインポート</string>
     <string name="d_import_backup_subtitle">保存した JSON バックアップからプレイリストや統計、設定を復元</string>
     <string name="d_import_backup_done">%1$d 件のプレイリストと %2$d か月分の履歴を復元しました</string>
+    <string name="d_export_mobile_backup">BitChord Mobile 用にエクスポート</string>
+    <string name="d_export_mobile_backup_subtitle">Replay 再生統計と互換性のある設定を BitChord Android バックアップ形式で保存</string>
+    <string name="d_export_mobile_backup_done">Mobile 用に %1$d か月分の Replay と %2$d 件の設定を %3$s にエクスポートしました</string>
+    <string name="d_import_mobile_backup_done">BitChord Mobile から %1$d か月分の Replay と %2$d 件の設定を復元しました</string>
     <string name="d_backup_security_note">セキュリティのため、アカウントの Cookie、認証情報、連携サービスのトークンは含まれません。</string>
     <string name="d_drive_account">アカウント</string>
     <string name="d_drive_connect">Google ドライブに接続</string>

@@ -407,6 +407,10 @@
     <string name="d_import_backup">Sicherung aus Datei importieren</string>
     <string name="d_import_backup_subtitle">Playlists, Hörstatistiken und Einstellungen aus gespeicherter JSON-Sicherung wiederherstellen</string>
     <string name="d_import_backup_done">%1$d Playlists und %2$d Monate Hörverlauf wiederhergestellt</string>
+    <string name="d_export_mobile_backup">Für BitChord Mobile exportieren</string>
+    <string name="d_export_mobile_backup_subtitle">Replay-Hörstatistiken und kompatible Einstellungen im Backup-Format von BitChord Android speichern</string>
+    <string name="d_export_mobile_backup_done">%1$d Monate Replay-Statistiken und %2$d Einstellungen für Mobile nach %3$s exportiert</string>
+    <string name="d_import_mobile_backup_done">%1$d Monate Replay-Statistiken und %2$d Einstellungen von BitChord Mobile wiederhergestellt</string>
     <string name="d_backup_security_note">Konto-Cookies, Zugangsdaten und Token verknüpfter Dienste werden aus Sicherheitsgründen ausgeschlossen.</string>
     <string name="d_drive_account">Konto</string>
     <string name="d_drive_connect">Google Drive verbinden</string>

@@ -407,6 +407,10 @@
     <string name="d_import_backup">从文件导入备份</string>
     <string name="d_import_backup_subtitle">从已保存的 JSON 备份恢复播放列表、统计和设置</string>
     <string name="d_import_backup_done">已恢复 %1$d 个播放列表和 %2$d 个月收听历史</string>
+    <string name="d_export_mobile_backup">导出到 BitChord Mobile</string>
+    <string name="d_export_mobile_backup_subtitle">将 Replay 统计和兼容设置保存为 BitChord Android 备份格式</string>
+    <string name="d_export_mobile_backup_done">已为 Mobile 导出 %1$d 个月 Replay 统计和 %2$d 项设置到 %3$s</string>
+    <string name="d_import_mobile_backup_done">已从 BitChord Mobile 恢复 %1$d 个月 Replay 统计和 %2$d 项设置</string>
     <string name="d_backup_security_note">出于安全考虑，账号 Cookie、凭据及关联服务令牌不会包含在备份中。</string>
     <string name="d_drive_account">账号</string>
     <string name="d_drive_connect">连接 Google 云端硬盘</string>
