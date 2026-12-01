@@ -91,6 +91,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.music.bitchord.ui.LocalUiAnimationsActive
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
@@ -2374,7 +2375,7 @@ private fun LosslessLabel(
     // Only while asked for, and not at all under "Reduce animation": the
     // label then just holds still, which says "waiting" well enough.
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
-    val pulse = if (pulsing && !reduceAnimation) {
+    val pulse = if (pulsing && !reduceAnimation && LocalUiAnimationsActive.current) {
         rememberInfiniteTransition(label = "upgradingPulse").animateFloat(
             initialValue = 1f,
             targetValue = UPGRADING_PULSE_LOW,
@@ -2454,6 +2455,18 @@ private fun ShimmerText(
     ),
     baseAlpha: Float = 0.55f,
 ) {
+    val baseColor = chromeWhite(baseAlpha)
+    if (!LocalUiAnimationsActive.current) {
+        Text(
+            text = text,
+            style = style,
+            color = baseColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = modifier,
+        )
+        return
+    }
     val transition = rememberInfiniteTransition(label = "lossless-shimmer")
     val progress = transition.animateFloat(
         initialValue = 0f,
@@ -2465,7 +2478,6 @@ private fun ShimmerText(
         label = "lossless-shimmer-progress",
     )
     val tint = LocalPlayerSurfaceInk.current.copy(alpha = if (LocalPlayerChrome.current) CHROME_FULL_ALPHA else 1f)
-    val baseColor = chromeWhite(baseAlpha)
     // The glyphs are laid out and drawn once, in the plain tint, and the moving
     // band is painted over them in the draw phase with SrcIn — which keeps the
     // glyphs' coverage and takes the gradient's colour, the same pixels a

@@ -1,9 +1,11 @@
 package com.music.bitchord.desktop
 
 import androidx.compose.ui.input.key.Key
+import com.music.bitchord.data.model.Song
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
+import java.util.prefs.Preferences
 import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -267,5 +269,52 @@ class DesktopImprovementsTest {
         DesktopDisplayPerformance.applyFramePacing(enabled = true, refreshRate = 120)
         assertEquals("true", System.getProperty("skiko.vsync.enabled"))
         assertEquals("true", System.getProperty("compose.swing.render.on.graphics"))
+    }
+
+    @Test
+    fun `DesktopPersistence async writes coalesce updates and flush synchronously on exit`() {
+        val node = Preferences.userRoot().node("com.music.bitchord.desktop.test.async.${System.nanoTime()}")
+        try {
+            val persistence = DesktopPersistence(node)
+            val songs1 = listOf(Song(videoId = "v1", title = "First", artist = "Artist", thumbnailUrl = null))
+            val songs2 = listOf(
+                Song(videoId = "v2", title = "Second", artist = "Artist", thumbnailUrl = null),
+                Song(videoId = "v1", title = "First", artist = "Artist", thumbnailUrl = null),
+            )
+            persistence.saveHistoryAsync(songs1)
+            persistence.saveHistoryAsync(songs2)
+            persistence.saveQueueAsync(songs2, index = 1)
+            persistence.saveLikedIdsAsync(setOf("v1", "v2"))
+
+            DesktopPersistence.flushPending()
+
+            assertEquals(listOf("v2", "v1"), persistence.history().map(Song::videoId))
+            assertEquals(listOf("v2", "v1"), persistence.queue().map(Song::videoId))
+            assertEquals("1", persistence.string("queue_index"))
+            assertEquals(setOf("v1", "v2"), persistence.likedIds())
+        } finally {
+            runCatching { node.removeNode() }
+        }
+    }
+
+    @Test
+    fun `DesktopListeningStats updates in-memory cache immediately and flushes cleanly`() {
+        DesktopListeningStats.clear()
+        try {
+            val track = Song(videoId = "stats-test-1", title = "Cached Track", artist = "Tester", thumbnailUrl = null)
+            DesktopListeningStats.record(track, playedMs = 15_000L, countsAsPlay = true)
+
+            val summary = DesktopListeningStats.summary(DesktopReplayPeriod.THIS_MONTH)
+            val entry = summary.songs.firstOrNull { it.song.videoId == "stats-test-1" }
+            assertNotNull(entry)
+            assertEquals(15_000L, entry.listenedMs)
+            assertEquals(1, entry.plays)
+
+            DesktopListeningStats.flush()
+            val exported = DesktopListeningStats.exportBackupBuckets()
+            assertTrue(exported.any { bucket -> bucket.tracks.any { it.songEncoded.isNotBlank() && it.listenedMs == 15_000L } })
+        } finally {
+            DesktopListeningStats.clear()
+        }
     }
 }

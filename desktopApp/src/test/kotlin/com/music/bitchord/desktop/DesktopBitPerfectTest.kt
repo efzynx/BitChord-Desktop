@@ -287,4 +287,40 @@ class DesktopBitPerfectTest {
             DesktopBitPerfect.setVolumeMode(previousMode)
         }
     }
+
+    @Test
+    fun `openAfterLinuxExclusiveHandoff skips wait when inactive and settles plus retries when releasing ALSA Direct`() {
+        val noHandoffSleeps = mutableListOf<Long>()
+        val immediate = openAfterLinuxExclusiveHandoff(
+            wasLinuxExclusive = false,
+            sleep = { noHandoffSleeps += it },
+        ) { index, isFinal ->
+            assertEquals(0, index)
+            assertTrue(isFinal)
+            "shared"
+        }
+        assertEquals("shared", immediate)
+        assertTrue(noHandoffSleeps.isEmpty())
+
+        val handoffSleeps = mutableListOf<Long>()
+        var attempts = 0
+        val recovered = openAfterLinuxExclusiveHandoff(
+            wasLinuxExclusive = true,
+            settleDelayMs = 180L,
+            retryDelayMs = 100L,
+            maxAttempts = 3,
+            sleep = { handoffSleeps += it },
+        ) { index, isFinal ->
+            attempts++
+            if (index < 2) {
+                assertFalse(isFinal)
+                error("mixer still settling")
+            }
+            assertTrue(isFinal)
+            "recovered"
+        }
+        assertEquals("recovered", recovered)
+        assertEquals(3, attempts)
+        assertEquals(listOf(180L, 100L, 100L), handoffSleeps)
+    }
 }

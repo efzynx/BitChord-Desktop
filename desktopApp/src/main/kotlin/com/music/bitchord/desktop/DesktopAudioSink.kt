@@ -63,6 +63,7 @@ internal class DesktopAudioSink {
     /** Opens the best line the mixer will give for [requested]. */
     fun open(requested: DesktopPcmFormat): Result<DesktopPcmFormat> = runCatching {
         DesktopDacVolume.onClosed()
+        val wasLinuxExclusive = linuxExclusive
         if (linuxExclusive) {
             DesktopLinuxAudio.close()
             linuxExclusive = false
@@ -120,29 +121,39 @@ internal class DesktopAudioSink {
 
         // The chosen device, when there is one and it is still plugged in; otherwise whatever the
         // system calls the default.
-        val mixer = DesktopAudioDevices.mixerFor(selectedDevice)
-        val supports: (DesktopPcmFormat) -> Boolean = { candidate ->
-            if (mixer == null) {
-                AudioSystem.isLineSupported(infoFor(candidate))
-            } else {
-                runCatching { mixer.isLineSupported(infoFor(candidate)) }.getOrDefault(false)
+        val (opened, mixerName, accepted) = openAfterLinuxExclusiveHandoff(wasLinuxExclusive) { _, isFinalAttempt ->
+            val mixer = DesktopAudioDevices.mixerFor(selectedDevice)
+            if (wasLinuxExclusive &&
+                !isFinalAttempt &&
+                selectedDevice != DesktopAudioDevices.SYSTEM_DEFAULT &&
+                mixer == null
+            ) {
+                error("Waiting for selected mixer '$selectedDevice' to settle after ALSA Direct release")
             }
-        }
-        val accepted = ladder.firstOrNull(supports)
-            ?: error("no audio line for any supported format")
+            val supports: (DesktopPcmFormat) -> Boolean = { candidate ->
+                if (mixer == null) {
+                    AudioSystem.isLineSupported(infoFor(candidate))
+                } else {
+                    runCatching { mixer.isLineSupported(infoFor(candidate)) }.getOrDefault(false)
+                }
+            }
+            val accepted = ladder.firstOrNull(supports)
+                ?: error("no audio line for any supported format")
 
-        val opened = if (mixer == null) {
-            AudioSystem.getLine(infoFor(accepted)) as SourceDataLine
-        } else {
-            mixer.getLine(infoFor(accepted)) as SourceDataLine
-        }
-        try {
-            // Roughly a fifth of a second in the device's hands.
-            opened.open(accepted.toAudioFormat(), accepted.byteRate / 5)
-            opened.start()
-        } catch (failure: Throwable) {
-            runCatching { opened.close() }
-            throw failure
+            val opened = if (mixer == null) {
+                AudioSystem.getLine(infoFor(accepted)) as SourceDataLine
+            } else {
+                mixer.getLine(infoFor(accepted)) as SourceDataLine
+            }
+            try {
+                // Roughly a fifth of a second in the device's hands.
+                opened.open(accepted.toAudioFormat(), accepted.byteRate / 5)
+                opened.start()
+            } catch (failure: Throwable) {
+                runCatching { opened.close() }
+                throw failure
+            }
+            Triple(opened, mixer?.mixerInfo?.name, accepted)
         }
 
         // Do not tear down the working route until its replacement is known to have opened. A
@@ -150,7 +161,7 @@ internal class DesktopAudioSink {
         // failed switch into silent playback on every other device too.
         val previous = line
         line = opened
-        openedOn = mixer?.mixerInfo?.name
+        openedOn = mixerName
         openedForSelection = selectedDevice
         format = accepted
         diagnosticBlocks = 0
@@ -158,7 +169,8 @@ internal class DesktopAudioSink {
         DesktopTrackLog.log(
             "audio output opened: ${deviceName ?: "system default"} · " +
                 "${accepted.sampleRate} Hz · ${accepted.channels} ch · " +
-                (if (accepted.isFloat) "32-bit float" else "${accepted.bytesPerSample * 8}-bit PCM"),
+                (if (accepted.isFloat) "32-bit float" else "${accepted.bytesPerSample * 8}-bit PCM") +
+                (if (wasLinuxExclusive) " · after ALSA Direct handoff" else ""),
         )
         accepted
     }
@@ -541,6 +553,36 @@ internal class DesktopAudioSink {
         const val DIAGNOSTIC_BLOCK_LIMIT = 50
         const val AUDIBLE_SIGNAL_FLOOR = 0.001f
     }
+}
+
+internal const val LINUX_SHARED_HANDOFF_SETTLE_MS = 180L
+internal const val LINUX_SHARED_HANDOFF_RETRY_MS = 100L
+internal const val LINUX_SHARED_HANDOFF_ATTEMPTS = 3
+
+/**
+ * Waits for PipeWire / WirePlumber to reclaim the released ALSA card and retries transient open
+ * errors when switching from ALSA Direct back to shared Java Sound output.
+ */
+internal fun <T> openAfterLinuxExclusiveHandoff(
+    wasLinuxExclusive: Boolean,
+    settleDelayMs: Long = LINUX_SHARED_HANDOFF_SETTLE_MS,
+    retryDelayMs: Long = LINUX_SHARED_HANDOFF_RETRY_MS,
+    maxAttempts: Int = LINUX_SHARED_HANDOFF_ATTEMPTS,
+    sleep: (Long) -> Unit = Thread::sleep,
+    attempt: (attemptIndex: Int, isFinalAttempt: Boolean) -> T,
+): T {
+    if (!wasLinuxExclusive) return attempt(0, true)
+    if (settleDelayMs > 0L) sleep(settleDelayMs)
+    val totalAttempts = maxAttempts.coerceAtLeast(1)
+    var lastError: Throwable? = null
+    for (index in 0 until totalAttempts) {
+        val isFinal = index == totalAttempts - 1
+        val result = runCatching { attempt(index, isFinal) }
+        if (result.isSuccess) return result.getOrThrow()
+        lastError = result.exceptionOrNull()
+        if (!isFinal && retryDelayMs > 0L) sleep(retryDelayMs)
+    }
+    throw lastError ?: IllegalStateException("Audio output handoff failed")
 }
 
 /** The same format in JavaSound's vocabulary. */

@@ -36,6 +36,7 @@ import com.music.bitchord.ui.components.SourceQualityBadge
 import com.music.bitchord.ui.components.sourceQualityBadge
 import com.music.bitchord.ui.components.contextClick
 import com.music.bitchord.ui.components.trackColumnWidth
+import com.music.bitchord.ui.LocalUiAnimationsActive
 import com.music.bitchord.ui.replay.ReplayCreditCard
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -747,8 +748,7 @@ fun BitChordDesktopApp() {
         // desktop; never let a shared running order overwrite the queue restored after leaving or
         // after a process restart.
         if (DesktopListenTogether.state.value.inParty) return
-        persistence.saveQueue(liveQueue.songs)
-        persistence.saveString("queue_index", liveQueue.index.toString())
+        persistence.saveQueueAsync(liveQueue.songs, liveQueue.index)
     }
 
     /** Opens whatever the queue is currently pointing at. */
@@ -757,7 +757,7 @@ fun BitChordDesktopApp() {
         selectedSong = song
         history = (listOf(song) + history.filterNot { it.videoId == song.videoId }).take(50)
         saveQueue()
-        persistence.saveHistory(history)
+        persistence.saveHistoryAsync(history)
         playbackEngine.load(song, startPlaying)
         partySyncHolder[0]?.onLocalIntent(song.videoId)
         scope.launch { DesktopScrobbling.updateNowPlaying(song) }
@@ -922,7 +922,7 @@ fun BitChordDesktopApp() {
         scope.launch {
             withContext(Dispatchers.IO) { DesktopDownloadManager.delete(song) }
             downloads = downloads.filterNot { it.videoId == song.videoId }
-            persistence.saveDownloads(downloads)
+            persistence.saveDownloadsAsync(downloads)
         }
     }
 
@@ -943,8 +943,8 @@ fun BitChordDesktopApp() {
         } else {
             dislikedIds - song.videoId
         }
-        persistence.saveLikedIds(likedIds)
-        persistence.saveDislikedIds(dislikedIds)
+        persistence.saveLikedIdsAsync(likedIds)
+        persistence.saveDislikedIdsAsync(dislikedIds)
         if (DesktopSearchClient.isVideoId(song.videoId)) {
             scope.launch {
                 DesktopSearchClient.rate(song.videoId, status)
@@ -1454,7 +1454,7 @@ fun BitChordDesktopApp() {
         if (overlays.localPlaylistDialog || !DesktopYouTubeAuth.isSignedIn || seeds.any { !DesktopSearchClient.isVideoId(it.videoId) }) {
             val cleanSeeds = seeds.map(Song::withoutPlaybackOrigin).distinctBy(Song::videoId)
             playlists = playlists + DesktopPlaylist(title = name, songs = cleanSeeds)
-            persistence.savePlaylists(playlists)
+            persistence.savePlaylistsAsync(playlists)
             closePlaylistDialogs()
             return
         }
@@ -1531,7 +1531,7 @@ fun BitChordDesktopApp() {
         }
         val playlist = DesktopPlaylist(title = title, songs = songs)
         playlists = playlists + playlist
-        persistence.savePlaylists(playlists)
+        persistence.savePlaylistsAsync(playlists)
         openPlaylist(playlist)
         return if (signedIn) {
             DesktopStrings.format(
@@ -1550,7 +1550,7 @@ fun BitChordDesktopApp() {
         val title = collection.title.ifBlank { "Playlist" }
         val newPlaylist = DesktopPlaylist(title = title, songs = songsToSave)
         playlists = playlists + newPlaylist
-        persistence.savePlaylists(playlists)
+        persistence.savePlaylistsAsync(playlists)
         DesktopPlayerHost.showMessage(
             DesktopStrings.format(
                 "d_playlist_saved",
@@ -1568,7 +1568,7 @@ fun BitChordDesktopApp() {
         playlists = playlists.map { current ->
             if (current.id == playlist.id) current.copy(songs = (current.songs + songsToAdd).distinctBy(Song::videoId)) else current
         }
-        persistence.savePlaylists(playlists)
+        persistence.savePlaylistsAsync(playlists)
         closePlaylistDialogs()
     }
 
@@ -1616,7 +1616,7 @@ fun BitChordDesktopApp() {
                     saveQueue()
                     selectedSong = song
                     history = (listOf(song) + history.filterNot { it.videoId == song.videoId }).take(50)
-                    persistence.saveHistory(history)
+                    persistence.saveHistoryAsync(history)
                     DesktopScrobbling.updateNowPlaying(song)
                     partySyncHolder[0]?.onLocalIntent()
                 }
@@ -2037,7 +2037,10 @@ fun BitChordDesktopApp() {
     // The account's own history on YouTube Music, which is what the home feed is built out of.
     DisposableEffect(playback.song?.videoId) {
         val previous = playbackEngine.state.value.positionMs / 1_000
-        onDispose { DesktopPlaybackTracker.onTrackChanged(previous) }
+        onDispose {
+            DesktopPlaybackTracker.onTrackChanged(previous)
+            DesktopListeningStats.flushAsync()
+        }
     }
     LaunchedEffect(playback.song?.videoId, playback.isPlaying) {
         val songId = playback.song?.videoId ?: return@LaunchedEffect
@@ -2909,7 +2912,7 @@ fun BitChordDesktopApp() {
     LaunchedEffect(Unit) {
         DesktopDownloadQueue.finished.collect { saved ->
             downloads = (listOf(saved) + downloads.filterNot { it.videoId == saved.videoId }).take(200)
-            persistence.saveDownloads(downloads)
+            persistence.saveDownloadsAsync(downloads)
             localMusicRevision++
             launch(Dispatchers.IO) { DesktopDownloadManager.prefetchArtworkForDownloads(listOf(saved)) }
         }
@@ -3030,7 +3033,7 @@ fun BitChordDesktopApp() {
         val local = playlists.firstOrNull { it.id == collection.browseId }
         if (local != null) {
             playlists = playlists.map { if (it.id == local.id) it.copy(title = title) else it }
-            persistence.savePlaylists(playlists)
+            persistence.savePlaylistsAsync(playlists)
             openedCollection = openedCollection
                 ?.takeIf { it.browseId == collection.browseId }
                 ?.copy(title = title)
@@ -3067,7 +3070,7 @@ fun BitChordDesktopApp() {
         val local = playlists.firstOrNull { it.id == collection.browseId }
         if (local != null) {
             playlists = playlists.filterNot { it.id == local.id }
-            persistence.savePlaylists(playlists)
+            persistence.savePlaylistsAsync(playlists)
             closePlaylistDialogs()
             if (openedCollection?.browseId == collection.browseId) {
                 openedCollection = null
@@ -3106,7 +3109,7 @@ fun BitChordDesktopApp() {
         if (local != null) {
             val updatedSongs = local.songs.filterNot { it.videoId == song.videoId }
             playlists = playlists.map { if (it.id == local.id) it.copy(songs = updatedSongs) else it }
-            persistence.savePlaylists(playlists)
+            persistence.savePlaylistsAsync(playlists)
             val current = openedCollection
             if (current != null && current.browseId == collection.browseId) {
                 openedCollection = current.copy(
@@ -3144,7 +3147,7 @@ fun BitChordDesktopApp() {
         val local = playlists.firstOrNull { it.id == collection.browseId }
         if (local != null) {
             playlists = playlists.map { if (it.id == local.id) it.copy(songs = reordered) else it }
-            persistence.savePlaylists(playlists)
+            persistence.savePlaylistsAsync(playlists)
             closePlaylistDialogs()
             val current = openedCollection
             if (current != null && current.browseId == collection.browseId) {
@@ -3449,7 +3452,7 @@ fun BitChordDesktopApp() {
         val refreshedHistory = DesktopLocalMetadata.enrichWithLocalCatalog(history, localSongs)
         if (refreshedHistory != history) {
             history = refreshedHistory
-            persistence.saveHistory(refreshedHistory)
+            persistence.saveHistoryAsync(refreshedHistory)
         }
         val refreshedPlaylists = playlists.map { playlist ->
             val updatedSongs = DesktopLocalMetadata.enrichWithLocalCatalog(playlist.songs, localSongs)
@@ -3457,7 +3460,7 @@ fun BitChordDesktopApp() {
         }
         if (refreshedPlaylists != playlists) {
             playlists = refreshedPlaylists
-            persistence.savePlaylists(refreshedPlaylists)
+            persistence.savePlaylistsAsync(refreshedPlaylists)
         }
     }
 
@@ -3481,7 +3484,7 @@ fun BitChordDesktopApp() {
             }
             if (refreshedHistory != history) {
                 history = refreshedHistory
-                persistence.saveHistory(refreshedHistory)
+                persistence.saveHistoryAsync(refreshedHistory)
             }
         }
     }
@@ -3866,6 +3869,7 @@ fun BitChordDesktopApp() {
             LocalNowPlaying provides selectedSong,
             LocalDesktopIsPlaying provides playback.isPlaying,
             LocalPlayingBarsMotion provides (mainWindowVisible && playback.isPlaying && !overlays.nowPlaying && !reduceAnimation),
+            LocalUiAnimationsActive provides (mainWindowVisible && !reduceAnimation),
             LocalPillSegmentedGlassStyle provides PillSegmentedGlassStyle(
                 enabled = glassSurfaceOn,
                 clickAnimation = glassClickOn,
@@ -5346,7 +5350,7 @@ fun BitChordDesktopApp() {
                             },
                             onMoodClick = ::playMood,
                             onMoodsShowAll = { homeMoodsAllOpen = true },
-                            artworkMotion = !reduceAnimation,
+                            artworkMotion = !reduceAnimation && mainWindowVisible && !overlays.nowPlaying,
                         )
                         DesktopDestination.RADIO -> MixesScreen(
                             title = DesktopStrings["radio", "Radio"],

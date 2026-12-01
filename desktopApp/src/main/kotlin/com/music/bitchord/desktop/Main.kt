@@ -116,6 +116,8 @@ private fun desktopMain() = application {
     Window(
         onCloseRequest = {
             if (DesktopWindowVisibility.onCloseRequest()) {
+                DesktopListeningStats.flush()
+                DesktopPersistence.flushPending()
                 DesktopSingleInstance.release()
                 exitApplication()
             }
@@ -208,6 +210,8 @@ private fun desktopMain() = application {
                 // process alive exactly as it did before.
                 close = {
                     if (DesktopWindowVisibility.onCloseRequest()) {
+                        DesktopListeningStats.flush()
+                        DesktopPersistence.flushPending()
                         DesktopSingleInstance.release()
                         exitApplication()
                     }
