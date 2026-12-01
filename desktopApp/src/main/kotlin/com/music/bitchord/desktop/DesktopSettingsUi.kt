@@ -46,7 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.music.bitchord.data.settings.AutomixPerformanceMode
 import com.music.bitchord.sharedui.resources.Res as SharedRes
 import com.music.bitchord.sharedui.resources.ic_dolby_atmos
 import com.music.bitchord.ui.icons.BitChordIcons
@@ -64,8 +63,8 @@ internal data class DesktopSettingsUiState(
     val onAutomixChange: (Boolean) -> Unit,
     val automixOnSkip: Boolean,
     val onAutomixOnSkipChange: (Boolean) -> Unit,
-    val automixPerformance: AutomixPerformanceMode,
-    val onAutomixPerformanceChange: (AutomixPerformanceMode) -> Unit,
+    val automixPerformance: DesktopAutomixPerformanceMode,
+    val onAutomixPerformanceChange: (DesktopAutomixPerformanceMode) -> Unit,
     val automixPhraseBars: Int,
     val onAutomixPhraseBarsChange: (Int) -> Unit,
     val autoMixArtTransition: Boolean,

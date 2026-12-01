@@ -661,4 +661,9 @@
     <string name="bit_perfect_volume_fixed_short">固定 100%</string>
     <string name="bit_perfect_volume_hardware_short">ハードウェア</string>
     <string name="pipeline_fixed_full">固定 100% (0 dB)</string>
+    <string name="d_automix_mode_lite">軽量 (AI なし)</string>
+    <string name="d_automix_mode_lite_subtitle">C++ DSP のみ・AI ビートモデルをスキップ・CPU と RAM を最小限に抑制</string>
+    <string name="d_automix_mode_efficient_subtitle">1 AI スレッド (イントロとアウトロ)・CPU と発熱を最小化</string>
+    <string name="d_automix_mode_balanced_subtitle">最大 2 AI スレッド (イントロとアウトロ)・推奨バランス</string>
+    <string name="d_automix_mode_performance_subtitle">最大 4 AI スレッド (イントロとアウトロ)・最速で解析</string>
 </resources>

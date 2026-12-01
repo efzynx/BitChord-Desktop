@@ -338,8 +338,17 @@ internal fun DesktopPlaybackEngine.requestAnalysis(track: DesktopPlaybackEngine.
 }
 
 /** Measures the pair around the playhead — the playing track first, then the one after it. */
-internal fun DesktopPlaybackEngine.requestAnalysisAround(track: DesktopPlaybackEngine.Track) {
+internal fun DesktopPlaybackEngine.requestAnalysisAround(
+    track: DesktopPlaybackEngine.Track,
+    positionMs: Long = Long.MAX_VALUE,
+) {
     if (!automixEnabled) return
+    val durationMs = (track.decoder.durationUs ?: 0L) / 1_000L
+    if (durationMs !in 1L until DesktopPlaybackEngine.ANALYSIS_SHORT_TRACK_MS &&
+        positionMs < DesktopPlaybackEngine.ANALYSIS_START_DELAY_MS
+    ) {
+        return
+    }
     val next = upcoming
     // A track held back from read-ahead has no decoder yet, but is measured all the same.
     val held = if (next == null) nextSong else null

@@ -25,7 +25,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.music.bitchord.data.settings.AutomixPerformanceMode
 import com.music.bitchord.ui.components.PillSegmentedControl
 import com.music.bitchord.ui.icons.BitChordIcons
 import java.util.UUID
@@ -605,7 +604,7 @@ internal fun LazyListScope.desktopSettingsChoiceSubPage(
         }
         DesktopSettingsPage.CHOICE_AUTOMIX_PERFORMANCE -> item(key = "choice_am_perf") {
             DesktopChoiceGroup(
-                options = AutomixPerformanceMode.entries,
+                options = DesktopAutomixPerformanceMode.entries,
                 selected = state.automixPerformance,
                 label = { it.label() },
                 detail = { it.detail() },

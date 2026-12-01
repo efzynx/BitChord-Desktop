@@ -364,7 +364,6 @@ import com.music.bitchord.data.spotify.SpotifyLibrary
 import com.music.bitchord.sharedui.resources.Res as SharedRes
 import com.music.bitchord.sharedui.resources.spotify_logo
 import com.music.bitchord.data.model.withoutRepeatsOf
-import com.music.bitchord.data.settings.AutomixPerformanceMode
 import com.music.bitchord.data.settings.LastPlayerScreen
 import com.music.bitchord.data.settings.SmartAnalysis
 import com.music.bitchord.data.settings.TrackAnalysisState
@@ -579,8 +578,7 @@ fun BitChordDesktopApp() {
     }
     var automixPerformance by remember {
         mutableStateOf(
-            runCatching { AutomixPerformanceMode.valueOf(persistence.string("automix_performance", "BALANCED")) }
-                .getOrDefault(AutomixPerformanceMode.BALANCED),
+            DesktopAutomixPerformanceMode.stored(persistence.string("automix_performance", "BALANCED")),
         )
     }
     var autoMixArtTransition by remember { mutableStateOf(persistence.boolean("automix_art_transition", false)) }
@@ -4817,9 +4815,9 @@ fun BitChordDesktopApp() {
                                 automix = persistence.boolean("automix", false)
                                 automixOnSkip = persistence.boolean("automix_on_skip", false)
                                 automixPhraseBars = persistence.string("automix_phrase_bars", "0").toIntOrNull()?.let { if (it == 8 || it == 16) it else 0 } ?: 0
-                                automixPerformance = runCatching {
-                                    AutomixPerformanceMode.valueOf(persistence.string("automix_performance", "BALANCED"))
-                                }.getOrDefault(AutomixPerformanceMode.BALANCED)
+                                automixPerformance = DesktopAutomixPerformanceMode.stored(
+                                    persistence.string("automix_performance", "BALANCED"),
+                                )
                                 autoMixArtTransition = persistence.boolean("automix_art_transition", false)
                                 autoMixMiniArtTransition = persistence.boolean("automix_mini_art_transition", false)
                                 showBestPart = persistence.boolean("show_best_part", true)

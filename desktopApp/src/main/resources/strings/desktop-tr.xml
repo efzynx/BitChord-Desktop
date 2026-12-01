@@ -661,4 +661,9 @@
     <string name="bit_perfect_volume_fixed_short">Sabit %100</string>
     <string name="bit_perfect_volume_hardware_short">Donanım</string>
     <string name="pipeline_fixed_full">Sabit %100 (0 dB)</string>
+    <string name="d_automix_mode_lite">Hafif (Yapay Zekasız)</string>
+    <string name="d_automix_mode_lite_subtitle">Yalnızca C++ DSP · yapay zeka ritim modelini atlar · en düşük CPU ve RAM</string>
+    <string name="d_automix_mode_efficient_subtitle">1 yapay zeka iş parçacığı (giriş ve çıkış) · en düşük CPU ve ısı</string>
+    <string name="d_automix_mode_balanced_subtitle">En fazla 2 yapay zeka iş parçacığı (giriş ve çıkış) · önerilen denge</string>
+    <string name="d_automix_mode_performance_subtitle">En fazla 4 yapay zeka iş parçacığı (giriş ve çıkış) · en hızlı analiz</string>
 </resources>

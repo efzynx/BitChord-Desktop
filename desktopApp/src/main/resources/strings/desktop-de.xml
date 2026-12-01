@@ -661,4 +661,9 @@
     <string name="bit_perfect_volume_fixed_short">Fest 100 %</string>
     <string name="bit_perfect_volume_hardware_short">Hardware</string>
     <string name="pipeline_fixed_full">Fest 100 % (0 dB)</string>
+    <string name="d_automix_mode_lite">Leicht (Ohne KI)</string>
+    <string name="d_automix_mode_lite_subtitle">Nur C++-DSP · überspringt KI-Beat-Modell · geringste CPU- &amp; RAM-Last</string>
+    <string name="d_automix_mode_efficient_subtitle">1 KI-Thread (Intro &amp; Outro) · geringste CPU-Last und Wärme</string>
+    <string name="d_automix_mode_balanced_subtitle">Bis zu 2 KI-Threads (Intro &amp; Outro) · empfohlene Balance</string>
+    <string name="d_automix_mode_performance_subtitle">Bis zu 4 KI-Threads (Intro &amp; Outro) · schnellste Analyse</string>
 </resources>

@@ -394,8 +394,14 @@ internal object DesktopBackup {
                     out["audio_quality_wifi"] = MobilePrefValue(type = "string", value = value)
                     out["audio_quality_cellular"] = MobilePrefValue(type = "string", value = value)
                 }
-                "automix_performance" ->
-                    out["automix_performance_mode"] = MobilePrefValue(type = "string", value = value)
+                "automix_performance" -> {
+                    val mobileValue = if (value.equals(DesktopAutomixPerformanceMode.LITE.name, ignoreCase = true)) {
+                        "EFFICIENT"
+                    } else {
+                        value
+                    }
+                    out["automix_performance_mode"] = MobilePrefValue(type = "string", value = mobileValue)
+                }
                 "download_quality" ->
                     out["audio_quality_download"] = MobilePrefValue(type = "string", value = value)
                 "output_precision" ->

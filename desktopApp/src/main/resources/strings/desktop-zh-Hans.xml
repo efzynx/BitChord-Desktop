@@ -661,4 +661,9 @@
     <string name="bit_perfect_volume_fixed_short">固定 100%</string>
     <string name="bit_perfect_volume_hardware_short">硬件</string>
     <string name="pipeline_fixed_full">固定 100% (0 dB)</string>
+    <string name="d_automix_mode_lite">轻量（无 AI）</string>
+    <string name="d_automix_mode_lite_subtitle">仅使用 C++ DSP · 跳过 AI 节拍模型 · 最低 CPU 与内存占用</string>
+    <string name="d_automix_mode_efficient_subtitle">1 个 AI 线程（仅前奏与尾奏）· 最低 CPU 与发热</string>
+    <string name="d_automix_mode_balanced_subtitle">最多 2 个 AI 线程（仅前奏与尾奏）· 推荐平衡</string>
+    <string name="d_automix_mode_performance_subtitle">最多 4 个 AI 线程（仅前奏与尾奏）· 最快分析速度</string>
 </resources>

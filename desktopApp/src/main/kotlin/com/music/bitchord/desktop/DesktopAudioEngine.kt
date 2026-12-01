@@ -1,7 +1,6 @@
 package com.music.bitchord.desktop
 
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.data.settings.AutomixPerformanceMode
 import com.music.bitchord.data.settings.TrackAnalysisState
 import com.music.bitchord.playback.EqCurve
 import com.music.bitchord.playback.TransitionFilter
@@ -319,7 +318,8 @@ class DesktopPlaybackEngine(
     @Volatile internal var skipSilenceEnabled = false
     @Volatile internal var smartVersionAlignmentEnabled = true
     @Volatile internal var activeStream: DesktopStream? = null
-    @Volatile internal var automixPerformance = AutomixPerformanceMode.BALANCED
+    @Volatile internal var automixPerformance = DesktopAutomixPerformanceMode.BALANCED
+        private set
 
     // ---- the surface the application uses -------------------------------
 
@@ -467,9 +467,6 @@ class DesktopPlaybackEngine(
         nextSong = song
         val local = DesktopDownloadManager.savedFile(song)?.toAbsolutePath()?.toString()?.let { DesktopStream(it) }
         nextLocalStream = local
-        if (automixEnabled && !song.isVideoOrigin) {
-            analyzer.request(song, local, song.durationText.durationSeconds())
-        }
         if (local == null && DesktopMusicSources.mayServeFromAddon(song)) {
             DesktopTrackLog.log("'${song.title}' may come from an addon, so it is not read ahead")
             awaitingArm.set(song)
@@ -502,7 +499,7 @@ class DesktopPlaybackEngine(
     }
 
     /** Android's "Automix performance": how much CPU background analysis may use. */
-    fun setAutomixPerformance(mode: AutomixPerformanceMode) {
+    internal fun setAutomixPerformance(mode: DesktopAutomixPerformanceMode) {
         automixPerformance = mode
     }
 
@@ -613,6 +610,10 @@ class DesktopPlaybackEngine(
         internal const val EASE_FALLBACK_SECONDS = 0.5
 
         internal const val ADDON_ARM_LEAD_MS = 15_000L
+
+        /** Wait briefly after playback starts so buffering and UI settle before background analysis runs. */
+        internal const val ANALYSIS_START_DELAY_MS = 4_000L
+        internal const val ANALYSIS_SHORT_TRACK_MS = 12_000L
 
         /** How long a better copy waits for the blend into its track to finish: up to a minute. */
         internal const val BLEND_WAIT_POLLS = 300

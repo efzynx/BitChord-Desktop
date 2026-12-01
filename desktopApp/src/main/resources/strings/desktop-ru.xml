@@ -661,4 +661,9 @@
     <string name="bit_perfect_volume_fixed_short">Фикс. 100%</string>
     <string name="bit_perfect_volume_hardware_short">Аппаратная</string>
     <string name="pipeline_fixed_full">Фикс. 100% (0 dB)</string>
+    <string name="d_automix_mode_lite">Лёгкий (без ИИ)</string>
+    <string name="d_automix_mode_lite_subtitle">Только C++ DSP · без ИИ-модели ритма · минимум нагрузки на CPU и RAM</string>
+    <string name="d_automix_mode_efficient_subtitle">1 поток ИИ (начало и конец) · минимум нагрузки на CPU и нагрева</string>
+    <string name="d_automix_mode_balanced_subtitle">До 2 потоков ИИ (начало и конец) · рекомендуемый баланс</string>
+    <string name="d_automix_mode_performance_subtitle">До 4 потоков ИИ (начало и конец) · самый быстрый анализ</string>
 </resources>

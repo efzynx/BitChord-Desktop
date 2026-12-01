@@ -671,4 +671,9 @@
     <string name="bit_perfect_volume_fixed_short">Tetap 100%</string>
     <string name="bit_perfect_volume_hardware_short">Hardware</string>
     <string name="pipeline_fixed_full">Tetap 100% (0 dB)</string>
+    <string name="d_automix_mode_lite">Ringan (Tanpa AI)</string>
+    <string name="d_automix_mode_lite_subtitle">Hanya DSP C++ · tanpa model AI beat · beban CPU &amp; RAM terendah</string>
+    <string name="d_automix_mode_efficient_subtitle">1 thread AI (awal &amp; akhir) · CPU dan panas paling rendah</string>
+    <string name="d_automix_mode_balanced_subtitle">Hingga 2 thread AI (awal &amp; akhir) · keseimbangan terbaik</string>
+    <string name="d_automix_mode_performance_subtitle">Hingga 4 thread AI (awal &amp; akhir) · analisis tercepat</string>
 </resources>

@@ -64,7 +64,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.music.bitchord.data.settings.AutomixPerformanceMode
 import com.music.bitchord.ui.icons.BitChordIcons
 import java.util.Locale
 import kotlin.math.abs
@@ -878,19 +877,22 @@ internal fun downloadQualityDetail(value: String): String = when (value.uppercas
     else -> "128–160 kbps · smallest download"
 }
 
-internal fun AutomixPerformanceMode.label(): String = when (this) {
-    AutomixPerformanceMode.EFFICIENT -> DesktopStrings["automix_mode_efficient", "Efficient"]
-    AutomixPerformanceMode.BALANCED -> DesktopStrings["automix_mode_balanced", "Balanced"]
-    AutomixPerformanceMode.PERFORMANCE -> DesktopStrings["automix_mode_performance", "Performance"]
+internal fun DesktopAutomixPerformanceMode.label(): String = when (this) {
+    DesktopAutomixPerformanceMode.LITE -> DesktopStrings["d_automix_mode_lite", "Lite (No AI)"]
+    DesktopAutomixPerformanceMode.EFFICIENT -> DesktopStrings["automix_mode_efficient", "Efficient"]
+    DesktopAutomixPerformanceMode.BALANCED -> DesktopStrings["automix_mode_balanced", "Balanced"]
+    DesktopAutomixPerformanceMode.PERFORMANCE -> DesktopStrings["automix_mode_performance", "Performance"]
 }
 
-internal fun AutomixPerformanceMode.detail(): String = when (this) {
-    AutomixPerformanceMode.EFFICIENT ->
-        "1 thread · lowest CPU and battery use · analysis may take longer"
-    AutomixPerformanceMode.BALANCED ->
-        "2 threads · recommended balance of speed and efficiency"
-    AutomixPerformanceMode.PERFORMANCE ->
-        "4 threads · fastest analysis · higher CPU use"
+internal fun DesktopAutomixPerformanceMode.detail(): String = when (this) {
+    DesktopAutomixPerformanceMode.LITE ->
+        DesktopStrings["d_automix_mode_lite_subtitle", "C++ DSP only · skips AI beat model · lowest CPU & RAM"]
+    DesktopAutomixPerformanceMode.EFFICIENT ->
+        DesktopStrings["d_automix_mode_efficient_subtitle", "1 AI thread (intro & outro) · lowest CPU and heat"]
+    DesktopAutomixPerformanceMode.BALANCED ->
+        DesktopStrings["d_automix_mode_balanced_subtitle", "Up to 2 AI threads (intro & outro) · recommended balance"]
+    DesktopAutomixPerformanceMode.PERFORMANCE ->
+        DesktopStrings["d_automix_mode_performance_subtitle", "Up to 4 AI threads (intro & outro) · fastest analysis"]
 }
 
 internal fun phraseBarsLabel(bars: Int): String = when (bars) {

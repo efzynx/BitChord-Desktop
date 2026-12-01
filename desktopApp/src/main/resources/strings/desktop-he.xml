@@ -661,4 +661,9 @@
     <string name="bit_perfect_volume_fixed_short">קבוע 100%</string>
     <string name="bit_perfect_volume_hardware_short">חומרה</string>
     <string name="pipeline_fixed_full">קבוע 100% (0 dB)</string>
+    <string name="d_automix_mode_lite">קל (ללא AI)</string>
+    <string name="d_automix_mode_lite_subtitle">DSP ב-C++ בלבד · מדלג על מודל ה-AI · צריכת CPU ו-RAM הנמוכה ביותר</string>
+    <string name="d_automix_mode_efficient_subtitle">תהליכון AI אחד (פתיחה וסיום) · צריכת CPU וחום נמוכים ביותר</string>
+    <string name="d_automix_mode_balanced_subtitle">עד 2 תהליכוני AI (פתיחה וסיום) · איזון מומלץ</string>
+    <string name="d_automix_mode_performance_subtitle">עד 4 תהליכוני AI (פתיחה וסיום) · ניתוח מהיר ביותר</string>
 </resources>

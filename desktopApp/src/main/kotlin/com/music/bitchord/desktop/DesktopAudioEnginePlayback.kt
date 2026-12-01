@@ -673,7 +673,7 @@ internal fun DesktopPlaybackEngine.publishPosition(track: DesktopPlaybackEngine.
     // Taken with the reading, here on the audio thread: see DesktopPlaybackState.
     val sampledAt = System.nanoTime()
     if (_state.value.song?.videoId != track.song.videoId) return
-    requestAnalysisAround(track)
+    requestAnalysisAround(track, positionMs)
     val status = analysisStatus(track)
     // Published when the clock moves *or* when Automix's answer does.
     val moved = _state.value.positionMs / 250 != positionMs / 250

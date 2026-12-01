@@ -661,4 +661,9 @@
     <string name="bit_perfect_volume_fixed_short">स्थिर 100%</string>
     <string name="bit_perfect_volume_hardware_short">हार्डवेयर</string>
     <string name="pipeline_fixed_full">स्थिर 100% (0 dB)</string>
+    <string name="d_automix_mode_lite">लाइट (बिना AI)</string>
+    <string name="d_automix_mode_lite_subtitle">केवल C++ DSP · AI बीट मॉडल छोड़ता है · सबसे कम CPU और RAM उपयोग</string>
+    <string name="d_automix_mode_efficient_subtitle">1 AI थ्रेड (शुरुआत और अंत) · सबसे कम CPU और गर्मी</string>
+    <string name="d_automix_mode_balanced_subtitle">अधिकतम 2 AI थ्रेड (शुरुआत और अंत) · अनुशंसित संतुलन</string>
+    <string name="d_automix_mode_performance_subtitle">अधिकतम 4 AI थ्रेड (शुरुआत और अंत) · सबसे तेज़ विश्लेषण</string>
 </resources>

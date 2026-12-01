@@ -673,4 +673,9 @@
     <string name="bit_perfect_volume_fixed_short">Fixed 100%</string>
     <string name="bit_perfect_volume_hardware_short">Hardware</string>
     <string name="pipeline_fixed_full">Fixed 100% (0 dB)</string>
+    <string name="d_automix_mode_lite">Lite (No AI)</string>
+    <string name="d_automix_mode_lite_subtitle">C++ DSP only · skips AI beat model · lowest CPU &amp; RAM</string>
+    <string name="d_automix_mode_efficient_subtitle">1 AI thread (intro &amp; outro) · lowest CPU and heat</string>
+    <string name="d_automix_mode_balanced_subtitle">Up to 2 AI threads (intro &amp; outro) · recommended balance</string>
+    <string name="d_automix_mode_performance_subtitle">Up to 4 AI threads (intro &amp; outro) · fastest analysis</string>
 </resources>

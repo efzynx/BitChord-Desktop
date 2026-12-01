@@ -661,4 +661,9 @@
     <string name="bit_perfect_volume_fixed_short">Stała 100%</string>
     <string name="bit_perfect_volume_hardware_short">Sprzęt</string>
     <string name="pipeline_fixed_full">Stała 100% (0 dB)</string>
+    <string name="d_automix_mode_lite">Lekki (Bez AI)</string>
+    <string name="d_automix_mode_lite_subtitle">Tylko DSP C++ · pomija model rytmu AI · najniższe użycie CPU i RAM</string>
+    <string name="d_automix_mode_efficient_subtitle">1 wątek AI (wstęp i zakończenie) · najniższe użycie CPU i ciepła</string>
+    <string name="d_automix_mode_balanced_subtitle">Do 2 wątków AI (wstęp i zakończenie) · zalecana równowaga</string>
+    <string name="d_automix_mode_performance_subtitle">Do 4 wątków AI (wstęp i zakończenie) · najszybsza analiza</string>
 </resources>
