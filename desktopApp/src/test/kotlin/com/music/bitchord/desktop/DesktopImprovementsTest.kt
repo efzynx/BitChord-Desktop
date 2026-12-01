@@ -253,18 +253,24 @@ class DesktopImprovementsTest {
     }
 
     @Test
-    fun `DesktopJvmMemoryProfile includes string deduplication, soft-ref tuning, and CDS flags`() {
+    fun `DesktopJvmMemoryProfile includes low-pause GC and CDS flags without periodic GC thrashing`() {
         for (profile in listOf(
             DesktopJvmMemoryProfile.COMPACT,
             DesktopJvmMemoryProfile.BALANCED,
             DesktopJvmMemoryProfile.HIGH_CAPACITY,
         )) {
-            assertTrue("-XX:+UseStringDeduplication" in profile.jvmFlags, "${profile.name} missing UseStringDeduplication")
-            assertTrue("-XX:SoftRefLRUPolicyMSPerMB=250" in profile.jvmFlags, "${profile.name} missing SoftRefLRUPolicyMSPerMB")
+            assertTrue("-XX:+UseG1GC" in profile.jvmFlags, "${profile.name} missing UseG1GC")
+            assertTrue("-XX:MaxGCPauseMillis=25" in profile.jvmFlags, "${profile.name} missing MaxGCPauseMillis")
             assertTrue("-Xshare:auto" in profile.jvmFlags, "${profile.name} missing -Xshare:auto")
+            assertFalse("-XX:+UseStringDeduplication" in profile.jvmFlags, "${profile.name} should not enable UseStringDeduplication")
+            assertFalse(
+                profile.jvmFlags.any { it.startsWith("-XX:G1PeriodicGCInterval=") },
+                "${profile.name} should not force periodic GC intervals",
+            )
         }
+        assertTrue("-Xmx768m" in DesktopJvmMemoryProfile.BALANCED.jvmFlags)
         assertTrue("-Xshare:auto" in DesktopJvmMemoryProfile.LOW_LATENCY.jvmFlags)
-        assertTrue("-XX:SoftRefLRUPolicyMSPerMB=250" in DesktopJvmMemoryProfile.LOW_LATENCY.jvmFlags)
+        assertFalse("-XX:SoftRefLRUPolicyMSPerMB=250" in DesktopJvmMemoryProfile.LOW_LATENCY.jvmFlags)
 
         DesktopDisplayPerformance.applyFramePacing(enabled = true, refreshRate = 120)
         assertEquals("true", System.getProperty("skiko.vsync.enabled"))

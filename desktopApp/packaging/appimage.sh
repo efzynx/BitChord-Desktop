@@ -20,7 +20,7 @@ APPDIR="$STAGE/BitChord.AppDir"
 mkdir -p "$APPDIR/usr"
 cp -a "$APP_DIR_SRC/." "$APPDIR/usr/"
 if [ -f "$APPDIR/usr/lib/app/BitChord.cfg" ]; then
-    grep -Ev '^java-options=(-Xms|-Xmx|-XX:\+UseG1GC|-XX:\+UseStringDeduplication|-XX:G1PeriodicGC|-XX:SoftRefLRUPolicyMSPerMB|-Xshare:)' "$APPDIR/usr/lib/app/BitChord.cfg" > "$APPDIR/usr/lib/app/BitChord.cfg.tmp"
+    grep -Ev '^java-options=(-Xms|-Xmx|-XX:\+UseG1GC|-XX:\+UseStringDeduplication|-XX:G1PeriodicGC|-XX:MaxGCPauseMillis|-XX:SoftRefLRUPolicyMSPerMB|-Xshare:)' "$APPDIR/usr/lib/app/BitChord.cfg" > "$APPDIR/usr/lib/app/BitChord.cfg.tmp"
     mv "$APPDIR/usr/lib/app/BitChord.cfg.tmp" "$APPDIR/usr/lib/app/BitChord.cfg"
 fi
 if [ -f "$ROOT/backend/party-server" ]; then
@@ -34,7 +34,7 @@ cat > "$APPDIR/AppRun" <<'APPRUN'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
 PROFILE_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/bitchord/jvm-profile.flags"
-DEFAULT_JVM_FLAGS="-Xms64m -Xmx512m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:G1PeriodicGCInterval=10000 -XX:G1PeriodicGCSystemLoadThreshold=0 -XX:SoftRefLRUPolicyMSPerMB=250 -Xshare:auto"
+DEFAULT_JVM_FLAGS="-Xms64m -Xmx768m -XX:+UseG1GC -XX:MaxGCPauseMillis=25 -Xshare:auto"
 JVM_PROFILE_FLAGS="$DEFAULT_JVM_FLAGS"
 if [ -f "$PROFILE_FILE" ]; then
     CUSTOM_FLAGS="$(cat "$PROFILE_FILE" 2>/dev/null || true)"

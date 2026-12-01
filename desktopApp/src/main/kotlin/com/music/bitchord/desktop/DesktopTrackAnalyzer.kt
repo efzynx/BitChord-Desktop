@@ -130,7 +130,7 @@ internal class DesktopTrackAnalyzer(
                 // Android's rule: the lowest rung yields to playback rather than competing for a
                 // core, and the thread count stays the speed knob for the other two.
                 Thread.currentThread().priority =
-                    if (performance().yieldsToPlayback) Thread.MIN_PRIORITY else Thread.NORM_PRIORITY
+                    if (performance() != AutomixPerformanceMode.PERFORMANCE) Thread.MIN_PRIORITY else Thread.NORM_PRIORITY
                 val analysis = runCatching {
                     val source = local ?: youTubeOpus(song) ?: return@runCatching null
                     analyse(trackId, source, durationSeconds)
@@ -183,14 +183,18 @@ internal class DesktopTrackAnalyzer(
         stream: DesktopStream,
         durationSeconds: Double,
     ): TrackAnalysis? {
-        val features = decode(stream, TrackFeatures.sampleRate)
-            ?.let { TrackFeatures.analyze(it, durationSeconds) }
+        val melRate = MelSpectrogram.sampleRate
+        val featureRate = TrackFeatures.sampleRate
+        // Decode once at the model's 22.05 kHz rate and downsample cleanly for structural features,
+        // avoiding a duplicate full-track FFmpeg open + decode pass.
+        val melSamples = decode(stream, melRate) ?: return null
+        if (stopped()) return null
+
+        val features = analyzeStructure(stream, melSamples, melRate, featureRate, durationSeconds)
             ?: return null
 
         if (stopped()) return null
-        // The model runs at its own rate, so it gets its own decode rather than a resample of the
-        // analyser's.
-        val grid = decode(stream, MelSpectrogram.sampleRate)?.let { beats.track(it) }
+        val grid = beats.track(melSamples)
 
         return TrackAnalysis(
             status = TrackAnalysis.STATUS_READY,
@@ -220,6 +224,21 @@ internal class DesktopTrackAnalyzer(
             vocalActivityMask = features.vocalActivityMask,
             vocalProbability = features.vocalProbability,
         )
+    }
+
+    private fun analyzeStructure(
+        stream: DesktopStream,
+        melSamples: FloatArray,
+        melRate: Double,
+        featureRate: Double,
+        durationSeconds: Double,
+    ): TrackFeatures.Features? {
+        val featureSamples = if (kotlin.math.abs(melRate - featureRate) < 1.0) {
+            melSamples
+        } else {
+            TrackFeatures.resample(melSamples, melRate, featureRate) ?: decode(stream, featureRate)
+        }
+        return featureSamples?.let { TrackFeatures.analyze(it, durationSeconds) }
     }
 
     /** The whole track as mono float at [rate]. */
@@ -281,7 +300,7 @@ internal class DesktopTrackAnalyzer(
         const val MAX_SAMPLES = 20 * 60 * 11_025
 
         /** Stack for the analysis thread. */
-        const val ANALYSIS_STACK_BYTES = 64L * 1024 * 1024
+        const val ANALYSIS_STACK_BYTES = 8L * 1024 * 1024
     }
 }
 

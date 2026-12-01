@@ -25,6 +25,8 @@ import java.awt.Rectangle
 import java.awt.Toolkit
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 import org.jetbrains.compose.resources.painterResource
@@ -116,10 +118,7 @@ private fun desktopMain() = application {
     Window(
         onCloseRequest = {
             if (DesktopWindowVisibility.onCloseRequest()) {
-                DesktopListeningStats.flush()
-                DesktopPersistence.flushPending()
-                DesktopSingleInstance.release()
-                exitApplication()
+                DesktopAppLifecycle.quit()
             }
         },
         visible = visible,
@@ -210,10 +209,7 @@ private fun desktopMain() = application {
                 // process alive exactly as it did before.
                 close = {
                     if (DesktopWindowVisibility.onCloseRequest()) {
-                        DesktopListeningStats.flush()
-                        DesktopPersistence.flushPending()
-                        DesktopSingleInstance.release()
-                        exitApplication()
+                        DesktopAppLifecycle.quit()
                     }
                 },
             )
@@ -226,6 +222,48 @@ private fun desktopMain() = application {
         }
     }
     DesktopMiniPlayerWindowHost()
+}
+
+/** Coordinates an immediate, clean shutdown from both window-close and system tray Quit. */
+internal object DesktopAppLifecycle {
+    private val quitting = AtomicBoolean(false)
+    @Volatile
+    private var cleanupHook: (() -> Unit)? = null
+
+    fun bindCleanup(block: () -> Unit) {
+        cleanupHook = block
+    }
+
+    fun unbindCleanup() {
+        cleanupHook = null
+    }
+
+    fun quit() {
+        if (!quitting.compareAndSet(false, true)) return
+        runCatching { DesktopMiniPlayer.close() }
+        runCatching { DesktopWindowVisibility.hide() }
+
+        // Failsafe in case a native FFmpeg read or HTTP shutdown hook hangs beyond the budget.
+        thread(isDaemon = true, name = "BitChord-Quit-Watchdog") {
+            try {
+                Thread.sleep(FORCE_EXIT_TIMEOUT_MS)
+            } catch (_: InterruptedException) {
+                return@thread
+            }
+            Runtime.getRuntime().halt(0)
+        }
+
+        thread(isDaemon = false, name = "BitChord-Quit") {
+            runCatching { DesktopSingleInstance.release() }
+            runCatching { cleanupHook?.invoke() }
+            runCatching { DesktopListeningStats.flush() }
+            runCatching { DesktopPersistence.flushPending() }
+            runCatching { DesktopPoTokenWebView.shutdownFxIfStarted() }
+            exitProcess(0)
+        }
+    }
+
+    private const val FORCE_EXIT_TIMEOUT_MS = 2_500L
 }
 
 private const val MIN_WINDOW_WIDTH_DP = 900.0

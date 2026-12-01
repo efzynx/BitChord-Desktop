@@ -386,6 +386,8 @@ class DesktopPoTokenWebView private constructor(
 
         private const val IDLE_DISPOSE_MS = 5L * 60L * 1000L
 
+        private val fxStarted = AtomicBoolean(false)
+
         /** Whether JavaFX could be started in this process; checked once. */
         val available: Boolean by lazy { startFx() }
 
@@ -430,9 +432,17 @@ class DesktopPoTokenWebView private constructor(
             }
             Platform.setImplicitExit(false)
             started.await()
+            fxStarted.set(true)
             true
         }.onFailure { TrackLog.w(TAG, "JavaFX unavailable, no PoTokens on this desktop: ${it.message}") }
             .getOrDefault(false)
+
+        /** Shuts down JavaFX if it was started, so non-daemon FX threads never delay exit. */
+        fun shutdownFxIfStarted() {
+            if (fxStarted.compareAndSet(true, false)) {
+                runCatching { Platform.exit() }
+            }
+        }
 
         private fun runOnFx(block: () -> Unit) {
             if (Platform.isFxApplicationThread()) block() else Platform.runLater(block)

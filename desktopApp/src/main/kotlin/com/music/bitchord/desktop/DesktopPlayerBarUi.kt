@@ -45,6 +45,7 @@ import com.music.bitchord.data.model.QueueEntryIdentity
 import com.music.bitchord.data.model.SearchHistoryEntity
 import com.music.bitchord.ui.player.QueueBulkAction
 import com.music.bitchord.ui.LocalPullToRefreshEnabled
+import com.music.bitchord.ui.LocalUiAnimationsActive
 import com.music.bitchord.data.AppleArtistPhotos
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.model.ArtistRef
@@ -402,6 +403,23 @@ import kotlinx.coroutines.yield
 import org.jetbrains.compose.resources.Font as composeFont
 import org.jetbrains.compose.resources.painterResource
 
+
+@Composable
+internal fun Modifier.desktopMarquee(
+    enabled: Boolean = LocalUiAnimationsActive.current,
+    initialDelayMillis: Int = 2500,
+    repeatDelayMillis: Int = 3000,
+    velocityDp: Float = 28f,
+): Modifier = if (enabled) {
+    basicMarquee(
+        iterations = Int.MAX_VALUE,
+        initialDelayMillis = initialDelayMillis,
+        repeatDelayMillis = repeatDelayMillis,
+        velocity = velocityDp.dp,
+    )
+} else {
+    this
+}
 
 @Composable
 internal fun HoverableLinkText(
@@ -1000,22 +1018,22 @@ internal fun DesktopAppleMusicBottomBar(
                                     lineHeight = 13.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.basicMarquee(
-                                        iterations = Int.MAX_VALUE,
-                                        initialDelayMillis = 2000,
-                                        repeatDelayMillis = 1500,
-                                        velocity = 30.dp,
+                                    modifier = Modifier.desktopMarquee(
+                                        enabled = LocalUiAnimationsActive.current && isPlaying,
+                                        initialDelayMillis = 2500,
+                                        repeatDelayMillis = 3000,
+                                        velocityDp = 30f,
                                     ),
                                 )
                                 Spacer(Modifier.height(0.5.dp))
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
-                                        .basicMarquee(
-                                            iterations = Int.MAX_VALUE,
-                                            initialDelayMillis = 2000,
-                                            repeatDelayMillis = 1500,
-                                            velocity = 30.dp,
+                                        .desktopMarquee(
+                                            enabled = LocalUiAnimationsActive.current && isPlaying,
+                                            initialDelayMillis = 2500,
+                                            repeatDelayMillis = 3000,
+                                            velocityDp = 30f,
                                         )
                                         .clipToBounds(),
                                 ) {

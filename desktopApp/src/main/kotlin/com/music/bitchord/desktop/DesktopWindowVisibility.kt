@@ -89,11 +89,16 @@ internal object DesktopWindowVisibility {
     fun hide() {
         DesktopWindowMode.exit()
         _visible.value = false
-        EventQueue.invokeLater {
+        val hideNow = {
             val win = windowRef?.get()
             if (win != null && win.isVisible) {
                 win.isVisible = false
             }
+        }
+        if (EventQueue.isDispatchThread()) {
+            hideNow()
+        } else {
+            EventQueue.invokeLater(hideNow)
         }
         DesktopTrackLog.log("window hidden to background; playback continues")
     }

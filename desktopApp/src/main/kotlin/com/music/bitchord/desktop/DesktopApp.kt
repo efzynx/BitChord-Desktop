@@ -2761,12 +2761,7 @@ fun BitChordDesktopApp() {
                 openSettings()
             },
             onQuit = {
-                // Native work first: the audio thread and the media controls are inside FFmpeg,
-                // WASAPI and WinRT, and exitProcess would unload those libraries under them.
-                DesktopSingleInstance.release()
-                playbackEngine.shutdown()
-                DesktopWindowsMedia.stop()
-                exitProcess(0)
+                DesktopAppLifecycle.quit()
             },
         )
         DesktopSingleInstance.bindUiActions(
@@ -2792,6 +2787,12 @@ fun BitChordDesktopApp() {
         trayFallbackSongFlow.value = selectedSong
     }
     DisposableEffect(playbackEngine, mprisController, tray) {
+        DesktopAppLifecycle.bindCleanup {
+            runCatching { tray.stop() }
+            runCatching { mprisController.stop() }
+            runCatching { playbackEngine.shutdown(timeoutMs = 450) }
+            runCatching { DesktopWindowsMedia.stop() }
+        }
         val syncSupervisor = SupervisorJob()
         val syncScope = CoroutineScope(syncSupervisor + Dispatchers.Default)
         syncScope.launch {
@@ -2857,6 +2858,7 @@ fun BitChordDesktopApp() {
             }
         }
         onDispose {
+            DesktopAppLifecycle.unbindCleanup()
             syncSupervisor.cancel()
         }
     }

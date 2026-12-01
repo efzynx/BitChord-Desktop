@@ -1,8 +1,6 @@
 package com.music.bitchord.desktop
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -345,7 +343,6 @@ internal fun DesktopMiniPlayerWindowHost() {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DesktopMiniPlayerCard(
     snapshot: DesktopMiniPlayerSnapshot,
@@ -361,6 +358,8 @@ private fun DesktopMiniPlayerCard(
     onSeek: (Float) -> Unit,
 ) {
     val palette = LocalDesktopPalette.current
+    val reduceAnimation by DesktopAppearanceSettings.reduceAnimation.collectAsState()
+    val marqueeEnabled = !reduceAnimation && snapshot.isPlaying
     val song = snapshot.song
     val shape = RoundedCornerShape(18.dp)
     val baseBg = if (palette.isDark) Color(0xFF15161B).copy(alpha = 0.94f) else Color(0xFFF6F7FA).copy(alpha = 0.95f)
@@ -442,11 +441,11 @@ private fun DesktopMiniPlayerCard(
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.basicMarquee(
-                            iterations = Int.MAX_VALUE,
-                            initialDelayMillis = 1500,
-                            repeatDelayMillis = 1500,
-                            velocity = 28.dp,
+                        modifier = Modifier.desktopMarquee(
+                            enabled = marqueeEnabled,
+                            initialDelayMillis = 2000,
+                            repeatDelayMillis = 2500,
+                            velocityDp = 28f,
                         ),
                     )
                     Text(
@@ -455,11 +454,11 @@ private fun DesktopMiniPlayerCard(
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.basicMarquee(
-                            iterations = Int.MAX_VALUE,
-                            initialDelayMillis = 1500,
-                            repeatDelayMillis = 1500,
-                            velocity = 28.dp,
+                        modifier = Modifier.desktopMarquee(
+                            enabled = marqueeEnabled,
+                            initialDelayMillis = 2000,
+                            repeatDelayMillis = 2500,
+                            velocityDp = 28f,
                         ),
                     )
                 }
@@ -524,11 +523,11 @@ private fun DesktopMiniPlayerCard(
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.basicMarquee(
-                            iterations = Int.MAX_VALUE,
-                            initialDelayMillis = 1200,
-                            repeatDelayMillis = 1200,
-                            velocity = 28.dp,
+                        modifier = Modifier.desktopMarquee(
+                            enabled = marqueeEnabled,
+                            initialDelayMillis = 1500,
+                            repeatDelayMillis = 2000,
+                            velocityDp = 28f,
                         ),
                     )
                 } else if (song != null) {

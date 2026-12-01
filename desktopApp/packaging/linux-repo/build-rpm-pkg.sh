@@ -33,7 +33,7 @@ mkdir -p "$WORK"/{BUILD,RPMS,SOURCES,SPECS,SRPMS,STAGE/opt/bitchord,STAGE/usr/bi
 cp -a "$APP_DIR_SRC/." "$WORK/STAGE/opt/bitchord/"
 CFG_FILE="$WORK/STAGE/opt/bitchord/lib/app/BitChord.cfg"
 if [ -f "$CFG_FILE" ]; then
-    grep -Ev '^java-options=(-Xms|-Xmx|-XX:\+UseG1GC|-XX:\+UseStringDeduplication|-XX:G1PeriodicGC|-XX:SoftRefLRUPolicyMSPerMB|-Xshare:)' "$CFG_FILE" > "${CFG_FILE}.tmp"
+    grep -Ev '^java-options=(-Xms|-Xmx|-XX:\+UseG1GC|-XX:\+UseStringDeduplication|-XX:G1PeriodicGC|-XX:MaxGCPauseMillis|-XX:SoftRefLRUPolicyMSPerMB|-Xshare:)' "$CFG_FILE" > "${CFG_FILE}.tmp"
     mv "${CFG_FILE}.tmp" "$CFG_FILE"
 fi
 if [ -f "$ROOT/backend/party-server" ]; then
@@ -49,7 +49,7 @@ fi
 cat > "$WORK/STAGE/usr/bin/bitchord" <<'WRAPPER'
 #!/bin/sh
 PROFILE_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/bitchord/jvm-profile.flags"
-DEFAULT_JVM_FLAGS="-Xms64m -Xmx512m -XX:+UseG1GC -XX:+UseStringDeduplication -XX:G1PeriodicGCInterval=10000 -XX:G1PeriodicGCSystemLoadThreshold=0 -XX:SoftRefLRUPolicyMSPerMB=250 -Xshare:auto"
+DEFAULT_JVM_FLAGS="-Xms64m -Xmx768m -XX:+UseG1GC -XX:MaxGCPauseMillis=25 -Xshare:auto"
 JVM_PROFILE_FLAGS="$DEFAULT_JVM_FLAGS"
 if [ -f "$PROFILE_FILE" ]; then
     CUSTOM_FLAGS="$(cat "$PROFILE_FILE" 2>/dev/null || true)"
