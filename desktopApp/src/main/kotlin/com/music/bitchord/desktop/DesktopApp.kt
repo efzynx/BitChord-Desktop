@@ -530,6 +530,11 @@ fun BitChordDesktopApp() {
     var replayPeriod by remember { mutableStateOf(DesktopReplayPeriod.ALL_TIME) }
     val replayHolder = remember { DesktopAccounts.active()?.name.orEmpty() }
     var replaySummary by remember { mutableStateOf(DesktopListeningStats.summary()) }
+    var replayYearData by remember {
+        mutableStateOf(
+            DesktopListeningStats.year(DesktopReplayYear.yearShown() ?: java.time.LocalDate.now().year),
+        )
+    }
     var replayGenres by remember { mutableStateOf(persistence.boolean("replay_genres", true)) }
     var statsCountedSongs by remember { mutableStateOf<Set<String>>(emptySet()) }
     var playlistTarget by remember { mutableStateOf<Song?>(null) }
@@ -2060,7 +2065,9 @@ fun BitChordDesktopApp() {
         }
     }
     LaunchedEffect(statsRevision) {
+        val storyYear = DesktopReplayYear.yearShown() ?: java.time.LocalDate.now().year
         replaySummary = withContext(Dispatchers.IO) { DesktopListeningStats.summary(replayPeriod) }
+        replayYearData = withContext(Dispatchers.IO) { DesktopListeningStats.year(storyYear) }
     }
     DisposableEffect(playbackEngine) {
         onDispose { playbackEngine.release() }
@@ -2313,6 +2320,8 @@ fun BitChordDesktopApp() {
         search()
     }
 
+    var homeAutoRefreshCount by remember { mutableStateOf(0) }
+
     fun selectDestination(next: DesktopDestination) {
         if (next == DesktopDestination.LIBRARY && libraryStale) {
             libraryStale = false
@@ -2328,6 +2337,7 @@ fun BitChordDesktopApp() {
         if (next == DesktopDestination.SEARCH) searchFocusRequested = true
         if (next == DesktopDestination.LISTEN_NOW) {
             navHistory.clear()
+            homeAutoRefreshCount++
         }
         destination = next
     }
@@ -2863,6 +2873,12 @@ fun BitChordDesktopApp() {
             delay(1_500L)
             withContext(Dispatchers.IO) { DesktopDownloadManager.prefetchArtworkForDownloads(onDisk) }
         }
+    }
+
+    LaunchedEffect(homeAutoRefreshCount) {
+        if (homeAutoRefreshCount == 0) return@LaunchedEffect
+        homeListState.scrollToItem(0)
+        loadHome()
     }
 
     // The feed is the account's: signing in, out or across to another channel is a different Home,
@@ -3657,7 +3673,8 @@ fun BitChordDesktopApp() {
                 overlays.lastfmLogin ||
                 overlays.listenBrainzToken ||
                 overlays.discordToken ||
-                overlays.signIn
+                overlays.signIn ||
+                overlays.replayYearStory != null
             val isTypingContext = isDialogTypingContext || DesktopKeyboardShortcuts.isTextInputFocused()
             when {
                 // Media keys from keyboard / OS
@@ -3785,6 +3802,10 @@ fun BitChordDesktopApp() {
                         overlays.accounts = false
                         true
                     }
+                    overlays.replayYearStory != null -> {
+                        overlays.replayYearStory = null
+                        true
+                    }
                     overlays.signIn -> {
                         overlays.signIn = false
                         true
@@ -3860,6 +3881,10 @@ fun BitChordDesktopApp() {
                 modifier = Modifier,
                 topBar = {},
                 sidebar = { compact ->
+                    val replayYearBadge = DesktopReplayYear.badgeFor(
+                        data = replayYearData,
+                        onOpen = { targetYear -> overlays.replayYearStory = targetYear },
+                    )
                     DesktopSidebar(
                         compact = compact,
                         minimized = compact || sidebarMinimized,
@@ -3906,13 +3931,13 @@ fun BitChordDesktopApp() {
                                 overlays.settingsPage == null &&
                                 !overlays.replay),
                         onBack = ::goBack,
-                        onRefresh = ::refreshCurrentPage,
                         accountAvatar = activeAccount?.profiles?.firstOrNull { it.profileId == activeProfileId }?.avatar?.takeIf { it.isNotBlank() }
                             ?: activeAccount?.avatar?.takeIf { it.isNotBlank() }
                             ?: activeAccount?.profiles?.firstOrNull()?.avatar?.takeIf { it.isNotBlank() },
                         accountName = activeAccount?.profiles?.firstOrNull { it.profileId == activeProfileId }?.name?.takeIf { it.isNotBlank() }
                             ?: activeAccount?.name?.takeIf { it.isNotBlank() },
                         onOpenAccounts = { DesktopTrackLog.log("accounts: opening the switcher"); overlays.accounts = true },
+                        replayYear = replayYearBadge,
                     )
                 },
                 bottomBar = { _ ->
@@ -4549,6 +4574,23 @@ fun BitChordDesktopApp() {
                             onDismiss = { overlays.spectrumTarget = null },
                         )
                     }
+                    overlays.replayYearStory?.let { targetYear ->
+                        val storyData = remember(targetYear, replayYearData) {
+                            if (replayYearData.year == targetYear) {
+                                replayYearData
+                            } else {
+                                DesktopListeningStats.year(targetYear)
+                            }
+                        }
+                        DesktopReplayYearStoryOverlay(
+                            yearData = storyData,
+                            holder = replayHolder,
+                            isMainPlaying = playback.isPlaying,
+                            onPauseMain = ::pauseFromUser,
+                            onResumeMain = ::playFromUser,
+                            onDismiss = { overlays.replayYearStory = null },
+                        )
+                    }
                     val readyUpdateForModal = (autoUpdateState as? DesktopAutoUpdateState.ReadyToApply)
                         ?.takeIf { ready ->
                             ready.version != dismissedReadyUpdateVersion &&
@@ -5131,6 +5173,8 @@ fun BitChordDesktopApp() {
                             summary = replaySummary,
                             period = replayPeriod,
                             holder = replayHolder,
+                            yearData = replayYearData,
+                            onOpenYearStory = { overlays.replayYearStory = it },
                             onPeriodChange = { replayPeriod = it },
                             onPlaySong = { playSong(it) },
                             onOpenArtist = ::openArtistByName,
@@ -5264,7 +5308,8 @@ fun BitChordDesktopApp() {
                             onRefresh = ::loadHome,
                             pullState = rememberPullToRefreshState(),
                             contentPadding = sharedPagePadding,
-                            title = null,
+                            title = DesktopStrings["home", "Home"],
+                            showWordmark = false,
                             signedIn = youtubeSignedIn,
                             onSignIn = { overlays.accounts = true },
                             onItemLongPress = { item -> if (item.videoId != null) openMenu(item.toSong()) },
@@ -5297,7 +5342,7 @@ fun BitChordDesktopApp() {
                             artworkMotion = !reduceAnimation,
                         )
                         DesktopDestination.RADIO -> MixesScreen(
-                            title = null,
+                            title = DesktopStrings["radio", "Radio"],
                             state = mixesState,
                             signedIn = youtubeSignedIn,
                             listState = mixesListState,
@@ -5325,9 +5370,10 @@ fun BitChordDesktopApp() {
                             onRefresh = { exploreReloads++ },
                             pullState = rememberPullToRefreshState(),
                             contentPadding = sharedPagePadding,
-                            showTitle = false,
+                            showTitle = true,
                         )
                         DesktopDestination.SEARCH -> SearchScreen(
+                            title = DesktopStrings["search", "Search"],
                             query = query,
                             onQueryChange = ::editQuery,
                             filter = searchFilter,
@@ -5459,7 +5505,7 @@ fun BitChordDesktopApp() {
                             contentPadding = sharedPagePadding,
                             links = libraryLinks,
                             deviceItems = libraryDeviceItems,
-                            showTitle = false,
+                            showTitle = true,
                         )
                         DesktopDestination.HISTORY -> {
                             val historySource = DesktopQueueSource(

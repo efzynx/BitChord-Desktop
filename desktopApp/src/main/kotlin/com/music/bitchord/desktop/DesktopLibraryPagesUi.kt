@@ -426,10 +426,11 @@ internal fun resolveHeroIconInk(isDark: Boolean): Color =
     if (isDark) Color.White else Color(0xFF0A0A0C)
 
 /**
- * Mobile-inspired centered hero header used for top-level personal libraries (Local Music,
- * Downloads, History): a prominent rounded icon card, centered heading + subtitle, and large
- * Shuffle + Play/Pause pills underneath.
+ * Desktop frosted-mesh compact hero banner used for top-level personal libraries (Local Music,
+ * Downloads, History): a translucent ambient mesh card with a compact icon badge, left-aligned
+ * title + metadata summary chips, and Shuffle + Play/Pause pills on the right.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DesktopSectionHeroHeader(
     heroKey: String,
@@ -442,160 +443,228 @@ internal fun DesktopSectionHeroHeader(
     onShuffle: () -> Unit,
     onPlayPause: () -> Unit,
     modifier: Modifier = Modifier,
+    summaryChips: List<String> = emptyList(),
 ) {
     val isDark = DesktopIsDark
     val themedColors = resolveHeroColors(gradientColors, isDark)
-    val shape = RoundedCornerShape(24.dp)
+    val cardShape = RoundedCornerShape(20.dp)
+    val iconShape = RoundedCornerShape(16.dp)
     val palette = remember(heroKey, themedColors) { MeshPalette(themedColors) }
-    val borderColor = if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.10f)
-    val shadowAlpha = if (isDark) 0.50f else 0.24f
-    Column(
+    val cardBorder = if (isDark) {
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.06f)))
+    } else {
+        Brush.verticalGradient(listOf(DesktopInk.copy(alpha = 0.11f), DesktopInk.copy(alpha = 0.05f)))
+    }
+    val iconBorder = if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.10f)
+    val cardFill = if (isDark) {
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.085f), Color.White.copy(alpha = 0.035f)))
+    } else {
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.80f), Color.White.copy(alpha = 0.62f)))
+    }
+    val accentGlow = themedColors.last().copy(alpha = if (isDark) 0.18f else 0.12f)
+    val liquidGlassHero by DesktopAppearanceSettings.liquidGlass.collectAsState()
+    val reduceBlurHero by DesktopAppearanceSettings.reduceDynamicBlur.collectAsState()
+    val glassHeroSurface = liquidGlassHero && DesktopPlatform.supportsLiquidGlass && !reduceBlurHero
+
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 14.dp, bottom = 22.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(164.dp)
-                .shadow(
-                    elevation = 20.dp,
-                    shape = shape,
-                    ambientColor = themedColors.first().copy(alpha = shadowAlpha),
-                    spotColor = themedColors.last().copy(alpha = shadowAlpha * 0.9f),
-                )
-                .clip(shape)
-                .border(1.dp, borderColor, shape),
-            contentAlignment = Alignment.Center,
-        ) {
-            CompositionLocalProvider(com.music.bitchord.ui.player.LocalPlayerLightTheme provides !isDark) {
-                MeshGradientBackground(
-                    palette = palette,
-                    trackKey = heroKey,
-                    blurRadius = 32.dp,
-                    continuous = false,
-                    animated = true,
-                    modifier = Modifier.fillMaxSize(),
+            .padding(top = 8.dp, bottom = 12.dp)
+            .clip(cardShape)
+            .background(cardFill)
+            .drawBehind {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(accentGlow, Color.Transparent),
+                        center = Offset(72.dp.toPx(), size.height * 0.5f),
+                        radius = size.height * 2.4f,
+                    ),
                 )
             }
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = resolveHeroIconInk(isDark),
-                modifier = Modifier.size(66.dp),
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Bold,
-            color = DesktopInk,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (subtitle.isNotBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = DesktopSecondary,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (showActions) {
-            Spacer(Modifier.height(18.dp))
-            Row(
-                modifier = Modifier.widthIn(max = 380.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            .border(0.85.dp, cardBorder, cardShape),
+    ) {
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            val compactLayout = maxWidth < 560.dp
+            val actionsBlock: @Composable () -> Unit = {
                 val shuffleInteraction = remember { MutableInteractionSource() }
-                val liquidGlassHero by DesktopAppearanceSettings.liquidGlass.collectAsState()
-                val reduceBlurHero by DesktopAppearanceSettings.reduceDynamicBlur.collectAsState()
-                val glassHeroSurface = liquidGlassHero && DesktopPlatform.supportsLiquidGlass && !reduceBlurHero
-                val isDarkHero = DesktopIsDark
-                val inkHero = DesktopInk
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(46.dp)
-                        .desktopGlassPress(CircleShape, interactionSource = shuffleInteraction, pressScale = 0.96f)
-                        .clip(CircleShape)
-                        .then(
-                            if (glassHeroSurface) {
-                                Modifier
-                                    .background(
-                                        Brush.verticalGradient(
-                                            if (isDarkHero) {
-                                                listOf(
-                                                    Color.White.copy(alpha = 0.19f),
-                                                    Color.White.copy(alpha = 0.10f),
-                                                )
-                                            } else {
-                                                listOf(
-                                                    Color.White.copy(alpha = 0.72f),
-                                                    Color.White.copy(alpha = 0.46f),
-                                                )
-                                            },
-                                        ),
-                                    )
-                                    .border(
-                                        0.85.dp,
-                                        Brush.linearGradient(
-                                            if (isDarkHero) {
-                                                listOf(
-                                                    Color.White.copy(alpha = 0.30f),
-                                                    Color.White.copy(alpha = 0.08f),
-                                                )
-                                            } else {
-                                                listOf(
-                                                    inkHero.copy(alpha = 0.13f),
-                                                    inkHero.copy(alpha = 0.05f),
-                                                )
-                                            },
-                                        ),
-                                        CircleShape,
-                                    )
-                            } else {
-                                Modifier
-                                    .background(inkHero.copy(alpha = if (isDarkHero) 0.12f else 0.08f))
-                                    .border(1.dp, DesktopCardEdge, CircleShape)
-                            },
-                        )
-                        .desktopHoverFill(corner = 23.dp)
-                        .clickable(interactionSource = shuffleInteraction, indication = null, onClick = onShuffle),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Box(
+                        modifier = Modifier
+                            .height(40.dp)
+                            .desktopGlassPress(CircleShape, interactionSource = shuffleInteraction, pressScale = 0.96f)
+                            .clip(CircleShape)
+                            .then(
+                                if (glassHeroSurface) {
+                                    Modifier
+                                        .background(
+                                            Brush.verticalGradient(
+                                                if (isDark) {
+                                                    listOf(
+                                                        Color.White.copy(alpha = 0.18f),
+                                                        Color.White.copy(alpha = 0.09f),
+                                                    )
+                                                } else {
+                                                    listOf(
+                                                        Color.White.copy(alpha = 0.78f),
+                                                        Color.White.copy(alpha = 0.52f),
+                                                    )
+                                                },
+                                            ),
+                                        )
+                                        .border(
+                                            0.85.dp,
+                                            Brush.linearGradient(
+                                                if (isDark) {
+                                                    listOf(
+                                                        Color.White.copy(alpha = 0.28f),
+                                                        Color.White.copy(alpha = 0.08f),
+                                                    )
+                                                } else {
+                                                    listOf(
+                                                        DesktopInk.copy(alpha = 0.14f),
+                                                        DesktopInk.copy(alpha = 0.06f),
+                                                    )
+                                                },
+                                            ),
+                                            CircleShape,
+                                        )
+                                } else {
+                                    Modifier
+                                        .background(DesktopInk.copy(alpha = if (isDark) 0.12f else 0.08f))
+                                        .border(1.dp, DesktopCardEdge, CircleShape)
+                                },
+                            )
+                            .desktopHoverFill(corner = 20.dp)
+                            .clickable(interactionSource = shuffleInteraction, indication = null, onClick = onShuffle)
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = BitChordIcons.Shuffle,
+                                contentDescription = null,
+                                tint = DesktopInk,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = DesktopStrings["shuffle", "Shuffle"],
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DesktopInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    DesktopPlayPill(
+                        label = if (isPlaying) DesktopStrings["pause", "Pause"] else DesktopStrings["play", "Play"],
+                        isPlaying = isPlaying,
+                        onClick = onPlayPause,
+                        size = 40.dp,
+                    )
+                }
+            }
+
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(76.dp)
+                            .shadow(
+                                elevation = 12.dp,
+                                shape = iconShape,
+                                ambientColor = themedColors.first().copy(alpha = if (isDark) 0.42f else 0.20f),
+                                spotColor = themedColors.last().copy(alpha = if (isDark) 0.38f else 0.18f),
+                            )
+                            .clip(iconShape)
+                            .border(1.dp, iconBorder, iconShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CompositionLocalProvider(com.music.bitchord.ui.player.LocalPlayerLightTheme provides !isDark) {
+                            MeshGradientBackground(
+                                palette = palette,
+                                trackKey = "$heroKey:badge",
+                                blurRadius = 24.dp,
+                                continuous = false,
+                                animated = false,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                         Icon(
-                            imageVector = BitChordIcons.Shuffle,
+                            imageVector = icon,
                             contentDescription = null,
-                            tint = DesktopInk,
-                            modifier = Modifier.size(18.dp),
+                            tint = resolveHeroIconInk(isDark),
+                            modifier = Modifier.size(34.dp),
                         )
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f)) {
                         Text(
-                            text = DesktopStrings["shuffle", "Shuffle"],
-                            style = MaterialTheme.typography.titleMedium,
+                            text = title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
                             color = DesktopInk,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (subtitle.isNotBlank()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = DesktopSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (summaryChips.isNotEmpty()) {
+                            Spacer(Modifier.height(8.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                summaryChips.forEach { chip ->
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(DesktopInk.copy(alpha = if (isDark) 0.08f else 0.06f))
+                                            .border(0.75.dp, DesktopCardEdge, CircleShape)
+                                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                                    ) {
+                                        Text(
+                                            text = chip,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = DesktopSecondary,
+                                            maxLines = 1,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (showActions && !compactLayout) {
+                        Spacer(Modifier.width(16.dp))
+                        actionsBlock()
                     }
                 }
-                DesktopPlayPill(
-                    label = if (isPlaying) DesktopStrings["pause", "Pause"] else DesktopStrings["play", "Play"],
-                    isPlaying = isPlaying,
-                    onClick = onPlayPause,
-                    size = 46.dp,
-                    modifier = Modifier.weight(1f),
-                )
+                if (showActions && compactLayout) {
+                    Spacer(Modifier.height(14.dp))
+                    actionsBlock()
+                }
             }
         }
     }

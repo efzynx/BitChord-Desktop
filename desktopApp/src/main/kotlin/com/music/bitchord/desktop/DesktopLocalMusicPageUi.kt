@@ -32,6 +32,7 @@ import com.music.bitchord.ui.components.PillSegmentedControl
 import com.music.bitchord.ui.components.PillSegmentedGlassStyle
 import com.music.bitchord.ui.components.SearchFieldGlassStyle
 import com.music.bitchord.ui.components.SearchPlayingBars
+import com.music.bitchord.ui.components.SourceQuality
 import com.music.bitchord.ui.components.SourceQualityBadge
 import com.music.bitchord.ui.components.sourceQualityBadge
 import com.music.bitchord.ui.components.contextClick
@@ -403,6 +404,8 @@ import org.jetbrains.compose.resources.Font as composeFont
 import org.jetbrains.compose.resources.painterResource
 
 
+internal enum class LocalCodecFilter { ALL, LOSSLESS, HIRES }
+
 internal data class LocalDrillDownState(
     val id: String,
     val fallbackTitle: String,
@@ -464,9 +467,34 @@ internal fun DesktopLocalMusicPage(
         )
     }
     var drillDownState by remember(persistenceKey) { mutableStateOf<LocalDrillDownState?>(null) }
+    var codecFilter by remember(persistenceKey) { mutableStateOf(LocalCodecFilter.ALL) }
 
     val unknownArtist = DesktopStrings["unknown_artist", "Unknown artist"]
     val formatSongCount = remember { { count: Int -> formatDesktopSongCount(count) } }
+
+    val totalSeconds = remember(songs) {
+        songs.sumOf { it.durationText.durationMillis() / 1_000L }
+    }
+    val losslessCount = remember(songs) {
+        songs.count {
+            val quality = it.sourceQualityBadge()
+            quality == SourceQuality.LOSSLESS || quality == SourceQuality.HI_RES_LOSSLESS
+        }
+    }
+    val hasHiRes = remember(songs) {
+        songs.any { it.sourceQualityBadge() == SourceQuality.HI_RES_LOSSLESS }
+    }
+    val summaryChips = remember(totalSeconds, losslessCount) {
+        buildList {
+            if (totalSeconds > 0L) add(formatCollectionDuration(totalSeconds))
+            if (losslessCount > 0) {
+                add(DesktopStrings.format("d_local_lossless_count", losslessCount, fallback = "$losslessCount lossless"))
+            }
+        }
+    }
+    val quickPicks = remember(songs, likedIds) {
+        (songs.filter { it.videoId in likedIds } + songs).distinctBy(Song::videoId).take(4)
+    }
 
     val filteredSongs = remember(songs, sort, searchQuery) {
         songs.sortedForDesktopLibrary(sort).filter { song ->
@@ -474,6 +502,18 @@ internal fun DesktopLocalMusicPage(
                 song.title.contains(searchQuery, true) ||
                 song.artist.contains(searchQuery, true) ||
                 song.albumName.orEmpty().contains(searchQuery, true)
+        }
+    }
+    val displayedSongs = remember(filteredSongs, codecFilter) {
+        when (codecFilter) {
+            LocalCodecFilter.ALL -> filteredSongs
+            LocalCodecFilter.LOSSLESS -> filteredSongs.filter {
+                val quality = it.sourceQualityBadge()
+                quality == SourceQuality.LOSSLESS || quality == SourceQuality.HI_RES_LOSSLESS
+            }
+            LocalCodecFilter.HIRES -> filteredSongs.filter {
+                it.sourceQualityBadge() == SourceQuality.HI_RES_LOSSLESS
+            }
         }
     }
     val likedSongs = remember(filteredSongs, likedIds) {
@@ -508,7 +548,7 @@ internal fun DesktopLocalMusicPage(
             else -> activeGroup?.tracks ?: emptyList()
         }
     }
-    val playableTracks = drillDownSongs ?: filteredSongs
+    val playableTracks = drillDownSongs ?: if (selectedTab == 0) displayedSongs else filteredSongs
     val currentSong = LocalNowPlaying.current
     val localPlaylistIds = remember(localPlaylists) { localPlaylists.mapTo(HashSet(), DesktopPlaylist::id) }
     val globalSource = remember(persistenceKey, title) {
@@ -798,7 +838,7 @@ internal fun DesktopLocalMusicPage(
             val stickyGlassActive = liquidGlass && DesktopPlatform.supportsLiquidGlass && !reduceDynamicBlur
             var controlsHeightPx by remember { mutableStateOf(0) }
             val controlsHeightDp = with(density) {
-                (controlsHeightPx.takeIf { it > 0 } ?: with(density) { 108.dp.roundToPx() }).toDp()
+                (controlsHeightPx.takeIf { it > 0 } ?: with(density) { 60.dp.roundToPx() }).toDp()
             }
             val stickyTopPx by remember {
                 derivedStateOf {
@@ -869,6 +909,7 @@ internal fun DesktopLocalMusicPage(
                                     onPlaySongs(playableTracks, 0, globalSource)
                                 }
                             },
+                            summaryChips = summaryChips,
                         )
                     }
                     // Reserve exact space of the floating/sticky controls so scrolling up to the
@@ -884,25 +925,53 @@ internal fun DesktopLocalMusicPage(
                         }
                     } else {
                         when (selectedTab) {
-                            0 -> localSongGridItems(
-                                songs = filteredSongs,
-                                view = view,
-                                isCurrentRow = isCurrentRow,
-                                isPlaying = isPlaying,
-                                likedIds = likedIds,
-                                onSongClick = { tapped ->
-                                    val idx = filteredSongs.indexOf(tapped).coerceAtLeast(0)
-                                    onPlaySongs(filteredSongs, idx, globalSource)
-                                },
-                                onToggleLike = onToggleLike,
-                                onAddToPlaylist = onAddToPlaylist,
-                                showTrackNumbers = false,
-                                emptyTitle = DesktopStrings["d_no_matching_music", "No matching music"],
-                                emptySubtitle = DesktopStrings["d_try_different_search", "Try a different search."],
-                                openContextMenu = openContextMenu,
-                                menu = menu,
-                                itemModifier = tabItemModifier,
-                            )
+                            0 -> {
+                                if (searchQuery.isBlank() && codecFilter == LocalCodecFilter.ALL && quickPicks.size >= 4) {
+                                    item(key = "local:quick_picks", span = { GridItemSpan(maxLineSpan) }) {
+                                        DesktopLocalQuickPicksStrip(
+                                            picks = quickPicks,
+                                            isCurrentRow = isCurrentRow,
+                                            isPlaying = isPlaying,
+                                            onPickClick = { tapped ->
+                                                val idx = songs.indexOf(tapped).coerceAtLeast(0)
+                                                onPlaySongs(songs, idx, globalSource)
+                                            },
+                                            onContextClick = openContextMenu,
+                                            modifier = tabItemModifier,
+                                        )
+                                    }
+                                }
+                                if (losslessCount > 0) {
+                                    item(key = "local:codec_filters", span = { GridItemSpan(maxLineSpan) }) {
+                                        DesktopLocalCodecFilterRow(
+                                            selected = codecFilter,
+                                            totalCount = filteredSongs.size,
+                                            hasHiRes = hasHiRes,
+                                            onSelect = { codecFilter = it },
+                                            modifier = tabItemModifier,
+                                        )
+                                    }
+                                }
+                                localSongGridItems(
+                                    songs = displayedSongs,
+                                    view = view,
+                                    isCurrentRow = isCurrentRow,
+                                    isPlaying = isPlaying,
+                                    likedIds = likedIds,
+                                    onSongClick = { tapped ->
+                                        val idx = displayedSongs.indexOf(tapped).coerceAtLeast(0)
+                                        onPlaySongs(displayedSongs, idx, globalSource)
+                                    },
+                                    onToggleLike = onToggleLike,
+                                    onAddToPlaylist = onAddToPlaylist,
+                                    showTrackNumbers = false,
+                                    emptyTitle = DesktopStrings["d_no_matching_music", "No matching music"],
+                                    emptySubtitle = DesktopStrings["d_try_different_search", "Try a different search."],
+                                    openContextMenu = openContextMenu,
+                                    menu = menu,
+                                    itemModifier = tabItemModifier,
+                                )
+                            }
                             1 -> localGroupGridItems(
                                 groups = artists,
                                 currentSong = currentSong,
@@ -1009,14 +1078,17 @@ internal fun DesktopLocalMusicPage(
                     }
                 }
                 val stickyShape = RoundedCornerShape(20.dp)
+                val restingFill = if (DesktopIsDark) Color.White.copy(alpha = 0.06f * (1f - glassAlpha)) else Color.White.copy(alpha = 0.72f * (1f - glassAlpha))
+                val restingBorder = if (DesktopIsDark) Color.White.copy(alpha = 0.12f * (1f - glassAlpha)) else DesktopInk.copy(alpha = 0.09f * (1f - glassAlpha))
+                val barOuterHorizontal = DesktopPageGutter + (12.dp - DesktopPageGutter) * glassAlpha
                 Box(
                     Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
                         .offset { IntOffset(0, stickyTopPx) }
                         .padding(
-                            start = 12.dp * glassAlpha,
-                            end = 12.dp * glassAlpha,
+                            start = barOuterHorizontal,
+                            end = barOuterHorizontal,
                             top = 8.dp * glassAlpha,
                         ),
                 ) {
@@ -1030,6 +1102,9 @@ internal fun DesktopLocalMusicPage(
                                     Modifier
                                 },
                             )
+                            .clip(stickyShape)
+                            .background(restingFill, stickyShape)
+                            .border(0.8.dp, restingBorder, stickyShape)
                             .desktopStickyBarGlass(stickyHaze, glassAlpha, stickyBackdrop, stickyShape)
                             .then(
                                 if (isPinned) {
@@ -1044,50 +1119,92 @@ internal fun DesktopLocalMusicPage(
                             )
                             .onSizeChanged { controlsHeightPx = it.height },
                     ) {
-                        Column(
+                        BoxWithConstraints(
                             Modifier
                                 .fillMaxWidth()
                                 .padding(
-                                    horizontal = DesktopPageGutter - 2.dp * glassAlpha,
-                                    vertical = 10.dp,
+                                    horizontal = 14.dp,
+                                    vertical = 8.dp,
                                 ),
                         ) {
-                            DesktopLocalControlsRow(
-                                searchQuery = searchQuery,
-                                onSearchChange = { searchQuery = it },
-                                sort = sort,
-                                onCycleSort = {
-                                    sort = sort.next()
-                                    persistence.saveString("${persistenceKey}_sort", sort.name)
-                                },
-                                view = view,
-                                onToggleView = {
-                                    view = if (view == DesktopLibraryView.LIST) DesktopLibraryView.GRID else DesktopLibraryView.LIST
-                                    persistence.saveString("${persistenceKey}_view", view.name)
-                                },
-                                onOpenSpectrum = onOpenSpectrum,
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                PillSegmentedControl(
-                                    options = tabOptions,
-                                    selectedIndex = selectedTab.coerceIn(tabOptions.indices),
-                                    onSelect = { index ->
-                                        val switched = index != selectedTab
-                                        val wasPinned = shouldKeepLocalHeaderPinnedOnTabSwitch(
-                                            isPinned = isPinned,
-                                            alreadyLocked = false,
-                                        )
-                                        tabDirection = if (index >= selectedTab) 1f else -1f
-                                        selectedTab = index
-                                        drillDownState = null
-                                        persistence.saveInt("${persistenceKey}_tab", index)
-                                        if (switched && wasPinned) {
-                                            pendingPinScrollOnTabSwitch = true
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
+                            val selectTab: (Int) -> Unit = { index ->
+                                val switched = index != selectedTab
+                                val wasPinned = shouldKeepLocalHeaderPinnedOnTabSwitch(
+                                    isPinned = isPinned,
+                                    alreadyLocked = false,
                                 )
+                                tabDirection = if (index >= selectedTab) 1f else -1f
+                                selectedTab = index
+                                drillDownState = null
+                                persistence.saveInt("${persistenceKey}_tab", index)
+                                if (switched && wasPinned) {
+                                    pendingPinScrollOnTabSwitch = true
+                                }
+                            }
+                            if (maxWidth >= 820.dp) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        Modifier.widthIn(
+                                            min = if (showPlaylistsAndFolders) 340.dp else 230.dp,
+                                            max = if (showPlaylistsAndFolders) 420.dp else 290.dp,
+                                        ),
+                                    ) {
+                                        PillSegmentedControl(
+                                            options = tabOptions,
+                                            selectedIndex = selectedTab.coerceIn(tabOptions.indices),
+                                            onSelect = selectTab,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
+                                    Spacer(Modifier.width(14.dp))
+                                    DesktopLocalControlsRow(
+                                        searchQuery = searchQuery,
+                                        onSearchChange = { searchQuery = it },
+                                        sort = sort,
+                                        onCycleSort = {
+                                            sort = sort.next()
+                                            persistence.saveString("${persistenceKey}_sort", sort.name)
+                                        },
+                                        view = view,
+                                        onToggleView = {
+                                            view = if (view == DesktopLibraryView.LIST) DesktopLibraryView.GRID else DesktopLibraryView.LIST
+                                            persistence.saveString("${persistenceKey}_view", view.name)
+                                        },
+                                        onOpenSpectrum = onOpenSpectrum,
+                                        modifier = Modifier.weight(1f),
+                                        maxSearchWidth = 340.dp,
+                                    )
+                                }
+                            } else {
+                                Column(Modifier.fillMaxWidth()) {
+                                    DesktopLocalControlsRow(
+                                        searchQuery = searchQuery,
+                                        onSearchChange = { searchQuery = it },
+                                        sort = sort,
+                                        onCycleSort = {
+                                            sort = sort.next()
+                                            persistence.saveString("${persistenceKey}_sort", sort.name)
+                                        },
+                                        view = view,
+                                        onToggleView = {
+                                            view = if (view == DesktopLibraryView.LIST) DesktopLibraryView.GRID else DesktopLibraryView.LIST
+                                            persistence.saveString("${persistenceKey}_view", view.name)
+                                        },
+                                        onOpenSpectrum = onOpenSpectrum,
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        PillSegmentedControl(
+                                            options = tabOptions,
+                                            selectedIndex = selectedTab.coerceIn(tabOptions.indices),
+                                            onSelect = selectTab,
+                                            modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1107,18 +1224,27 @@ internal fun DesktopLocalControlsRow(
     view: DesktopLibraryView,
     onToggleView: () -> Unit,
     onOpenSpectrum: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    maxSearchWidth: Dp = Dp.Unspecified,
 ) {
     val liquidGlass by DesktopAppearanceSettings.liquidGlass.collectAsState()
     val reduceDynamicBlur by DesktopAppearanceSettings.reduceDynamicBlur.collectAsState()
     val glassSurface = liquidGlass && DesktopPlatform.supportsLiquidGlass && !reduceDynamicBlur
     val sortInteraction = remember { MutableInteractionSource() }
     val sortShape = CircleShape
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (maxSearchWidth != Dp.Unspecified) {
+            Spacer(Modifier.weight(1f, fill = true))
+        }
         DesktopSearchField(
             query = searchQuery,
             onQueryChange = onSearchChange,
             onSearch = {},
-            modifier = Modifier.weight(1f),
+            modifier = if (maxSearchWidth != Dp.Unspecified) {
+                Modifier.weight(2f, fill = true).widthIn(min = 140.dp, max = maxSearchWidth)
+            } else {
+                Modifier.weight(1f)
+            },
             placeholder = DesktopStrings["d_search_your_music", "Search your music"],
         )
         Spacer(Modifier.width(10.dp))
@@ -1162,6 +1288,161 @@ internal fun DesktopLocalControlsRow(
                     DesktopStrings["d_spectrum_menu_inspect", "Inspect audio spectrum"],
                     tint = DesktopInk,
                     modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopLocalQuickPicksStrip(
+    picks: List<Song>,
+    isCurrentRow: (Song) -> Boolean,
+    isPlaying: Boolean,
+    onPickClick: (Song) -> Unit,
+    onContextClick: (Song) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = DesktopIsDark
+    val cardShape = RoundedCornerShape(12.dp)
+    val artShape = RoundedCornerShape(8.dp)
+    Column(modifier = modifier.fillMaxWidth().padding(top = 6.dp, bottom = 14.dp)) {
+        Text(
+            text = DesktopStrings["d_local_quick_picks", "Quick picks"],
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = DesktopSecondary,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = when {
+                maxWidth >= 720.dp -> 4
+                maxWidth >= 460.dp -> 2
+                else -> 1
+            }
+            val rows = picks.chunked(columns)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                rows.forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        rowItems.forEach { song ->
+                            val current = isCurrentRow(song)
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(cardShape)
+                                    .background(
+                                        if (current) {
+                                            DesktopAccent.copy(alpha = if (isDark) 0.14f else 0.10f)
+                                        } else {
+                                            DesktopGlass.copy(alpha = if (isDark) 0.42f else 0.72f)
+                                        },
+                                    )
+                                    .border(
+                                        0.75.dp,
+                                        if (current) DesktopAccent.copy(alpha = 0.40f) else DesktopCardEdge,
+                                        cardShape,
+                                    )
+                                    .desktopHoverFill(corner = 12.dp)
+                                    .contextClick { onContextClick(song) }
+                                    .clickable { onPickClick(song) }
+                                    .padding(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(Modifier.size(44.dp)) {
+                                    DesktopArtwork(
+                                        url = song.thumbnailUrl,
+                                        modifier = Modifier.fillMaxSize().clip(artShape),
+                                        px = ROW_ART_PX,
+                                        placeholder = BitChordIcons.MusicNote,
+                                    )
+                                    DesktopCoverPlayingIndicator(
+                                        isCurrent = current,
+                                        isPlaying = isPlaying,
+                                        shape = artShape,
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = song.title,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (current) DesktopAccent else DesktopInk,
+                                    )
+                                    Text(
+                                        text = song.artist.ifBlank { DesktopStrings["unknown_artist", "Unknown artist"] },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = DesktopSecondary,
+                                    )
+                                }
+                            }
+                        }
+                        repeat(columns - rowItems.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DesktopLocalCodecFilterRow(
+    selected: LocalCodecFilter,
+    totalCount: Int,
+    hasHiRes: Boolean,
+    onSelect: (LocalCodecFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val chips = buildList {
+        add(LocalCodecFilter.ALL to DesktopStrings.format("d_local_all_formats", totalCount, fallback = "All formats ($totalCount)"))
+        add(LocalCodecFilter.LOSSLESS to DesktopStrings["quality_lossless", "Lossless"])
+        if (hasHiRes) {
+            add(LocalCodecFilter.HIRES to DesktopStrings["hi_res_lossless", "Hi-Res Lossless"])
+        }
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        chips.forEach { (filter, label) ->
+            val active = selected == filter
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(
+                        if (active) {
+                            DesktopInk.copy(alpha = if (DesktopIsDark) 0.16f else 0.10f)
+                        } else {
+                            Color.Transparent
+                        },
+                    )
+                    .border(
+                        0.75.dp,
+                        if (active) DesktopInk.copy(alpha = 0.28f) else DesktopCardEdge,
+                        CircleShape,
+                    )
+                    .desktopHoverFill(corner = 16.dp)
+                    .clickable { onSelect(filter) }
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (active) DesktopInk else DesktopSecondary,
+                    maxLines = 1,
                 )
             }
         }

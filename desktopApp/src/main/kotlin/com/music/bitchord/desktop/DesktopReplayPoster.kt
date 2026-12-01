@@ -49,13 +49,13 @@ import kotlin.math.roundToInt
  */
 internal object DesktopReplayPoster {
 
-    private const val POSTER_W = 1080
-    private const val POSTER_H = 1920
-    private const val MARGIN = 72f
-    private const val CONTENT_W = POSTER_W - MARGIN * 2
-    private const val LOGO_W = 66f
-    private const val LOGO_H = 44f
-    private const val LOGO_GAP = 18f
+    internal const val POSTER_W = 1080
+    internal const val POSTER_H = 1920
+    internal const val MARGIN = 72f
+    internal const val CONTENT_W = POSTER_W - MARGIN * 2
+    private const val LOGO_W = 62f
+    private const val LOGO_H = 41f
+    private const val LOGO_GAP = 16f
     private const val POSTER_ROWS = 5
     private const val POSTER_ALBUMS = 3
     private const val COLUMN_GAP = 36f
@@ -127,8 +127,11 @@ internal object DesktopReplayPoster {
         }
     }
 
-    private fun drawBackdrop(canvas: Canvas, lead: ImageBitmap?) {
-        val colors = paletteOf(lead)
+    internal suspend fun loadBrandLogoBytes(): ByteArray? =
+        runCatching { Res.readBytes("drawable/logo_mark.svg") }.getOrNull()
+
+    internal fun drawBackdrop(canvas: Canvas, lead: ImageBitmap?, hueShift: Float = 0f) {
+        val colors = paletteOf(lead).map { rotateArgbHue(it, hueShift) }
         canvas.clear(dimmed(colors.first()))
 
         val anchors = listOf(
@@ -197,23 +200,7 @@ internal object DesktopReplayPoster {
             "Replay · $label"
         }
         drawText(canvas, title, MARGIN, 132f, fonts.heading(46f), 0xFFFFFFFF.toInt())
-
-        val brandFont = fonts.heading(46f)
-        val brandWidth = brandFont.measureTextWidth("BitChord")
-        drawText(canvas, "BitChord", POSTER_W - MARGIN - brandWidth, 132f, brandFont, 0xE6FFFFFF.toInt())
-
-        if (logoSvgBytes != null) {
-            runCatching {
-                val dom = SVGDOM(Data.makeFromBytes(logoSvgBytes))
-                val logoLeft = POSTER_W - MARGIN - brandWidth - LOGO_GAP - LOGO_W
-                val logoTop = 132f - LOGO_H
-                canvas.save()
-                canvas.translate(logoLeft, logoTop)
-                dom.setContainerSize(LOGO_W, LOGO_H)
-                dom.render(canvas)
-                canvas.restore()
-            }
-        }
+        drawBrandWordmark(canvas, fonts, logoSvgBytes)
 
         val defaultHolder = DesktopStrings["default_replay_holder", "BitChord listener"]
         val credit = listOfNotNull(
@@ -396,7 +383,33 @@ internal object DesktopReplayPoster {
         )
     }
 
-    private fun drawArtwork(
+    internal fun drawBrandWordmark(
+        canvas: Canvas,
+        fonts: Fonts,
+        logoSvgBytes: ByteArray?,
+    ) {
+        val brandFont = fonts.heading(46f)
+        val brandWidth = brandFont.measureTextWidth("BitChord")
+        drawText(canvas, "BitChord", POSTER_W - MARGIN - brandWidth, 132f, brandFont, 0xE6FFFFFF.toInt())
+
+        if (logoSvgBytes != null) {
+            runCatching {
+                val dom = SVGDOM(Data.makeFromBytes(logoSvgBytes))
+                val (intrinsicW, intrinsicH) = svgIntrinsicSize(logoSvgBytes)
+                val logoLeft = POSTER_W - MARGIN - brandWidth - LOGO_GAP - LOGO_W
+                // Align the wave mark optically with the 46px "BitChord" baseline rather than sitting high above it.
+                val logoTop = 132f - LOGO_H + 3f
+                canvas.save()
+                canvas.translate(logoLeft, logoTop)
+                canvas.scale(LOGO_W / intrinsicW, LOGO_H / intrinsicH)
+                dom.setContainerSize(intrinsicW, intrinsicH)
+                dom.render(canvas)
+                canvas.restore()
+            }
+        }
+    }
+
+    internal fun drawArtwork(
         canvas: Canvas,
         bitmap: ImageBitmap?,
         fallback: String,
@@ -430,7 +443,7 @@ internal object DesktopReplayPoster {
         }
     }
 
-    private fun drawText(
+    internal fun drawText(
         canvas: Canvas,
         text: String,
         x: Float,
@@ -449,14 +462,14 @@ internal object DesktopReplayPoster {
         }
     }
 
-    private fun ellipsised(text: String, font: Font, width: Float): String {
+    internal fun ellipsised(text: String, font: Font, width: Float): String {
         if (font.measureTextWidth(text) <= width) return text
         var end = text.length
         while (end > 1 && font.measureTextWidth(text.take(end) + "…") > width) end--
         return text.take(end).trimEnd() + "…"
     }
 
-    private fun paletteOf(bitmap: ImageBitmap?): List<Int> {
+    internal fun paletteOf(bitmap: ImageBitmap?): List<Int> {
         val fallback = listOf(0xFF3A1C71.toInt(), 0xFFD76D77.toInt(), 0xFF2B5876.toInt(), 0xFFFFAF7B.toInt())
         val source = bitmap ?: return fallback
         val swatches = runCatching {
@@ -480,6 +493,22 @@ internal object DesktopReplayPoster {
         return hslToArgb(hsl[0], hsl[1], 0.10f)
     }
 
+    internal fun rotateArgbHue(argb: Int, degrees: Float): Int {
+        if (degrees == 0f) return argb
+        val hsl = rgbToHsl(argb)
+        val rotated = ((hsl[0] + degrees) % 360f + 360f) % 360f
+        return withAlpha(hslToArgb(rotated, hsl[1], hsl[2]), (argb ushr 24) and 0xFF)
+    }
+
+    internal fun accentArgbFromPalette(palette: List<Int>): Int {
+        val best = palette.maxByOrNull { argb ->
+            val hsl = rgbToHsl(argb)
+            hsl[1] * (1f - abs(hsl[2] - 0.5f))
+        } ?: return 0xFFFFFFFF.toInt()
+        val hsl = rgbToHsl(best)
+        return hslToArgb(hsl[0], hsl[1].coerceAtLeast(0.55f), 0.72f)
+    }
+
     private fun withAlpha(argb: Int, alpha: Int): Int =
         ((alpha.coerceIn(0, 255)) shl 24) or (argb and 0x00FFFFFF)
 
@@ -499,6 +528,13 @@ internal object DesktopReplayPoster {
             else -> 60f * (((r - g) / d) + 4f)
         }.let { if (it < 0f) it + 360f else it }
         return floatArrayOf(h, s, l)
+    }
+
+    private fun svgIntrinsicSize(bytes: ByteArray): Pair<Float, Float> {
+        val header = bytes.decodeToString().lineSequence().take(6).joinToString(" ")
+        val w = Regex("""\bwidth\s*=\s*["']([0-9]+(?:\.[0-9]+)?)["']""").find(header)?.groupValues?.getOrNull(1)?.toFloatOrNull()
+        val h = Regex("""\bheight\s*=\s*["']([0-9]+(?:\.[0-9]+)?)["']""").find(header)?.groupValues?.getOrNull(1)?.toFloatOrNull()
+        return if (w != null && w > 0f && h != null && h > 0f) w to h else LOGO_W to LOGO_H
     }
 
     private fun hslToArgb(h: Float, s: Float, l: Float): Int {
@@ -535,7 +571,7 @@ internal object DesktopReplayPoster {
         fun body(size: Float, bold: Boolean = false): Font = Font(if (bold) semibold else regular, size)
     }
 
-    private suspend fun loadFonts(): Fonts {
+    internal suspend fun loadFonts(): Fonts {
         val mgr = FontMgr.default
         val heavy = loadResourceFont("font/sf_pro_display_heavy.otf")
             ?: mgr.matchFamilyStyle(null, FontStyle.BOLD)

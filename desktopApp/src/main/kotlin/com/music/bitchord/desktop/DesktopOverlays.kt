@@ -30,6 +30,7 @@ internal class DesktopOverlays {
     var songMenu by mutableStateOf(false)
     var downloadManager by mutableStateOf(false)
     var replay by mutableStateOf(false)
+    var replayYearStory by mutableStateOf<Int?>(null)
     var playlistDialog by mutableStateOf(false)
     var localPlaylistDialog by mutableStateOf(false)
     var rename by mutableStateOf(false)

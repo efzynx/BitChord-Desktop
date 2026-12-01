@@ -42,6 +42,21 @@ enum class DesktopReplayPeriod(val chip: String) {
     }
 }
 
+/** One month's number-one track inside an annual Replay story. */
+data class DesktopMonthTop(
+    val month: YearMonth,
+    val song: DesktopReplayEntry,
+)
+
+/** Everything an annual Replay story needs across a calendar year. */
+data class DesktopReplayYearData(
+    val year: Int,
+    val summary: DesktopReplaySummary = DesktopReplaySummary(),
+    val monthTops: List<DesktopMonthTop> = emptyList(),
+    val dayMs: Map<LocalDate, Long> = emptyMap(),
+    val busiestDaySong: DesktopReplayEntry? = null,
+)
+
 data class DesktopReplaySummary(
     val period: DesktopReplayPeriod = DesktopReplayPeriod.ALL_TIME,
     val label: String = "",
@@ -247,6 +262,59 @@ object DesktopListeningStats {
 
     fun summary(period: DesktopReplayPeriod = DesktopReplayPeriod.ALL_TIME): DesktopReplaySummary =
         synchronized(lock) { summarise(read() + readAllPeerBuckets(), period, LocalDate.now()) }
+
+    fun year(year: Int): DesktopReplayYearData =
+        synchronized(lock) { yearFromBuckets(read() + readAllPeerBuckets(), year) }
+
+    internal fun yearFromBuckets(buckets: List<Bucket>, year: Int): DesktopReplayYearData {
+        val today = LocalDate.of(year, 12, 31)
+        val summary = summarise(buckets, DesktopReplayPeriod.THIS_YEAR, today).copy(label = year.toString())
+        val yearBuckets = buckets.filter { it.month.startsWith("$year-") }
+
+        val monthTops = yearBuckets
+            .groupBy { it.month }
+            .entries
+            .mapNotNull { (monthKey, grouped) ->
+                val ym = runCatching { YearMonth.parse(monthKey) }.getOrNull() ?: return@mapNotNull null
+                val mergedTracks = grouped.flatMap { it.tracks.values }
+                    .groupBy { it.song.videoId }
+                    .map { (_, plays) ->
+                        DesktopReplayEntry(
+                            song = plays.map(DesktopReplayEntry::song).reduce { a, b -> mergeSong(a, b) },
+                            listenedMs = plays.sumOf(DesktopReplayEntry::listenedMs),
+                            plays = plays.sumOf(DesktopReplayEntry::plays),
+                        )
+                    }
+                val top = mergedTracks.maxByOrNull(DesktopReplayEntry::listenedMs) ?: return@mapNotNull null
+                DesktopMonthTop(month = ym, song = top)
+            }
+            .sortedBy { it.month }
+
+        val dayMs = LinkedHashMap<LocalDate, Long>()
+        yearBuckets.forEach { bucket ->
+            bucket.days.forEach { (dayStr, ms) ->
+                if (ms > 0L) {
+                    val date = runCatching { LocalDate.parse(dayStr) }.getOrNull()
+                    if (date != null && date.year == year) {
+                        dayMs[date] = (dayMs[date] ?: 0L) + ms
+                    }
+                }
+            }
+        }
+
+        val busiestMonthKey = summary.busiestDay?.take(7)
+        val busiestDaySong = busiestMonthKey?.let { key ->
+            monthTops.firstOrNull { it.month.toString() == key }?.song
+        } ?: summary.songs.firstOrNull()
+
+        return DesktopReplayYearData(
+            year = year,
+            summary = summary,
+            monthTops = monthTops,
+            dayMs = dayMs,
+            busiestDaySong = busiestDaySong,
+        )
+    }
 
     /** Everything recorded, thrown away. */
     fun clear() = synchronized(lock) {

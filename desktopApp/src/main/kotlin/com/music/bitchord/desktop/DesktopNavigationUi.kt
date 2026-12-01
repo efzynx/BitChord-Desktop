@@ -8,7 +8,6 @@ import com.music.bitchord.ui.components.ShelfRow
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.input.key.isAltPressed
@@ -363,6 +362,8 @@ import com.music.bitchord.data.model.playingRowMatcher
 import com.music.bitchord.data.model.isUnresolvedSpotify
 import com.music.bitchord.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.music.bitchord.data.spotify.SpotifyLibrary
+import com.music.bitchord.ui.screens.ReplayYearBadge
+import com.music.bitchord.ui.screens.ReplayYearButton
 import com.music.bitchord.sharedui.resources.Res as SharedRes
 import com.music.bitchord.sharedui.resources.spotify_logo
 import com.music.bitchord.data.model.withoutRepeatsOf
@@ -834,10 +835,10 @@ internal fun DesktopSidebar(
     onSearchFocused: () -> Unit,
     canGoBack: Boolean = false,
     onBack: () -> Unit = {},
-    onRefresh: () -> Unit = {},
     accountAvatar: String? = null,
     accountName: String? = null,
     onOpenAccounts: () -> Unit = {},
+    replayYear: ReplayYearBadge? = null,
 ) {
     val searchFocusRequester = remember { FocusRequester() }
     LaunchedEffect(focusSearch) {
@@ -930,6 +931,35 @@ internal fun DesktopSidebar(
                     }
                     Spacer(Modifier.height(6.dp))
                 }
+                Image(
+                    painter = painterResource(Res.drawable.logo_mark),
+                    contentDescription = "BitChord",
+                    colorFilter = if (DesktopIsDark) null else androidx.compose.ui.graphics.ColorFilter.tint(DesktopInk),
+                    modifier = Modifier
+                        .size(width = 26.dp, height = 17.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable { onDestinationSelected(DesktopDestination.LISTEN_NOW) },
+                )
+                if (replayYear != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(DesktopAccent.copy(alpha = 0.20f))
+                            .border(0.75.dp, DesktopAccent.copy(alpha = 0.55f), RoundedCornerShape(50))
+                            .clickable(onClick = replayYear.onOpen)
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "'${(replayYear.year % 100).toString().padStart(2, '0')}",
+                            color = DesktopInk,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.W800,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 if (canGoBack) {
                     DesktopSidebarRailItem(
                         icon = Icons.AutoMirrored.Rounded.ArrowBack,
@@ -939,13 +969,6 @@ internal fun DesktopSidebar(
                     )
                     Spacer(Modifier.height(6.dp))
                 }
-                DesktopSidebarRailItem(
-                    icon = Icons.Rounded.Refresh,
-                    label = DesktopStrings["d_refresh", "Refresh"],
-                    selected = false,
-                    onClick = onRefresh,
-                )
-                Spacer(Modifier.height(6.dp))
                 DesktopSidebarRailItem(
                     icon = BitChordIcons.Search,
                     label = DesktopStrings["search", "Search"],
@@ -1058,78 +1081,54 @@ internal fun DesktopSidebar(
                                         )
                                     }
                                 }
-                                Spacer(Modifier.width(6.dp))
-                                DesktopToolbarButton(
-                                    onClick = onRefresh,
-                                    size = 26.dp,
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Refresh,
-                                        contentDescription = DesktopStrings["d_refresh", "Refresh"],
-                                        tint = DesktopSecondary,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            }
-                            DesktopToolbarButton(
-                                onClick = onToggleMinimize,
-                                size = 26.dp,
-                            ) {
-                                Icon(
-                                    Icons.Rounded.ChevronLeft,
-                                    contentDescription = "Minimize sidebar",
-                                    tint = DesktopSecondary,
-                                    modifier = Modifier.size(16.dp),
-                                )
                             }
                         }
                     }
                 }
                 Column(
-                    Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = if (inlineCaption) 4.dp else 14.dp, bottom = 14.dp),
+                    Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = if (inlineCaption) 6.dp else 14.dp, bottom = 14.dp),
                 ) {
-                    if (!inlineCaption) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (canGoBack) {
-                                    DesktopToolbarButton(
-                                        onClick = onBack,
-                                        size = 24.dp,
-                                    ) {
-                                        Icon(
-                                            Icons.AutoMirrored.Rounded.ArrowBack,
-                                            contentDescription = DesktopStrings["back", "Back"],
-                                            tint = DesktopInk,
-                                            modifier = Modifier.size(15.dp),
-                                        )
-                                    }
-                                    Spacer(Modifier.width(6.dp))
-                                }
-                                DesktopToolbarButton(
-                                    onClick = onRefresh,
-                                    size = 24.dp,
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.Refresh,
-                                        contentDescription = DesktopStrings["d_refresh", "Refresh"],
-                                        tint = DesktopSecondary,
-                                        modifier = Modifier.size(15.dp),
-                                    )
-                                }
-                            }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Image(
+                            painter = painterResource(Res.drawable.logo_mark),
+                            contentDescription = "BitChord",
+                            colorFilter = if (DesktopIsDark) null else androidx.compose.ui.graphics.ColorFilter.tint(DesktopInk),
+                            modifier = Modifier
+                                .size(width = 30.dp, height = 20.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { onDestinationSelected(DesktopDestination.LISTEN_NOW) },
+                        )
+                        if (replayYear != null) {
+                            Spacer(Modifier.width(10.dp))
+                            ReplayYearButton(replayYear, height = 24.dp)
+                        } else {
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "BitChord",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.W800,
+                                color = DesktopInk,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onDestinationSelected(DesktopDestination.LISTEN_NOW) },
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (!inlineCaption && canGoBack) {
                             DesktopToolbarButton(
-                                onClick = onToggleMinimize,
-                                size = 24.dp,
+                                onClick = onBack,
+                                size = 26.dp,
                             ) {
                                 Icon(
-                                    Icons.Rounded.ChevronLeft,
-                                    contentDescription = DesktopStrings["d_minimize_sidebar", "Minimize sidebar"],
-                                    tint = DesktopSecondary,
-                                    modifier = Modifier.size(15.dp),
+                                    Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = DesktopStrings["back", "Back"],
+                                    tint = DesktopInk,
+                                    modifier = Modifier.size(16.dp),
                                 )
                             }
                         }
@@ -1260,63 +1259,83 @@ internal fun DesktopSidebar(
             }
             val accountInteraction = remember { MutableInteractionSource() }
             Row(
-                Modifier
+                modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .desktopGlassPress(RoundedCornerShape(10.dp), interactionSource = accountInteraction, pressScale = 0.97f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .desktopHoverFill(corner = 10.dp, alpha = 0.12f)
-                    .clickable(
-                        interactionSource = accountInteraction,
-                        indication = null,
-                        onClick = onOpenAccounts,
-                    )
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (accountAvatar != null) {
-                    DesktopArtwork(
-                        accountAvatar,
-                        Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .border(1.dp, DesktopCardEdge, CircleShape),
-                        contentScale = ContentScale.Crop,
-                        px = 96,
-                    )
-                } else {
-                    Box(
-                        Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(DesktopInk.copy(alpha = 0.12f))
-                            .border(1.dp, DesktopCardEdge, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Rounded.Person,
-                            null,
-                            tint = DesktopInk.copy(alpha = 0.85f),
-                            modifier = Modifier.size(16.dp),
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .desktopGlassPress(RoundedCornerShape(10.dp), interactionSource = accountInteraction, pressScale = 0.97f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .desktopHoverFill(corner = 10.dp, alpha = 0.12f)
+                        .clickable(
+                            interactionSource = accountInteraction,
+                            indication = null,
+                            onClick = onOpenAccounts,
+                        )
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (accountAvatar != null) {
+                        DesktopArtwork(
+                            accountAvatar,
+                            Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .border(1.dp, DesktopCardEdge, CircleShape),
+                            contentScale = ContentScale.Crop,
+                            px = 96,
+                        )
+                    } else {
+                        Box(
+                            Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(DesktopInk.copy(alpha = 0.12f))
+                                .border(1.dp, DesktopCardEdge, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Rounded.Person,
+                                null,
+                                tint = DesktopInk.copy(alpha = 0.85f),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = accountName ?: DesktopStrings["accounts", "Account"],
+                            color = DesktopInk,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = DesktopStrings["switch_account", "Switch account"],
+                            color = DesktopSecondary,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 11.sp,
                         )
                     }
                 }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = accountName ?: DesktopStrings["accounts", "Account"],
-                        color = DesktopInk,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = DesktopStrings["switch_account", "Switch account"],
-                        color = DesktopSecondary,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontSize = 11.sp,
-                    )
+                if (!compact) {
+                    DesktopToolbarButton(
+                        onClick = onToggleMinimize,
+                        size = 36.dp,
+                    ) {
+                        Icon(
+                            Icons.Rounded.ChevronLeft,
+                            contentDescription = DesktopStrings["d_minimize_sidebar", "Minimize sidebar"],
+                            tint = DesktopSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
         }
