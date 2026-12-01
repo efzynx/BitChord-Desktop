@@ -122,6 +122,7 @@ internal object DesktopMiniPlayer {
     @Volatile private var canStayHiddenInBackground: () -> Boolean = { false }
 
     fun open() {
+        publishSnapshot()
         _open.value = true
     }
 
@@ -148,7 +149,9 @@ internal object DesktopMiniPlayer {
             engine.state.collect { state ->
                 val songChanged = state.song?.videoId != lastPlayback.song?.videoId
                 lastPlayback = state
-                publishSnapshot()
+                if (_open.value) {
+                    publishSnapshot()
+                }
                 if (songChanged) {
                     scheduleFallbackLyricsLookup(state.song, state.durationMs)
                 }

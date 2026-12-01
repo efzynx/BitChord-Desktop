@@ -652,4 +652,9 @@
     <string name="d_local_quick_picks">快速精選</string>
     <string name="d_local_all_formats">全部格式 (%1$d)</string>
     <string name="d_local_lossless_count">%1$d 首無損</string>
+    <string name="bit_perfect_fixed_volume">固定 100% 音量 (0 dB)</string>
+    <string name="bit_perfect_fixed_volume_subtitle">為配備實體音量旋鈕的外接 DAC 將應用程式與 DAC 混音器音量鎖定為 100% (0 dB)。若使用筆電內建音效或無按鍵 DAC 的應用程式內滑桿控制，請關閉此項。</string>
+    <string name="bit_perfect_volume_fixed_short">固定 100%</string>
+    <string name="bit_perfect_volume_hardware_short">硬體</string>
+    <string name="pipeline_fixed_full">固定 100% (0 dB)</string>
 </resources>

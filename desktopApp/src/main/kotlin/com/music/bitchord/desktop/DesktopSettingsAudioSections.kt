@@ -138,6 +138,7 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
     bitPerfectReady: Boolean,
     bitPerfectSupported: Boolean,
     convertForLimitedDac: Boolean,
+    bitPerfectVolumeMode: DesktopBitPerfectVolumeMode,
 ) {
     item(key = "cat_playback_output") {
         val footer = if (bitPerfectReady) {
@@ -166,7 +167,7 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
             }
             if (bitPerfectMode.isEnabled && bitPerfectSupported) {
                 val convTitle = DesktopStrings["convert_for_limited_dac", "Convert for lower-spec DACs"]
-                row(convTitle, "convert", "resample", "dac", "bitperfect", divided = false) {
+                row(convTitle, "convert", "resample", "dac", "bitperfect") {
                     DesktopSettingsSubRow(
                         title = convTitle,
                         subtitle = DesktopStrings[
@@ -175,6 +176,22 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
                         ],
                         checked = convertForLimitedDac,
                         onCheckedChange = DesktopBitPerfect::setConvertForLimitedDac,
+                    )
+                }
+                val fixedVolTitle = DesktopStrings["bit_perfect_fixed_volume", "Fixed 100% volume (0 dB)"]
+                row(fixedVolTitle, "volume", "fixed", "100%", "0 db", "dac", "hardware", "bitperfect", divided = false) {
+                    DesktopSettingsSubRow(
+                        title = fixedVolTitle,
+                        subtitle = DesktopStrings[
+                            "bit_perfect_fixed_volume_subtitle",
+                            "Keeps app and DAC mixer volume locked at 100% (0 dB) for external DACs with a physical knob. Turn off to use the in-app slider for laptop or buttonless DACs.",
+                        ],
+                        checked = bitPerfectVolumeMode == DesktopBitPerfectVolumeMode.FIXED_FULL,
+                        onCheckedChange = { fixed ->
+                            DesktopBitPerfect.setVolumeMode(
+                                if (fixed) DesktopBitPerfectVolumeMode.FIXED_FULL else DesktopBitPerfectVolumeMode.HARDWARE_DAC,
+                            )
+                        },
                     )
                 }
             }

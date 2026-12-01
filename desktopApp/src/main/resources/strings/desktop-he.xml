@@ -652,4 +652,9 @@
     <string name="d_local_quick_picks">בחירה מהירה</string>
     <string name="d_local_all_formats">כל הפורמטים (%1$d)</string>
     <string name="d_local_lossless_count">%1$d ללא אובדן</string>
+    <string name="bit_perfect_fixed_volume">עוצמת שמע קבועה 100% (0 dB)</string>
+    <string name="bit_perfect_fixed_volume_subtitle">נועל את עוצמת האפליקציה ומערבל ה-DAC על 100% (0 dB) עבור ממירים חיצוניים עם חוגה פיזית. כבה כדי להשתמש במחוון האפליקציה במחשבים ניידים או ב-DAC ללא כפתורים.</string>
+    <string name="bit_perfect_volume_fixed_short">קבוע 100%</string>
+    <string name="bit_perfect_volume_hardware_short">חומרה</string>
+    <string name="pipeline_fixed_full">קבוע 100% (0 dB)</string>
 </resources>

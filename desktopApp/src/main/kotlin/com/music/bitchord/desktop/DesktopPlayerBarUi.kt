@@ -437,7 +437,7 @@ internal fun HoverableLinkText(
 
 @Composable
 internal fun DesktopTimelineSlider(
-    value: Float,
+    valueProvider: () -> Float,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit,
     scrubberAlpha: Float,
@@ -507,7 +507,7 @@ internal fun DesktopTimelineSlider(
             }
 
             // Active played track
-            val frac = value.coerceIn(0f, 1f)
+            val frac = valueProvider().coerceIn(0f, 1f)
             val playedWidth = size.width * frac
             if (playedWidth > 0f) {
                 drawRoundRect(
@@ -633,9 +633,8 @@ internal fun DesktopAppleMusicBottomBar(
     song: Song?,
     isPlaying: Boolean,
     isLoading: Boolean,
-    previousEnabled: Boolean,
-    progress: Float,
-    positionMs: Long = 0L,
+    hasQueuePrevious: Boolean,
+    positionMsProvider: () -> Long,
     durationMs: Long = 0L,
     onSeek: (Float) -> Unit,
     volume: Float,
@@ -679,7 +678,9 @@ internal fun DesktopAppleMusicBottomBar(
 
     var isSeeking by remember { mutableStateOf(false) }
     var seekProgress by remember { mutableStateOf(0f) }
-    val displayedProgress = if (isSeeking) seekProgress else progress.coerceIn(0f, 1f)
+    val previousEnabled by remember(hasQueuePrevious, positionMsProvider) {
+        derivedStateOf { hasQueuePrevious || positionMsProvider() > BACK_RESTARTS_AFTER_MS }
+    }
 
     val showTotalDuration by DesktopPlayerSettings.showTotalDuration.collectAsState()
     val showBestPart by DesktopPlayerSettings.showBestPart.collectAsState()
@@ -1076,7 +1077,7 @@ internal fun DesktopAppleMusicBottomBar(
                         val currentMs = if (isSeeking) {
                             (seekProgress * durationMs).toLong().coerceIn(0L, durationMs)
                         } else {
-                            positionMs.coerceIn(0L, durationMs.coerceAtLeast(0L))
+                            positionMsProvider().coerceIn(0L, durationMs.coerceAtLeast(0L))
                         }
                         val elapsedStr = formatTime(currentMs)
                         val remainingMs = (durationMs - currentMs).coerceAtLeast(0L)
@@ -1113,7 +1114,15 @@ internal fun DesktopAppleMusicBottomBar(
 
                     // 3. Unified timeline slider (always responsive to clicks and hover with generous hit target)
                     DesktopTimelineSlider(
-                        value = displayedProgress,
+                        valueProvider = {
+                            if (isSeeking) {
+                                seekProgress
+                            } else if (durationMs > 0L) {
+                                (positionMsProvider().toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+                            } else {
+                                0f
+                            }
+                        },
                         onValueChange = { frac ->
                             isSeeking = true
                             seekProgress = frac
@@ -1166,6 +1175,7 @@ internal fun DesktopAppleMusicBottomBar(
                 menu?.invoke()
                 val hideVolumeBar by DesktopAppearanceSettings.hideVolumeBar.collectAsState()
                 val bitPerfectStatus by DesktopBitPerfect.status.collectAsState()
+                val bitPerfectVolumeMode by DesktopBitPerfect.volumeMode.collectAsState()
                 val dacVolumeLevel by DesktopDacVolume.level.collectAsState()
                 if (!hideVolumeBar) {
                     var volumePopupOpen by remember { mutableStateOf(false) }
@@ -1184,11 +1194,11 @@ internal fun DesktopAppleMusicBottomBar(
                         if (volumePopupOpen) {
                             Popup(
                                 alignment = Alignment.TopCenter,
-                                offset = IntOffset(0, -60),
+                                offset = IntOffset(0, if (bitPerfectStatus.active) -96 else -60),
                                 onDismissRequest = { volumePopupOpen = false },
                                 properties = PopupProperties(focusable = true),
                             ) {
-                                val volShape = RoundedCornerShape(percent = 50)
+                                val volShape = if (bitPerfectStatus.active) RoundedCornerShape(18.dp) else RoundedCornerShape(percent = 50)
                                 Box(
                                     modifier = Modifier
                                         .desktopPopupMotion(pivotX = 0.5f, pivotY = 1f, slideYDp = 6.dp)
@@ -1197,35 +1207,59 @@ internal fun DesktopAppleMusicBottomBar(
                                         .clip(volShape)
                                         .desktopBarGlass(volShape, tintAlpha = 0.52f, borderAlpha = 0.15f),
                                 ) {
-                                    Row(
-                                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        DesktopThinSlider(
-                                            value = if (bpLocked) 1f else displayedVolume,
-                                            onValueChange = { next ->
-                                                if (activeHwVol != null) DesktopDacVolume.set(next) else onVolumeChange(next)
-                                            },
-                                            enabled = !bpLocked,
-                                            idleHeight = 4.dp,
-                                            activeHeight = 6.dp,
-                                            activeColor = DesktopInk.copy(alpha = if (bpLocked) 0.35f else 0.92f),
-                                            modifier = Modifier.width(90.dp),
-                                        )
-                                        onOpenAudioOutput?.let { openOutput ->
-                                            Spacer(Modifier.width(6.dp))
-                                            DesktopToolbarButton(
-                                                onClick = {
-                                                    volumePopupOpen = false
-                                                    openOutput()
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            DesktopThinSlider(
+                                                value = if (bpLocked) 1f else displayedVolume,
+                                                onValueChange = { next ->
+                                                    if (activeHwVol != null) DesktopDacVolume.set(next) else onVolumeChange(next)
                                                 },
-                                                size = 24.dp,
+                                                enabled = !bpLocked,
+                                                idleHeight = 4.dp,
+                                                activeHeight = 6.dp,
+                                                activeColor = DesktopInk.copy(alpha = if (bpLocked) 0.35f else 0.92f),
+                                                modifier = Modifier.width(90.dp),
+                                            )
+                                            onOpenAudioOutput?.let { openOutput ->
+                                                Spacer(Modifier.width(6.dp))
+                                                DesktopToolbarButton(
+                                                    onClick = {
+                                                        volumePopupOpen = false
+                                                        openOutput()
+                                                    },
+                                                    size = 24.dp,
+                                                ) {
+                                                    Icon(
+                                                        Icons.Rounded.Headphones,
+                                                        DesktopStrings["audio_output", "Audio output"],
+                                                        tint = DesktopSecondary,
+                                                        modifier = Modifier.size(15.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        if (bitPerfectStatus.active) {
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
                                             ) {
-                                                Icon(
-                                                    Icons.Rounded.Headphones,
-                                                    DesktopStrings["audio_output", "Audio output"],
-                                                    tint = DesktopSecondary,
-                                                    modifier = Modifier.size(15.dp),
+                                                DesktopBitPerfectVolumeChip(
+                                                    label = DesktopStrings["bit_perfect_volume_fixed_short", "Fixed 100%"],
+                                                    selected = bitPerfectVolumeMode == DesktopBitPerfectVolumeMode.FIXED_FULL,
+                                                    onClick = {
+                                                        DesktopBitPerfect.setVolumeMode(DesktopBitPerfectVolumeMode.FIXED_FULL)
+                                                    },
+                                                )
+                                                DesktopBitPerfectVolumeChip(
+                                                    label = DesktopStrings["bit_perfect_volume_hardware_short", "Hardware"],
+                                                    selected = bitPerfectVolumeMode == DesktopBitPerfectVolumeMode.HARDWARE_DAC,
+                                                    onClick = {
+                                                        DesktopBitPerfect.setVolumeMode(DesktopBitPerfectVolumeMode.HARDWARE_DAC)
+                                                    },
                                                 )
                                             }
                                         }
@@ -1239,6 +1273,34 @@ internal fun DesktopAppleMusicBottomBar(
         }
     }
 }
+}
+
+@Composable
+private fun DesktopBitPerfectVolumeChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(percent = 50)
+    val bg = if (selected) DesktopAccent.copy(alpha = 0.24f) else DesktopInk.copy(alpha = 0.08f)
+    val fg = if (selected) DesktopAccent else DesktopSecondary
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = fg,
+            fontSize = 10.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
 }
 
 @Composable

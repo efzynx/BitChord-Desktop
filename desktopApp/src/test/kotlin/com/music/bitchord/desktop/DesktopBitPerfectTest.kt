@@ -7,6 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -220,6 +221,70 @@ class DesktopBitPerfectTest {
             assertNull(DesktopDacVolume.level.value)
         } finally {
             DesktopDacVolume.onClosed()
+        }
+    }
+
+    @Test
+    fun `DesktopDacVolume switches cleanly between Fixed 100pct and Hardware DAC control`() {
+        assertEquals(
+            0.0,
+            DesktopDacVolume.unityDbFor(DesktopHardwareVolumeSnapshot("PCM", -80.0, 0.0, -30.0)),
+            1e-6,
+        )
+        assertEquals(
+            0.0,
+            DesktopDacVolume.unityDbFor(DesktopHardwareVolumeSnapshot("PCM", -60.0, 6.0, -24.0)),
+            1e-6,
+        )
+        assertEquals(
+            -3.0,
+            DesktopDacVolume.unityDbFor(DesktopHardwareVolumeSnapshot("PCM", -80.0, -3.0, -30.0)),
+            1e-6,
+        )
+
+        val previousMode = DesktopBitPerfect.volumeMode.value
+        var hwDb = -32.0
+        var hwMuted = true
+        val reader = {
+            DesktopHardwareVolumeSnapshot("Master", minDb = -64.0, maxDb = 0.0, currentDb = hwDb, muted = hwMuted)
+        }
+        val setter: (Double, Boolean) -> Double? = { db, mute ->
+            hwDb = db
+            hwMuted = mute
+            db
+        }
+
+        try {
+            DesktopBitPerfect.setVolumeMode(DesktopBitPerfectVolumeMode.FIXED_FULL)
+            DesktopDacVolume.onOpened(
+                initial = reader(),
+                setter = setter,
+                infoReader = reader,
+                volumeMode = DesktopBitPerfectVolumeMode.FIXED_FULL,
+            )
+            assertNull(DesktopDacVolume.level.value)
+            val deadline1 = System.currentTimeMillis() + 500
+            while ((hwMuted || abs(hwDb) > 0.01) && System.currentTimeMillis() < deadline1) Thread.sleep(10)
+            assertEquals(0.0, hwDb, 1e-3)
+            assertFalse(hwMuted)
+
+            // Switch live to Hardware DAC control: slider unlocks and tracks current DAC dB.
+            hwDb = -16.0
+            DesktopBitPerfect.setVolumeMode(DesktopBitPerfectVolumeMode.HARDWARE_DAC)
+            val deadline2 = System.currentTimeMillis() + 500
+            while (DesktopDacVolume.level.value == null && System.currentTimeMillis() < deadline2) Thread.sleep(10)
+            val unlockedLevel = assertNotNull(DesktopDacVolume.level.value)
+            assertTrue(unlockedLevel in 0.70f..0.80f, "expected ~0.75 for -16 dB, got $unlockedLevel")
+
+            // Switch back live to Fixed 100%: slider locks again and DAC returns to 0 dB.
+            DesktopBitPerfect.setVolumeMode(DesktopBitPerfectVolumeMode.FIXED_FULL)
+            assertNull(DesktopDacVolume.level.value)
+            val deadline3 = System.currentTimeMillis() + 500
+            while (abs(hwDb) > 0.01 && System.currentTimeMillis() < deadline3) Thread.sleep(10)
+            assertEquals(0.0, hwDb, 1e-3)
+        } finally {
+            DesktopDacVolume.onClosed()
+            DesktopBitPerfect.setVolumeMode(previousMode)
         }
     }
 }

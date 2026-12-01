@@ -147,7 +147,7 @@ internal object DesktopLocalMetadata {
         val normalized = path.toAbsolutePath().normalize()
         val key = normalized.toString()
         val cache = cacheFor(cacheFile)
-        val cached = cache[key]
+        val cached = synchronized(lock) { cache[key] }
         if (cached != null && cached.mtimeSec == mtimeSec && cached.sizeBytes == sizeBytes) {
             val artPath = cached.metadata.artworkPath
             if (artPath == null || Files.isRegularFile(Path.of(artPath))) {
@@ -511,7 +511,7 @@ internal object DesktopLocalMetadata {
     }
 
     private fun loadCache(cacheFile: Path): MutableMap<String, CachedEntry> {
-        val map = LinkedHashMap<String, CachedEntry>()
+        val map = ConcurrentHashMap<String, CachedEntry>()
         if (!Files.isRegularFile(cacheFile)) return map
         runCatching {
             Files.readAllLines(cacheFile, StandardCharsets.UTF_8).forEach { line ->

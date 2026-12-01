@@ -234,6 +234,7 @@ internal fun DesktopSettingsRouter(
     val bitPerfectStatus by DesktopBitPerfect.status.collectAsState()
     val bitPerfectReady by DesktopBitPerfect.ready.collectAsState()
     val convertForLimitedDac by DesktopBitPerfect.convertForLimitedDac.collectAsState()
+    val bitPerfectVolumeMode by DesktopBitPerfect.volumeMode.collectAsState()
     val party by DesktopListenTogether.state.collectAsState()
     val changes by DesktopAudioDevices.changes.collectAsState()
     val bitPerfectSupported = remember(changes) { DesktopBitPerfect.isSupportedOnHost() }
@@ -423,6 +424,7 @@ internal fun DesktopSettingsRouter(
                         bitPerfectReady = bitPerfectReady,
                         bitPerfectSupported = bitPerfectSupported,
                         convertForLimitedDac = convertForLimitedDac,
+                        bitPerfectVolumeMode = bitPerfectVolumeMode,
                     )
                 }
                 if (showCategory(DesktopSettingsPage.APPEARANCE)) {

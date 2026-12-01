@@ -177,6 +177,7 @@ internal object DesktopJvmProfile {
 
     fun trimMemoryNow() {
         DesktopArtworkCache.trimMemory()
+        DesktopAudioSpectrumAnalyzer.trimMemory()
         System.gc()
     }
 

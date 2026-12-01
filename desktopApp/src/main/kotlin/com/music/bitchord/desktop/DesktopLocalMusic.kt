@@ -7,19 +7,28 @@ import java.nio.file.Paths
 import java.nio.file.attribute.BasicFileAttributes
 import java.time.Instant
 import java.util.Locale
+import java.util.Optional
+import java.util.concurrent.Callable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import kotlin.io.path.extension
 import kotlin.io.path.nameWithoutExtension
 
 /** Finds ordinary audio files without requiring an Android MediaStore. */
 object DesktopLocalMusic {
     private val supportedExtensions = setOf("aac", "flac", "m4a", "mp3", "ogg", "wav", "webm")
+    private const val PARALLEL_SCAN_THRESHOLD = 8
+    private const val MAX_SCAN_WORKERS = 4
 
     fun scan(downloads: List<Song> = DesktopPersistence().downloads()): List<Song> {
         val filterNonMusic = DesktopPersistence().boolean(KEY_FILTER_NON_MUSIC_AUDIO, false)
-        val scanned = roots()
+        val unknownArtist = DesktopStrings["unknown_artist", "Unknown artist"]
+        val candidatePaths = roots()
             .filter(Files::isDirectory)
-            .flatMap { scanDirectory(it, filterNonMusic) }
-            .distinctBy(Song::localPath)
+            .flatMap { collectAudioPaths(it, filterNonMusic) }
+            .distinctBy { it.toAbsolutePath().normalize() }
+        val sidecarCache = ConcurrentHashMap<Path, Optional<String>>()
+        val scanned = probePaths(candidatePaths, unknownArtist, sidecarCache)
         DesktopLocalMetadata.flushCache()
         return DesktopLocalMetadata.enrichWithDownloads(scanned, downloads)
             .sortedBy { it.title.lowercase() }
@@ -68,14 +77,40 @@ object DesktopLocalMusic {
         chooser.selectedFile?.toPath()
     }.getOrNull()
 
-    private fun scanDirectory(root: Path, filterNonMusic: Boolean): List<Song> = buildList {
+    private fun collectAudioPaths(root: Path, filterNonMusic: Boolean): List<Path> = buildList {
         runCatching {
             Files.walk(root, 4).use { files ->
                 files.filter(Files::isRegularFile)
                     .filter { it.extension.lowercase() in supportedExtensions }
                     .filter { !filterNonMusic || isMusic(it) }
-                    .forEach { path -> add(path.toSong()) }
+                    .forEach(::add)
             }
+        }
+    }
+
+    internal fun probePaths(
+        paths: List<Path>,
+        unknownArtist: String = DesktopStrings["unknown_artist", "Unknown artist"],
+        sidecarCache: ConcurrentHashMap<Path, Optional<String>> = ConcurrentHashMap(),
+    ): List<Song> {
+        if (paths.isEmpty()) return emptyList()
+        val workerCount = minOf(
+            MAX_SCAN_WORKERS,
+            Runtime.getRuntime().availableProcessors().coerceAtLeast(1),
+        )
+        if (paths.size < PARALLEL_SCAN_THRESHOLD || workerCount <= 1) {
+            return paths.map { it.toSong(unknownArtist, sidecarCache) }
+        }
+        val pool = Executors.newFixedThreadPool(workerCount) { runnable ->
+            Thread(runnable, "BitChord-local-scan").apply { isDaemon = true }
+        }
+        return try {
+            val futures = paths.map { path ->
+                pool.submit(Callable { path.toSong(unknownArtist, sidecarCache) })
+            }
+            futures.map { it.get() }
+        } finally {
+            pool.shutdownNow()
         }
     }
 
@@ -104,11 +139,17 @@ object DesktopLocalMusic {
      */
     private const val MIN_MUSIC_BYTES = 240L * 1024
 
-    internal fun songForFile(path: Path): Song = path.toSong()
+    internal fun songForFile(path: Path): Song = path.toSong(
+        unknownArtist = DesktopStrings["unknown_artist", "Unknown artist"],
+        sidecarCache = null,
+    )
 
     internal const val KEY_FILTER_NON_MUSIC_AUDIO = "filter_non_music_audio"
 
-    private fun Path.toSong(): Song {
+    private fun Path.toSong(
+        unknownArtist: String,
+        sidecarCache: ConcurrentHashMap<Path, Optional<String>>?,
+    ): Song {
         val absolutePath = toAbsolutePath().normalize()
         val attributes = runCatching {
             Files.readAttributes(absolutePath, BasicFileAttributes::class.java)
@@ -120,13 +161,12 @@ object DesktopLocalMusic {
         val sizeBytes = attributes?.size() ?: 0L
 
         val probed = DesktopLocalMetadata.probeCached(absolutePath, mtimeSec, sizeBytes)
-        val unknownArtist = DesktopStrings["unknown_artist", "Unknown artist"]
         val parsed = DesktopLocalMetadata.parseFileName(nameWithoutExtension, unknownArtist)
         val title = probed.title?.takeIf(String::isNotBlank) ?: parsed.title
         val artist = probed.artist?.takeIf(String::isNotBlank) ?: parsed.artist
         val thumbnailUrl = probed.artworkPath
             ?.let { runCatching { Path.of(it).toUri().toString() }.getOrNull() }
-            ?: DesktopLocalMetadata.findSidecarArtwork(absolutePath)
+            ?: resolveSidecarArtwork(absolutePath, sidecarCache)
         val resolvedQuality = DesktopLocalMetadata.resolveAudioQuality(probed, extension)
         return Song(
             videoId = "local:$identity",
@@ -143,6 +183,17 @@ object DesktopLocalMusic {
             sourceHiRes = resolvedQuality.sourceHiRes,
             trackNumber = probed.trackNumber,
         )
+    }
+
+    private fun resolveSidecarArtwork(
+        audioFile: Path,
+        sidecarCache: ConcurrentHashMap<Path, Optional<String>>?,
+    ): String? {
+        val parent = audioFile.parent ?: return null
+        if (sidecarCache == null) return DesktopLocalMetadata.findSidecarArtwork(audioFile)
+        return sidecarCache.computeIfAbsent(parent) {
+            Optional.ofNullable(DesktopLocalMetadata.findSidecarArtwork(audioFile))
+        }.orElse(null)
     }
 }
 

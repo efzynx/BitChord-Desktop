@@ -11,6 +11,11 @@ internal enum class DesktopBitPerfectMode {
     val isEnabled: Boolean get() = this != OFF
 }
 
+internal enum class DesktopBitPerfectVolumeMode {
+    HARDWARE_DAC,
+    FIXED_FULL,
+}
+
 internal data class DesktopBitPerfectStatus(
     val active: Boolean = false,
     val driver: String? = null,
@@ -37,6 +42,7 @@ internal object DesktopBitPerfect {
 
     private const val KEY_MODE = "bit_perfect_mode"
     private const val KEY_CONVERT = "bit_perfect_convert_dac"
+    private const val KEY_VOLUME_MODE = "bit_perfect_volume_mode"
 
     private val persistence = DesktopPersistence()
 
@@ -45,6 +51,9 @@ internal object DesktopBitPerfect {
 
     private val _convertForLimitedDac = MutableStateFlow(persistence.boolean(KEY_CONVERT, true))
     val convertForLimitedDac: StateFlow<Boolean> = _convertForLimitedDac
+
+    private val _volumeMode = MutableStateFlow(readVolumeMode())
+    val volumeMode: StateFlow<DesktopBitPerfectVolumeMode> = _volumeMode
 
     private val _status = MutableStateFlow(DesktopBitPerfectStatus())
     val status: StateFlow<DesktopBitPerfectStatus> = _status
@@ -67,6 +76,12 @@ internal object DesktopBitPerfect {
         _convertForLimitedDac.value = enabled
     }
 
+    fun setVolumeMode(mode: DesktopBitPerfectVolumeMode) {
+        persistence.saveString(KEY_VOLUME_MODE, mode.name)
+        _volumeMode.value = mode
+        DesktopDacVolume.applyVolumeMode(mode)
+    }
+
     fun publishStatus(status: DesktopBitPerfectStatus) {
         _status.value = status
     }
@@ -83,6 +98,12 @@ internal object DesktopBitPerfect {
     private fun readMode(): DesktopBitPerfectMode {
         val raw = persistence.string(KEY_MODE, DesktopBitPerfectMode.OFF.name)
         return DesktopBitPerfectMode.entries.firstOrNull { it.name == raw } ?: DesktopBitPerfectMode.OFF
+    }
+
+    private fun readVolumeMode(): DesktopBitPerfectVolumeMode {
+        val raw = persistence.string(KEY_VOLUME_MODE, DesktopBitPerfectVolumeMode.HARDWARE_DAC.name)
+        return DesktopBitPerfectVolumeMode.entries.firstOrNull { it.name == raw }
+            ?: DesktopBitPerfectVolumeMode.HARDWARE_DAC
     }
 }
 

@@ -652,4 +652,9 @@
     <string name="d_local_quick_picks">Sélection rapide</string>
     <string name="d_local_all_formats">Tous les formats (%1$d)</string>
     <string name="d_local_lossless_count">%1$d sans perte</string>
+    <string name="bit_perfect_fixed_volume">Volume fixe à 100 % (0 dB)</string>
+    <string name="bit_perfect_fixed_volume_subtitle">Maintient le volume de l'application et du mixeur du DAC verrouillé à 100 % (0 dB) pour les DAC externes avec molette physique. Désactivez pour utiliser le curseur intégré sur les DAC sans bouton ou de portable.</string>
+    <string name="bit_perfect_volume_fixed_short">Fixe 100 %</string>
+    <string name="bit_perfect_volume_hardware_short">Matériel</string>
+    <string name="pipeline_fixed_full">Fixe 100 % (0 dB)</string>
 </resources>

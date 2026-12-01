@@ -7,7 +7,6 @@ import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -93,8 +92,10 @@ internal object DesktopAudioSpectrumAnalyzer {
     private const val FLOOR_DB = -120f
     private const val MAX_DIRECT_DECODE_SECONDS = 480.0
     private const val SEEK_SEGMENTS = 96
+    private const val MAX_CACHED_RESULTS = 20L
+    private const val TRIMMED_CACHED_RESULTS = 4L
 
-    private val cache = ConcurrentHashMap<String, DesktopSpectrumResult>()
+    private val cache = DesktopByteBudgetLru<DesktopSpectrumResult>(MAX_CACHED_RESULTS) { 1L }
 
     private val hannWindow = FloatArray(FFT_SIZE) { i ->
         (0.5 * (1.0 - cos(2.0 * PI * i / (FFT_SIZE - 1)))).toFloat()
@@ -118,6 +119,10 @@ internal object DesktopAudioSpectrumAnalyzer {
         cache.clear()
     }
 
+    fun trimMemory() {
+        cache.trimTo(TRIMMED_CACHED_RESULTS)
+    }
+
     fun resolveLocalPath(song: Song): Path? {
         song.localPath?.takeIf(String::isNotBlank)?.let { raw ->
             val p = runCatching { Paths.get(raw).toAbsolutePath().normalize() }.getOrNull()
@@ -139,10 +144,10 @@ internal object DesktopAudioSpectrumAnalyzer {
                 val mtime = runCatching { Files.getLastModifiedTime(path).toMillis() }.getOrDefault(0L)
                 val cacheKey = "${path}|$sizeBytes|$mtime"
                 if (!forceRefresh) {
-                    cache[cacheKey]?.let { return@runCatching it }
+                    cache.get(cacheKey)?.let { return@runCatching it }
                 }
                 val computed = computeSpectrum(song, path, sizeBytes)
-                cache[cacheKey] = computed
+                cache.put(cacheKey, computed)
                 computed
             }
         }

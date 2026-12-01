@@ -652,4 +652,9 @@
     <string name="d_local_quick_picks">Szybki wybór</string>
     <string name="d_local_all_formats">Wszystkie formaty (%1$d)</string>
     <string name="d_local_lossless_count">%1$d bezstratnych</string>
+    <string name="bit_perfect_fixed_volume">Stała głośność 100% (0 dB)</string>
+    <string name="bit_perfect_fixed_volume_subtitle">Blokuje głośność aplikacji i miksera DAC na poziomie 100% (0 dB) dla zewnętrznych przetworników z pokrętłem. Wyłącz, aby używać suwaka w aplikacji dla laptopów lub DAC-ów bez przycisków.</string>
+    <string name="bit_perfect_volume_fixed_short">Stała 100%</string>
+    <string name="bit_perfect_volume_hardware_short">Sprzęt</string>
+    <string name="pipeline_fixed_full">Stała 100% (0 dB)</string>
 </resources>

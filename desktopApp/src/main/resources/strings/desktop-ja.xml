@@ -652,4 +652,9 @@
     <string name="d_local_quick_picks">クイックピック</string>
     <string name="d_local_all_formats">すべての形式 (%1$d)</string>
     <string name="d_local_lossless_count">%1$d 曲 ロスレス</string>
+    <string name="bit_perfect_fixed_volume">固定音量 100% (0 dB)</string>
+    <string name="bit_perfect_fixed_volume_subtitle">物理ノブ付き外付け DAC 向けに、アプリと DAC ミキサーの音量を 100% (0 dB) に固定します。ノート PC や音量ボタンのない DAC でアプリ内スライダーを使う場合はオフにしてください。</string>
+    <string name="bit_perfect_volume_fixed_short">固定 100%</string>
+    <string name="bit_perfect_volume_hardware_short">ハードウェア</string>
+    <string name="pipeline_fixed_full">固定 100% (0 dB)</string>
 </resources>

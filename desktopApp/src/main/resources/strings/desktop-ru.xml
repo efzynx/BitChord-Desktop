@@ -652,4 +652,9 @@
     <string name="d_local_quick_picks">Быстрый выбор</string>
     <string name="d_local_all_formats">Все форматы (%1$d)</string>
     <string name="d_local_lossless_count">%1$d без потерь</string>
+    <string name="bit_perfect_fixed_volume">Фиксированная громкость 100% (0 dB)</string>
+    <string name="bit_perfect_fixed_volume_subtitle">Фиксирует громкость приложения и микшера ЦАП на уровне 100% (0 dB) для внешних ЦАП с физическим регулятором. Отключите, чтобы управлять громкостью встроенных или бескнопочных ЦАП из приложения.</string>
+    <string name="bit_perfect_volume_fixed_short">Фикс. 100%</string>
+    <string name="bit_perfect_volume_hardware_short">Аппаратная</string>
+    <string name="pipeline_fixed_full">Фикс. 100% (0 dB)</string>
 </resources>

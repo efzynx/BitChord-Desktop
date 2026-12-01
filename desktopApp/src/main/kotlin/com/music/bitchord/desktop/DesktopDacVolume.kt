@@ -40,6 +40,10 @@ internal object DesktopDacVolume {
 
     private var writer: ((db: Double, mute: Boolean) -> Double?)? = null
     private var reader: (() -> DesktopHardwareVolumeSnapshot?)? = null
+    private var boundSetter: ((db: Double, mute: Boolean) -> Double?)? = null
+    private var boundReader: (() -> DesktopHardwareVolumeSnapshot?)? = null
+    private var boundInitial: DesktopHardwareVolumeSnapshot? = null
+    private var activeVolumeMode: DesktopBitPerfectVolumeMode = DesktopBitPerfectVolumeMode.HARDWARE_DAC
     private var lastNonZeroLevel = 0.7f
     private val pendingTarget = AtomicReference<Pair<Double, Boolean>?>(null)
     private val executor = Executors.newSingleThreadExecutor { r ->
@@ -51,21 +55,96 @@ internal object DesktopDacVolume {
         initial: DesktopHardwareVolumeSnapshot?,
         setter: (db: Double, mute: Boolean) -> Double?,
         infoReader: (() -> DesktopHardwareVolumeSnapshot?)? = null,
+        volumeMode: DesktopBitPerfectVolumeMode = DesktopBitPerfect.volumeMode.value,
     ) {
         if (initial == null || !initial.available) {
             onClosed()
             return
         }
-        writer = setter
-        reader = infoReader
-        _snapshot.value = initial
-        val frac = if (initial.muted) 0f else fractionOf(initial)
-        if (frac > 0.01f) lastNonZeroLevel = frac
-        _level.value = frac
+        boundInitial = initial
+        boundSetter = setter
+        boundReader = infoReader
+        activeVolumeMode = volumeMode
+        if (volumeMode == DesktopBitPerfectVolumeMode.FIXED_FULL) {
+            disableSliderControlLocked()
+            val targetDb = unityDbFor(initial)
+            executor.execute {
+                if (boundSetter !== setter) return@execute
+                val settled = runCatching { setter(targetDb, false) }.getOrNull()
+                if (settled != null && settled.isFinite()) {
+                    synchronized(this@DesktopDacVolume) {
+                        if (boundSetter === setter) {
+                            boundInitial = initial.copy(currentDb = settled, muted = false)
+                        }
+                    }
+                }
+            }
+            return
+        }
+        activateHardwareControlLocked(initial, setter, infoReader)
+    }
+
+    @Synchronized
+    fun applyVolumeMode(mode: DesktopBitPerfectVolumeMode) {
+        activeVolumeMode = mode
+        val setter = boundSetter ?: return
+        val readerFn = boundReader
+        val initial = boundInitial ?: return
+        if (mode == DesktopBitPerfectVolumeMode.FIXED_FULL) {
+            disableSliderControlLocked()
+            val fallbackDb = unityDbFor(initial)
+            executor.execute {
+                if (boundSetter !== setter || activeVolumeMode != DesktopBitPerfectVolumeMode.FIXED_FULL) return@execute
+                val latest = runCatching { readerFn?.invoke() }.getOrNull()?.takeIf { it.available }
+                val baseSnap = latest ?: initial
+                val targetDb = unityDbFor(baseSnap)
+                val settled = runCatching { setter(targetDb, false) }.getOrNull() ?: fallbackDb
+                synchronized(this@DesktopDacVolume) {
+                    if (boundSetter === setter && settled.isFinite()) {
+                        boundInitial = baseSnap.copy(currentDb = settled, muted = false)
+                    }
+                }
+            }
+            return
+        }
+        if (readerFn == null) {
+            activateHardwareControlLocked(initial, setter, null)
+            return
+        }
+        executor.execute {
+            val latest = runCatching { readerFn.invoke() }.getOrNull()?.takeIf { it.available } ?: initial
+            synchronized(this@DesktopDacVolume) {
+                if (boundSetter === setter && activeVolumeMode == DesktopBitPerfectVolumeMode.HARDWARE_DAC) {
+                    boundInitial = latest
+                    activateHardwareControlLocked(latest, setter, readerFn)
+                }
+            }
+        }
     }
 
     @Synchronized
     fun onClosed() {
+        boundInitial = null
+        boundSetter = null
+        boundReader = null
+        disableSliderControlLocked()
+    }
+
+    private fun activateHardwareControlLocked(
+        snapshot: DesktopHardwareVolumeSnapshot,
+        setter: (db: Double, mute: Boolean) -> Double?,
+        infoReader: (() -> DesktopHardwareVolumeSnapshot?)?,
+    ) {
+        writer = setter
+        reader = infoReader
+        pendingTarget.set(null)
+        _snapshot.value = snapshot
+        val frac = if (snapshot.muted) 0f else fractionOf(snapshot)
+        if (frac > 0.01f) lastNonZeroLevel = frac
+        _level.value = frac
+    }
+
+    private fun disableSliderControlLocked() {
         writer = null
         reader = null
         pendingTarget.set(null)
@@ -147,4 +226,7 @@ internal object DesktopDacVolume {
         val floor = maxOf(volume.minDb, FLOOR_DB)
         return floor + fraction.coerceIn(0f, 1f) * (volume.maxDb - floor)
     }
+
+    internal fun unityDbFor(volume: DesktopHardwareVolumeSnapshot): Double =
+        0.0.coerceIn(volume.minDb, volume.maxDb)
 }

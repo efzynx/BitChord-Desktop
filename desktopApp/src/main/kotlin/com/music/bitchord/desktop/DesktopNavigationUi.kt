@@ -855,6 +855,7 @@ internal fun DesktopSidebar(
         if (!windowInfo.isWindowFocused) {
             restoreSearchFocus = searchFocused
             DesktopArtworkCache.trimMemory()
+            DesktopAudioSpectrumAnalyzer.trimMemory()
         } else if (restoreSearchFocus) {
             // Let the desktop window finish its activation before asking Compose to put the native
             // text input target back in focus.

@@ -255,6 +255,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -389,7 +390,9 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -1856,7 +1859,14 @@ fun BitChordDesktopApp() {
             }
         }
     }
-    val playback by playbackEngine.state.collectAsState()
+    val playback by remember(playbackEngine) {
+        playbackEngine.state
+            .map { it.copy(positionMs = 0L, positionSampledAtNanos = 0L) }
+            .distinctUntilChanged()
+    }.collectAsState(initial = playbackEngine.state.value.copy(positionMs = 0L, positionSampledAtNanos = 0L))
+    val playbackPositionMs = remember(playbackEngine) {
+        mutableLongStateOf(playbackEngine.state.value.positionMs)
+    }
 
     // The shared player reads the playhead off this one object, and only where it
     // draws it — see PlaybackPosition — so a tick never recomposes the player.
@@ -1866,6 +1876,7 @@ fun BitChordDesktopApp() {
         playbackEngine.state.collect {
             // The audio thread's own timestamp, not this collector's: it runs on the UI thread and
             // gets to a reading as late as the UI is busy.
+            playbackPositionMs.longValue = it.positionMs
             playerPosition.report(it.positionMs, it.positionSampledAtNanos)
             playerPosition.seeks = it.seeks
             playerPosition.advancing = !it.awaitingAudio
@@ -2021,7 +2032,7 @@ fun BitChordDesktopApp() {
     // Keyed on the same things, plus the rate: Discord counts the bar down on
     // its own clock, so only a change to what it was told is worth another push.
     LaunchedEffect(playback.song?.videoId, playback.isPlaying, playback.durationMs, playbackSpeed, playback.streamFormat) {
-        DesktopDiscordRpc.onPlaybackStateChanged(playback, playbackSpeed)
+        DesktopDiscordRpc.onPlaybackStateChanged(playbackEngine.state.value, playbackSpeed)
     }
     // The account's own history on YouTube Music, which is what the home feed is built out of.
     DisposableEffect(playback.song?.videoId) {
@@ -2042,7 +2053,7 @@ fun BitChordDesktopApp() {
     LaunchedEffect(playback.song?.videoId, playback.isPlaying) {
         val songId = playback.song?.videoId ?: return@LaunchedEffect
         if (!playback.isPlaying) return@LaunchedEffect
-        var previousPosition = playback.positionMs
+        var previousPosition = playbackEngine.state.value.positionMs
         var countedAsPlay = songId in statsCountedSongs
         while (currentCoroutineContext().isActive) {
             delay(STATS_SAMPLE_MS)
@@ -3845,6 +3856,7 @@ fun BitChordDesktopApp() {
         LaunchedEffect(mainWindowVisible) {
             if (wasMainWindowVisible && !mainWindowVisible) {
                 DesktopArtworkCache.trimMemory()
+                DesktopAudioSpectrumAnalyzer.trimMemory()
             }
             wasMainWindowVisible = mainWindowVisible
         }
@@ -3945,18 +3957,13 @@ fun BitChordDesktopApp() {
                         song = effectiveSong,
                         isPlaying = playback.isPlaying,
                         isLoading = playback.isLoading,
-                        previousEnabled = liveQueue.hasPrevious ||
-                            playback.positionMs > BACK_RESTARTS_AFTER_MS,
-                        progress = if (playback.durationMs > 0L) {
-                            playback.positionMs.toFloat() / playback.durationMs.toFloat()
-                        } else {
-                            0f
-                        },
-                        positionMs = playback.positionMs,
+                        hasQueuePrevious = liveQueue.hasPrevious,
+                        positionMsProvider = { playbackPositionMs.longValue },
                         durationMs = playback.durationMs,
                         onSeek = { fraction ->
-                            if (playback.durationMs > 0L) {
-                                seekPlayer((fraction * playback.durationMs).toLong().coerceIn(0L, playback.durationMs))
+                            val duration = playbackEngine.state.value.durationMs
+                            if (duration > 0L) {
+                                seekPlayer((fraction * duration).toLong().coerceIn(0L, duration))
                             }
                         },
                         volume = playback.volume,

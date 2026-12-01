@@ -26,6 +26,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import androidx.compose.ui.graphics.decodeToImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import kotlin.math.roundToInt
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
@@ -82,27 +84,88 @@ internal object DesktopArtworkCache {
     /** Drops memory-heavy artwork entries when app goes idle or to background. */
     fun trimMemory() = images.trimTo(budgetBytes / 2)
 
-    suspend fun load(url: String?, diskDir: Path = artworkDirectory): ImageBitmap? {
+    suspend fun load(
+        url: String?,
+        diskDir: Path = artworkDirectory,
+        maxPx: Int? = null,
+    ): ImageBitmap? {
         if (url.isNullOrBlank()) return null
-        images.get(url)?.let { return it }
+        val cacheKey = memoryCacheKey(url, maxPx)
+        images.get(cacheKey)?.let { return it }
 
         if (isRemoteUrl(url)) {
             readFromDisk(url, diskDir)?.let { cachedBytes ->
-                val decoded = runCatching { cachedBytes.decodeToImageBitmap() }.getOrNull()
+                val decoded = decodeBitmap(cachedBytes, maxPx)
                 if (decoded != null) {
-                    images.put(url, decoded)
+                    images.put(cacheKey, decoded)
                     return decoded
                 }
             }
         }
 
         val fetchedBytes = fetchBytes(url) ?: return null
-        val decoded = runCatching { fetchedBytes.decodeToImageBitmap() }.getOrNull() ?: return null
+        val decoded = decodeBitmap(fetchedBytes, maxPx) ?: return null
         if (isRemoteUrl(url)) {
             writeToDisk(url, fetchedBytes, diskDir)
         }
-        images.put(url, decoded)
+        images.put(cacheKey, decoded)
         return decoded
+    }
+
+    internal fun memoryCacheKey(url: String, maxPx: Int?): String =
+        if (maxPx != null && maxPx > 0) "$url#px=$maxPx" else url
+
+    internal fun scaledDimensions(width: Int, height: Int, maxPx: Int): Pair<Int, Int>? {
+        if (width <= 0 || height <= 0 || maxPx <= 0) return null
+        val longest = maxOf(width, height)
+        if (longest <= maxPx) return null
+        val scale = maxPx.toFloat() / longest.toFloat()
+        return (width * scale).roundToInt().coerceAtLeast(1) to
+            (height * scale).roundToInt().coerceAtLeast(1)
+    }
+
+    private fun decodeBitmap(bytes: ByteArray, maxPx: Int?): ImageBitmap? {
+        if (maxPx != null && maxPx > 0) {
+            val downsampled = runCatching {
+                val encoded = org.jetbrains.skia.Image.makeFromEncoded(bytes)
+                try {
+                    val target = scaledDimensions(encoded.width, encoded.height, maxPx)
+                    if (target == null) {
+                        encoded.toComposeImageBitmap()
+                    } else {
+                        val (targetW, targetH) = target
+                        val surface = org.jetbrains.skia.Surface.makeRasterN32Premul(targetW, targetH)
+                        try {
+                            val paint = org.jetbrains.skia.Paint().apply { isAntiAlias = true }
+                            try {
+                                surface.canvas.drawImageRect(
+                                    encoded,
+                                    org.jetbrains.skia.Rect.makeWH(encoded.width.toFloat(), encoded.height.toFloat()),
+                                    org.jetbrains.skia.Rect.makeWH(targetW.toFloat(), targetH.toFloat()),
+                                    org.jetbrains.skia.SamplingMode.LINEAR,
+                                    paint,
+                                    false,
+                                )
+                            } finally {
+                                paint.close()
+                            }
+                            val snapshot = surface.makeImageSnapshot()
+                            try {
+                                snapshot.toComposeImageBitmap()
+                            } finally {
+                                snapshot.close()
+                            }
+                        } finally {
+                            surface.close()
+                        }
+                    }
+                } finally {
+                    encoded.close()
+                }
+            }.getOrNull()
+            if (downsampled != null) return downsampled
+        }
+        return runCatching { bytes.decodeToImageBitmap() }.getOrNull()
     }
 
     /**
@@ -227,9 +290,9 @@ fun DesktopArtwork(
     placeholder: ImageVector? = null,
 ) {
     val sized = if (px != null) url.artworkAt(px) else url
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = sized) {
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = sized, key2 = px) {
         value = withContext(Dispatchers.IO) {
-            DesktopArtworkCache.load(sized)
+            DesktopArtworkCache.load(sized, maxPx = px)
         }
     }
     if (bitmap == null) {

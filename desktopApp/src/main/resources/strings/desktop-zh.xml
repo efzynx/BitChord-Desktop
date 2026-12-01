@@ -652,4 +652,9 @@
     <string name="d_local_quick_picks">快速精选</string>
     <string name="d_local_all_formats">全部格式 (%1$d)</string>
     <string name="d_local_lossless_count">%1$d 首无损</string>
+    <string name="bit_perfect_fixed_volume">固定 100% 音量 (0 dB)</string>
+    <string name="bit_perfect_fixed_volume_subtitle">为带物理音量旋钮的外置 DAC 将应用与 DAC 混音器音量锁定为 100% (0 dB)。若使用笔记本内置声卡或无按键 DAC 的应用内滑块控制，请关闭此项。</string>
+    <string name="bit_perfect_volume_fixed_short">固定 100%</string>
+    <string name="bit_perfect_volume_hardware_short">硬件</string>
+    <string name="pipeline_fixed_full">固定 100% (0 dB)</string>
 </resources>

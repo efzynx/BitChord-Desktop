@@ -652,4 +652,9 @@
     <string name="d_local_quick_picks">Schnellauswahl</string>
     <string name="d_local_all_formats">Alle Formate (%1$d)</string>
     <string name="d_local_lossless_count">%1$d verlustfrei</string>
+    <string name="bit_perfect_fixed_volume">Feste Lautstärke 100 % (0 dB)</string>
+    <string name="bit_perfect_fixed_volume_subtitle">Hält App- und DAC-Mixer-Lautstärke bei 100 % (0 dB) für externe DACs mit physischem Regler. Deaktivieren, um den Schieberegler für Laptop- oder tastenlose DACs zu nutzen.</string>
+    <string name="bit_perfect_volume_fixed_short">Fest 100 %</string>
+    <string name="bit_perfect_volume_hardware_short">Hardware</string>
+    <string name="pipeline_fixed_full">Fest 100 % (0 dB)</string>
 </resources>

@@ -652,4 +652,9 @@
     <string name="d_local_quick_picks">Hızlı seçimler</string>
     <string name="d_local_all_formats">Tüm biçimler (%1$d)</string>
     <string name="d_local_lossless_count">%1$d kayıpsız</string>
+    <string name="bit_perfect_fixed_volume">Sabit %100 ses seviyesi (0 dB)</string>
+    <string name="bit_perfect_fixed_volume_subtitle">Fiziksel ses düğmeli harici DAC'lar için uygulama ve DAC mikser sesini %100 (0 dB) düzeyinde kilitler. Dizüstü veya düğmesiz DAC'larda uygulama içi kaydırıcıyı kullanmak için kapatın.</string>
+    <string name="bit_perfect_volume_fixed_short">Sabit %100</string>
+    <string name="bit_perfect_volume_hardware_short">Donanım</string>
+    <string name="pipeline_fixed_full">Sabit %100 (0 dB)</string>
 </resources>

@@ -652,4 +652,9 @@
     <string name="d_local_quick_picks">Escolhas rápidas</string>
     <string name="d_local_all_formats">Todos os formatos (%1$d)</string>
     <string name="d_local_lossless_count">%1$d sem perdas</string>
+    <string name="bit_perfect_fixed_volume">Volume fixo em 100% (0 dB)</string>
+    <string name="bit_perfect_fixed_volume_subtitle">Mantém o volume do app e do mixer do DAC travado em 100% (0 dB) para DACs externos com botão físico. Desative para usar o controle deslizante no app em notebooks ou DACs sem botões.</string>
+    <string name="bit_perfect_volume_fixed_short">Fixo 100%</string>
+    <string name="bit_perfect_volume_hardware_short">Hardware</string>
+    <string name="pipeline_fixed_full">Fixo 100% (0 dB)</string>
 </resources>

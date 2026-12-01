@@ -652,4 +652,9 @@
     <string name="d_local_quick_picks">त्वरित चयन</string>
     <string name="d_local_all_formats">सभी फ़ॉर्मेट (%1$d)</string>
     <string name="d_local_lossless_count">%1$d लॉसलेस</string>
+    <string name="bit_perfect_fixed_volume">स्थिर 100% वॉल्यूम (0 dB)</string>
+    <string name="bit_perfect_fixed_volume_subtitle">फिजिकल नॉब वाले बाहरी DAC के लिए ऐप और DAC मिक्सर वॉल्यूम को 100% (0 dB) पर लॉक रखता है। लैपटॉप या बिना बटन वाले DAC के लिए इन-ऐप स्लाइडर का उपयोग करने हेतु बंद करें।</string>
+    <string name="bit_perfect_volume_fixed_short">स्थिर 100%</string>
+    <string name="bit_perfect_volume_hardware_short">हार्डवेयर</string>
+    <string name="pipeline_fixed_full">स्थिर 100% (0 dB)</string>
 </resources>
