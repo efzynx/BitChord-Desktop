@@ -40,6 +40,9 @@ fi
 echo "2. Memasang wrapper executable di $BIN_DIR/bitchord..."
 cat > "$BIN_DIR/bitchord" <<'EOF'
 #!/bin/sh
+if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
+    export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
+fi
 exec "$HOME/.local/share/bitchord/bin/BitChord" "$@"
 EOF
 chmod +x "$BIN_DIR/bitchord"

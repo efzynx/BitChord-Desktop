@@ -41,7 +41,14 @@ if [ -d "$WORK/STAGE/opt/bitchord/lib/runtime" ]; then
     find "$WORK/STAGE/opt/bitchord/lib/runtime" -type f \( -path "*/bin/*" -o -name "jspawnhelper" -o -name "*.so*" \) -exec chmod 755 {} +
 fi
 
-ln -s /opt/bitchord/bin/BitChord "$WORK/STAGE/usr/bin/bitchord"
+cat > "$WORK/STAGE/usr/bin/bitchord" <<'EOF'
+#!/bin/sh
+if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
+    export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
+fi
+exec /opt/bitchord/bin/BitChord "$@"
+EOF
+chmod 755 "$WORK/STAGE/usr/bin/bitchord"
 cp "$ROOT/desktopApp/packaging/linux/bitchord.desktop" "$WORK/STAGE/usr/share/applications/bitchord.desktop"
 chmod 644 "$WORK/STAGE/usr/share/applications/bitchord.desktop"
 cp "$ROOT/desktopApp/packaging/icons/AppIcon.png" "$WORK/STAGE/usr/share/icons/hicolor/512x512/apps/bitchord.png"

@@ -45,8 +45,15 @@ if [ -d "$STAGE/opt/bitchord/lib/runtime" ]; then
     find "$STAGE/opt/bitchord/lib/runtime" -type f \( -path "*/bin/*" -o -name "jspawnhelper" -o -name "*.so*" \) -exec chmod 755 {} +
 fi
 
-# Absolute symlink inside target package so pacman deploys /usr/bin/bitchord cleanly.
-ln -s /opt/bitchord/bin/BitChord "$STAGE/usr/bin/bitchord"
+# Install wrapper script so Wayland sessions get _JAVA_AWT_WM_NONREPARENTING=1 by default.
+cat > "$STAGE/usr/bin/bitchord" <<'EOF'
+#!/bin/sh
+if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
+    export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
+fi
+exec /opt/bitchord/bin/BitChord "$@"
+EOF
+chmod 755 "$STAGE/usr/bin/bitchord"
 
 cp "$ROOT/desktopApp/packaging/linux/bitchord.desktop" "$STAGE/usr/share/applications/bitchord.desktop"
 chmod 644 "$STAGE/usr/share/applications/bitchord.desktop"

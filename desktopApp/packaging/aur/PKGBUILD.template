@@ -47,7 +47,14 @@ package() {
     fi
 
     install -dm755 "${pkgdir}/usr/bin"
-    ln -s /opt/bitchord/bin/BitChord "${pkgdir}/usr/bin/bitchord"
+    cat > "${pkgdir}/usr/bin/bitchord" <<'EOF'
+#!/bin/sh
+if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
+    export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
+fi
+exec /opt/bitchord/bin/BitChord "$@"
+EOF
+    chmod 755 "${pkgdir}/usr/bin/bitchord"
 
     install -Dm644 "${srcdir}/bitchord.desktop" "${pkgdir}/usr/share/applications/bitchord.desktop"
     install -Dm644 "${srcdir}/bitchord.png" "${pkgdir}/usr/share/icons/hicolor/512x512/apps/bitchord.png"

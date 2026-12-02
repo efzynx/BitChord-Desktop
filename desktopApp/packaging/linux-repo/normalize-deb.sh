@@ -90,10 +90,17 @@ for script_name in ("postinst", "prerm"):
     script_path.chmod(0o755)
 PY
 
-# Inject /usr/bin/bitchord symlink if jpackage did not create one.
+# Inject /usr/bin/bitchord wrapper if jpackage did not create one.
 mkdir -p "$WORK/pkg/usr/bin"
 if [ ! -e "$WORK/pkg/usr/bin/bitchord" ] && [ -e "$WORK/pkg/opt/bitchord/bin/BitChord" ]; then
-    ln -s /opt/bitchord/bin/BitChord "$WORK/pkg/usr/bin/bitchord"
+    cat > "$WORK/pkg/usr/bin/bitchord" <<'EOF'
+#!/bin/sh
+if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
+    export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
+fi
+exec /opt/bitchord/bin/BitChord "$@"
+EOF
+    chmod 755 "$WORK/pkg/usr/bin/bitchord"
 fi
 
 mkdir -p "$(dirname "$OUT_DEB")"
