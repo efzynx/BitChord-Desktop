@@ -360,4 +360,42 @@ class DesktopBitPerfectTest {
 
         assertEquals(1 to 0, DesktopLinuxAudio.parseAlsaCardAndDevice("DC04U [plughw:1,0]"))
     }
+
+    @Test
+    fun `openSharedLineWithRetry releases busy prior hardware line before retrying`() {
+        var lineBusy = true
+        val sleeps = mutableListOf<Long>()
+        var attempts = 0
+        val result = openSharedLineWithRetry(
+            hasPreviousLine = { lineBusy },
+            releasePreviousLine = { lineBusy = false },
+            settleDelayMs = 40L,
+            sleep = { sleeps += it },
+        ) {
+            attempts++
+            if (lineBusy) error("line with format PCM_SIGNED 48000.0 Hz not supported")
+            "opened-shared"
+        }
+        assertEquals("opened-shared", result)
+        assertEquals(2, attempts)
+        assertFalse(lineBusy)
+        assertEquals(listOf(40L), sleeps)
+
+        // When no prior line is held, failure must surface directly without sleeping or retrying.
+        val noRetrySleeps = mutableListOf<Long>()
+        var noRetryAttempts = 0
+        val failed = runCatching {
+            openSharedLineWithRetry(
+                hasPreviousLine = { false },
+                releasePreviousLine = { error("must not release when nothing is held") },
+                sleep = { noRetrySleeps += it },
+            ) {
+                noRetryAttempts++
+                error("no audio device")
+            }
+        }
+        assertTrue(failed.isFailure)
+        assertEquals(1, noRetryAttempts)
+        assertTrue(noRetrySleeps.isEmpty())
+    }
 }

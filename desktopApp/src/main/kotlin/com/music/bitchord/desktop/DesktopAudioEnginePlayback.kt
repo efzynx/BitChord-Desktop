@@ -122,7 +122,7 @@ internal fun DesktopPlaybackEngine.stepBitPerfect(track: DesktopPlaybackEngine.T
             }
             .onFailure { err ->
                 paused = true
-                _state.update { it.copy(isPlaying = false, error = "No audio output: ${err.message}") }
+                _state.update { it.copy(isPlaying = false, isLoading = false, error = "No audio output: ${err.message}") }
             }
         return
     }
@@ -434,7 +434,7 @@ internal fun DesktopPlaybackEngine.startTrack(track: DesktopPlaybackEngine.Track
     output.onFailure { failure ->
         paused = true
         DesktopTrackLog.log("audio output failed: ${failure.message}")
-        _state.update { it.copy(isPlaying = false, error = "No audio output: ${failure.message}") }
+        _state.update { it.copy(isPlaying = false, isLoading = false, error = "No audio output: ${failure.message}") }
         return
     }
     framesWritten = sink.framesPlayed()
@@ -468,7 +468,7 @@ internal fun DesktopPlaybackEngine.reconfigureSink() {
             resetPlayhead(track, positionUs)
         }
         .onFailure { failure ->
-            _state.update { it.copy(error = "No audio output: ${failure.message}") }
+            _state.update { it.copy(isLoading = false, error = "No audio output: ${failure.message}") }
         }
 }
 
@@ -563,13 +563,8 @@ internal fun DesktopPlaybackEngine.configureSinkForTrack(
     track.dacConverter = null
     val sharedFormat = decoded.copy(bytesPerSample = precisionBytes(), isFloat = preferFloat)
     val needSharedOpen = forceReopen ||
-        !sink.isOpen ||
-        sink.isExclusive ||
         !sink.isUsingSelection(selectedId) ||
-        sink.format.sampleRate != sharedFormat.sampleRate ||
-        sink.format.channels != sharedFormat.channels ||
-        sink.format.isFloat != sharedFormat.isFloat ||
-        sink.format.bytesPerSample != sharedFormat.bytesPerSample
+        !sink.matchesSharedFormat(sharedFormat)
     return if (needSharedOpen) {
         sink.open(sharedFormat).map { sink.gain = volume }
     } else {
