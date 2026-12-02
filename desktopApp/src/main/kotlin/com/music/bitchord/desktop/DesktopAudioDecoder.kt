@@ -106,7 +106,12 @@ internal class DesktopAudioDecoder : DesktopSampleSource {
 
     /** Live only while this decoder reads through windowed HTTP; see [open]. */
     private var rangeSource: DesktopRangeStream? = null
+    @Volatile
+    private var lastRangeFailed = false
     private var avio: AVIOContext? = null
+
+    override val streamFailed: Boolean
+        get() = lastRangeFailed || (rangeSource?.failed == true)
     private var readPacket: Read_packet_Pointer_BytePointer_int? = null
     private var seekPacket: Seek_Pointer_long_int? = null
 
@@ -592,6 +597,7 @@ internal class DesktopAudioDecoder : DesktopSampleSource {
         seekPacket?.deallocate()
         readPacket = null
         seekPacket = null
+        lastRangeFailed = lastRangeFailed || (rangeSource?.failed == true)
         rangeSource = null
     }
 

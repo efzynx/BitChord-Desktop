@@ -702,7 +702,7 @@ internal object DesktopAutoUpdater {
                 |msiexec.exe /i "$installer" /passive /norestart
             """.trimMargin()
             exe != null -> """
-                |"$installer" /SP- /SILENT /CLOSEAPPLICATIONS /NORESTART
+                |"$installer" /SP- /SILENT /CLOSEAPPLICATIONS /NORESTART /FORCECLOSEAPPLICATIONS
                 |if %ERRORLEVEL% EQU 0 (
                 |    if exist "$exe" start "" "$exe"
                 |)
@@ -714,6 +714,9 @@ internal object DesktopAutoUpdater {
         return """
             |${buildWindowsPidWaitLoop(pid, "run_installer")}
             |:run_installer
+            |taskkill /F /IM BitChord.exe /T >nul 2>&1
+            |taskkill /F /IM party-server.exe /T >nul 2>&1
+            |ping -n 2 127.0.0.1 >nul
             |$runBlock
             |if exist "$installer" del /f /q "$installer"
             |if exist "$stage" rmdir /s /q "$stage"
@@ -734,6 +737,7 @@ internal object DesktopAutoUpdater {
         |    ping -n 2 127.0.0.1 >nul
         |    goto wait_loop
         |)
+        |ping -n 2 127.0.0.1 >nul
     """.trimMargin()
 
     private fun fetchText(url: String): String? = runCatching {

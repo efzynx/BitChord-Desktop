@@ -675,4 +675,10 @@
     <string name="d_automix_ai_warning_body">Режимы, отличные от Лёгкий (без ИИ), запускают в фоне ИИ-анализ ритма и потребляют больше CPU и RAM, что может снизить производительность, ускорить разряд батареи и усилить нагрев. На слабых ноутбуках используйте Лёгкий (без ИИ).</string>
     <string name="d_automix_performance_footer">Более производительные режимы ИИ быстрее анализируют треки, но потребляют больше CPU, RAM и заряда батареи компьютера.</string>
     <string name="d_automix_performance_lite_footer">Лёгкий режим использует только нативный DSP для минимальной нагрузки на CPU, RAM и батарею компьютера.</string>
+    <string name="d_mini_player_style">Стиль мини-плеера</string>
+    <string name="d_mini_player_style_subtitle">Выберите оформление плавающего окна мини-плеера</string>
+    <string name="d_mini_player_style_default">По умолчанию</string>
+    <string name="d_mini_player_style_default_desc">Классическая компактная карточка</string>
+    <string name="d_mini_player_style_1">Стиль 1</string>
+    <string name="d_mini_player_style_1_desc">Капсула и быстрая панель</string>
 </resources>

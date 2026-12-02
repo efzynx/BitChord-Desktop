@@ -322,9 +322,32 @@ internal fun DesktopPlaybackEngine.stretch(samples: FloatArray, count: Int): Pai
 
 /** End of a track. */
 internal fun DesktopPlaybackEngine.finishTrack(track: DesktopPlaybackEngine.Track) {
-    if (upcoming != null) {
-        promoteUpcoming()
+    val playedMs = (playhead.at(sink.framesPlayed()) / 1_000).coerceAtLeast(0L)
+    val durationMs = (track.decoder.durationUs ?: 0L) / 1_000
+    val interruptedEarly = durationMs <= 0L || playedMs + 5_000L < durationMs
+    if (track.stream.isRemoteHttp() &&
+        track.decoder.streamFailed &&
+        interruptedEarly &&
+        midStreamRecoverySongId != track.song.videoId
+    ) {
+        DesktopTrackLog.log("stream interrupted early at ${playedMs}ms for '${track.song.title}'; refreshing stream")
+        midStreamRecoverySongId = track.song.videoId
+        current = null
+        track.decoder.close()
+        recoverRemoteTrack(track, playedMs, playWhenReady = !paused)
         return
+    }
+    val nextDeck = upcoming
+    if (nextDeck != null) {
+        if (isStaleRemoteTrack(nextDeck)) {
+            nextDeck.decoder.close()
+            upcoming = null
+            nextSong = null
+            nextDeckOpenId = null
+        } else {
+            promoteUpcoming()
+            return
+        }
     }
     track.finished = true
     sink.drain()

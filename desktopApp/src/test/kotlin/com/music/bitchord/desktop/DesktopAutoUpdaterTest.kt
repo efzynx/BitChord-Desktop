@@ -276,7 +276,8 @@ class DesktopAutoUpdaterTest {
                 isMsi = false,
             )
             assertTrue(exeScript.contains("TARGET_PID=777"))
-            assertTrue(exeScript.contains("/SILENT /CLOSEAPPLICATIONS /NORESTART"))
+            assertTrue(exeScript.contains("/SILENT /CLOSEAPPLICATIONS /NORESTART /FORCECLOSEAPPLICATIONS"))
+            assertTrue(exeScript.contains("taskkill /F /IM BitChord.exe"))
             assertTrue(exeScript.contains("BitChord.exe"))
 
             val msiScript = DesktopAutoUpdater.buildWindowsInstallerApplyScript(

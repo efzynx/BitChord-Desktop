@@ -1,5 +1,6 @@
 package com.music.bitchord.desktop
 
+import com.music.bitchord.data.Http
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.Song
 import java.nio.file.Files
@@ -382,6 +383,34 @@ internal fun DesktopPlaybackEngine.playingUpgrade(song: Song, better: DesktopStr
         }
         settleIncomingSearch(song)
     }
+}
+
+internal fun DesktopStream.isRemoteHttp(): Boolean =
+    url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
+
+internal fun DesktopPlaybackEngine.isStaleRemoteTrack(
+    track: DesktopPlaybackEngine.Track,
+    nowMs: Long = System.currentTimeMillis(),
+): Boolean = track.stream.isRemoteHttp() && nowMs - track.openedAtMs >= DesktopPlaybackEngine.STALE_REMOTE_STREAM_MS
+
+internal fun DesktopPlaybackEngine.recoverRemoteTrack(
+    track: DesktopPlaybackEngine.Track,
+    resumeAtMs: Long,
+    playWhenReady: Boolean,
+) {
+    paused = true
+    runCatching { Http.client.connectionPool.evictAll() }
+    if (track.stream.sourceId == "youtube" || track.stream.url.contains("googlevideo.com", ignoreCase = true)) {
+        StreamResolver.invalidate(track.stream.url)
+    }
+    retriedYoutubeSongId = null
+    retryingSongId = null
+    loadInternal(
+        song = track.song,
+        playWhenReady = playWhenReady,
+        excludedSourceId = refusedSources[track.song.videoId],
+        startAtMs = resumeAtMs.coerceAtLeast(0L),
+    )
 }
 
 internal fun DesktopPlaybackEngine.clearUpcoming() {

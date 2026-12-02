@@ -826,7 +826,7 @@ void remember_played_and_reset_locked() {
  * Moves the stream to wherever the request resolves now. What was queued on the old endpoint is
  * dropped — a fifth of a second at most — and only what was actually heard is counted as played.
  */
-void reroute_locked() {
+void reroute_locked(bool force_reopen = false) {
     g_audio_reroute = false;
     if (g_audio_channels == 0) return;
     if (g_audio_exclusive) {
@@ -836,7 +836,7 @@ void reroute_locked() {
         return;
     }
     IMMDevice* device = resolve_device_locked(g_audio_wanted);
-    if (device != nullptr && g_audio_client != nullptr && endpoint_id(device) == g_audio_endpoint_id) {
+    if (!force_reopen && device != nullptr && g_audio_client != nullptr && endpoint_id(device) == g_audio_endpoint_id) {
         device->Release();
         return;
     }
@@ -890,8 +890,9 @@ int write_audio(const float* samples, int sample_count, float gain) {
 
     const UINT32 total_frames = static_cast<UINT32>(sample_count) / g_audio_channels;
     UINT32 frame_at = 0;
+    bool recovered_client = false;
     while (frame_at < total_frames) {
-        if (g_audio_reroute || g_audio_client == nullptr) reroute_locked();
+        if (g_audio_reroute || g_audio_client == nullptr) reroute_locked(g_audio_reroute);
         if (g_audio_client == nullptr) {
             // Nowhere to play. Let the rest of the block pass in real time, counted as played, so
             // the track neither races ahead nor wedges this thread until a device appears.
@@ -906,9 +907,10 @@ int write_audio(const float* samples, int sample_count, float gain) {
         }
         UINT32 padding = 0;
         HRESULT status = g_audio_client->GetCurrentPadding(&padding);
-        if (status == AUDCLNT_E_DEVICE_INVALIDATED) {
-            // Unplugged between the notification and this write; move on right away.
-            g_audio_reroute = true;
+        if (status == AUDCLNT_E_DEVICE_INVALIDATED || (FAILED(status) && !recovered_client)) {
+            // Endpoint was invalidated or audio service reset while paused; reopen the WASAPI client cleanly.
+            recovered_client = true;
+            reroute_locked(true);
             continue;
         }
         if (FAILED(status)) {
@@ -925,8 +927,9 @@ int write_audio(const float* samples, int sample_count, float gain) {
         const UINT32 frames = std::min(available, total_frames - frame_at);
         BYTE* target = nullptr;
         status = g_audio_render->GetBuffer(frames, &target);
-        if (status == AUDCLNT_E_DEVICE_INVALIDATED) {
-            g_audio_reroute = true;
+        if (status == AUDCLNT_E_DEVICE_INVALIDATED || (FAILED(status) && !recovered_client)) {
+            recovered_client = true;
+            reroute_locked(true);
             continue;
         }
         if (FAILED(status) || target == nullptr) {
@@ -1307,10 +1310,15 @@ Java_com_music_bitchord_desktop_DesktopWindowsAudio_nativeResume(JNIEnv*, jclass
     if (g_audio_started && !g_audio_reroute) return;
     ComScope com;
     // A device change while paused is acted on here, before anything is heard on the old one.
-    if (g_audio_reroute) reroute_locked();
+    if (g_audio_reroute) reroute_locked(true);
     if (!g_audio_started) {
         g_audio_started = true;
-        if (g_audio_client != nullptr) g_audio_client->Start();
+        if (g_audio_client != nullptr) {
+            HRESULT status = g_audio_client->Start();
+            if (FAILED(status)) {
+                reroute_locked(true);
+            }
+        }
     }
 }
 

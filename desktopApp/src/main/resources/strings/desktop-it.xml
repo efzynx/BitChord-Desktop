@@ -675,4 +675,10 @@
     <string name="d_automix_ai_warning_body">Le modalità diverse da Leggero (Senza IA) eseguono l'analisi beat IA in background e consumano più CPU e RAM, causando possibili cali di prestazioni, consumo rapido della batteria e surriscaldamento. Usa Leggero (Senza IA) su laptop meno potenti.</string>
     <string name="d_automix_performance_footer">Le modalità IA più elevate analizzano i brani più velocemente, ma consumano più CPU, RAM e batteria sul computer.</string>
     <string name="d_automix_performance_lite_footer">La modalità Leggero usa solo DSP nativo per ridurre al minimo l'uso di CPU, RAM e batteria sul computer.</string>
+    <string name="d_mini_player_style">Stile Mini Player</string>
+    <string name="d_mini_player_style_subtitle">Scegli il layout della finestra mobile del Mini Player</string>
+    <string name="d_mini_player_style_default">Predefinito</string>
+    <string name="d_mini_player_style_default_desc">Scheda compatta classica</string>
+    <string name="d_mini_player_style_1">Stile 1</string>
+    <string name="d_mini_player_style_1_desc">Capsula e barra rapida</string>
 </resources>

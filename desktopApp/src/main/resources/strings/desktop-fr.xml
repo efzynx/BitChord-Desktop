@@ -675,4 +675,10 @@
     <string name="d_automix_ai_warning_body">Les modes autres que Léger (Sans IA) exécutent une analyse rythmique par IA en arrière-plan et consomment davantage de CPU et de RAM, ce qui peut réduire les performances, vider la batterie plus vite et chauffer l’appareil. Passez en Léger (Sans IA) sur les portables modestes.</string>
     <string name="d_automix_performance_footer">Les modes IA plus élevés analysent les titres plus vite, mais consomment davantage de CPU, de RAM et de batterie sur votre ordinateur.</string>
     <string name="d_automix_performance_lite_footer">Le mode Léger utilise uniquement le DSP natif pour une consommation minimale de CPU, de RAM et de batterie sur votre ordinateur.</string>
+    <string name="d_mini_player_style">Style du mini-lecteur</string>
+    <string name="d_mini_player_style_subtitle">Choisissez la disposition de la fenêtre flottante du mini-lecteur</string>
+    <string name="d_mini_player_style_default">Par défaut</string>
+    <string name="d_mini_player_style_default_desc">Carte compacte classique</string>
+    <string name="d_mini_player_style_1">Style 1</string>
+    <string name="d_mini_player_style_1_desc">Capsule et tiroir rapide</string>
 </resources>

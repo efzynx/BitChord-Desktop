@@ -150,4 +150,46 @@ class DesktopPhase2FeaturesTest {
             tempDir.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun `MiniPlayer style parses stored keys and idle play resumes last played song`() {
+        assertEquals(DesktopMiniPlayerStyle.DEFAULT, DesktopMiniPlayerStyle.stored("default"))
+        assertEquals(DesktopMiniPlayerStyle.STYLE_1, DesktopMiniPlayerStyle.stored("STYLE_1"))
+        assertEquals(DesktopMiniPlayerStyle.STYLE_1, DesktopMiniPlayerStyle.stored("unknown"))
+
+        val previousStyle = DesktopAppearanceSettings.miniPlayerStyle.value
+        try {
+            DesktopAppearanceSettings.setMiniPlayerStyle(DesktopMiniPlayerStyle.DEFAULT)
+            assertEquals(DesktopMiniPlayerStyle.DEFAULT, DesktopAppearanceSettings.miniPlayerStyle.value)
+            DesktopAppearanceSettings.setMiniPlayerStyle(DesktopMiniPlayerStyle.STYLE_1)
+            assertEquals(DesktopMiniPlayerStyle.STYLE_1, DesktopAppearanceSettings.miniPlayerStyle.value)
+        } finally {
+            DesktopAppearanceSettings.setMiniPlayerStyle(previousStyle)
+        }
+
+        var playCalls = 0
+        DesktopMiniPlayer.bindActions(
+            onPlayPause = { playCalls++ },
+            onPrevious = {},
+            onNext = {},
+            onSeek = {},
+            onExpandMain = {},
+            hasLastPlayed = { true },
+        )
+        try {
+            assertNull(DesktopMiniPlayer.snapshot.value.song)
+            assertTrue(DesktopMiniPlayer.snapshot.value.canResumeLastPlayed)
+            DesktopMiniPlayer.playPause()
+            assertEquals(1, playCalls)
+        } finally {
+            DesktopMiniPlayer.bindActions(
+                onPlayPause = {},
+                onPrevious = {},
+                onNext = {},
+                onSeek = {},
+                onExpandMain = {},
+                hasLastPlayed = { false },
+            )
+        }
+    }
 }

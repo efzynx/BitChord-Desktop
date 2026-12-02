@@ -160,9 +160,18 @@ class DesktopRangeStreamTest {
                 onHttpRefusal = { refusedCodes += it },
             )
             assertEquals(-1, stream.read(ByteArray(64), 64))
+            assertTrue(stream.failed)
         } finally {
             server.stop(0)
         }
         assertEquals(listOf(403), refusedCodes)
+    }
+
+    @Test
+    fun `marks normal EOF without setting failed flag`() = serve { url, _ ->
+        val stream = DesktopRangeStream(url, windowBytes = 64 * 1024)
+        stream.seek(body.size.toLong())
+        assertEquals(-1, stream.read(ByteArray(16), 16))
+        assertTrue(!stream.failed)
     }
 }

@@ -675,4 +675,10 @@
     <string name="d_automix_ai_warning_body">מצבים שאינם קל (ללא AI) מריצים ניתוח קצב מבוסס AI ברקע וצורכים יותר מעבד וזיכרון, מה שעלול לגרום לירידה בביצועים, ריקון סוללה מהיר יותר והתחממות. במחשבים חלשים מומלץ לעבור למצב קל (ללא AI).</string>
     <string name="d_automix_performance_footer">מצבי AI גבוהים יותר מנתחים שירים מהר יותר, אך צורכים יותר מעבד, זיכרון וסוללה במחשב שלך.</string>
     <string name="d_automix_performance_lite_footer">מצב קל משתמש ב-DSP מקורי בלבד לצריכת המעבד, הזיכרון והסוללה הנמוכה ביותר במחשב שלך.</string>
+    <string name="d_mini_player_style">סגנון נגן מוקטן</string>
+    <string name="d_mini_player_style_subtitle">בחר את הפריסה של חלון הנגן המוקטן הצף</string>
+    <string name="d_mini_player_style_default">ברירת מחדל</string>
+    <string name="d_mini_player_style_default_desc">כרטיס קומפקטי קלאסי</string>
+    <string name="d_mini_player_style_1">סגנון 1</string>
+    <string name="d_mini_player_style_1_desc">קפסולה ומגירה מהירה</string>
 </resources>

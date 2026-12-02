@@ -675,4 +675,10 @@
     <string name="d_automix_ai_warning_body">除 輕量（無 AI） 外的模式會在背景執行 AI 節拍分析並佔用更多 CPU 與記憶體，可能導致效能下降、電量更快耗盡與機身發熱。較低規格的筆記型電腦建議切換為 輕量（無 AI）。</string>
     <string name="d_automix_performance_footer">較高的 AI 模式分析曲目較快，但會在電腦上佔用更多 CPU、記憶體與電量。</string>
     <string name="d_automix_performance_lite_footer">輕量模式僅使用原生 DSP，在電腦上維持最低的 CPU、記憶體與電量佔用。</string>
+    <string name="d_mini_player_style">迷你播放器樣式</string>
+    <string name="d_mini_player_style_subtitle">選擇浮動迷你播放器視窗的版面配置</string>
+    <string name="d_mini_player_style_default">預設</string>
+    <string name="d_mini_player_style_default_desc">經典精簡卡片</string>
+    <string name="d_mini_player_style_1">樣式 1</string>
+    <string name="d_mini_player_style_1_desc">膠囊與快捷抽屜</string>
 </resources>

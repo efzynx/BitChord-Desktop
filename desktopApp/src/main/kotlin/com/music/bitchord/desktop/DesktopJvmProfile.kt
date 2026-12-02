@@ -107,7 +107,91 @@ internal object DesktopJvmProfile {
         _profile.value = next
         DesktopPersistence().saveString(KEY_PROFILE, next.name)
         writeFlagsFile(next, directory)
+        syncWindowsLauncherConfigIfWritable(next)
         _restartRequired.value = next != startupProfile
+    }
+
+    internal fun reconcileWindowsLauncherConfig() {
+        syncWindowsLauncherConfigIfWritable(_profile.value)
+    }
+
+    internal fun syncWindowsLauncherConfigIfWritable(
+        profile: DesktopJvmMemoryProfile,
+        cfgPath: Path? = if (DesktopPlatform.isWindows) resolveWindowsJpackageConfigPath() else null,
+    ): Boolean {
+        val target = cfgPath ?: return false
+        if (!Files.isRegularFile(target) || !Files.isWritable(target)) return false
+        return runCatching {
+            val existing = Files.readString(target, StandardCharsets.UTF_8)
+            val updated = rewriteJpackageConfig(existing, profile)
+            if (updated != existing) {
+                Files.writeString(target, updated, StandardCharsets.UTF_8)
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    internal fun resolveWindowsJpackageConfigPath(
+        appPathProperty: String? = System.getProperty("jpackage.app-path"),
+        codeSourcePath: String? = runCatching {
+            DesktopJvmProfile::class.java.protectionDomain?.codeSource?.location?.toURI()?.let(Path::of)?.toString()
+        }.getOrNull(),
+    ): Path? {
+        appPathProperty?.trim()?.takeIf { it.isNotEmpty() }?.let { raw ->
+            val exe = runCatching { Path.of(raw).toAbsolutePath().normalize() }.getOrNull()
+            val candidate = exe?.parent?.resolve("app")?.resolve("BitChord.cfg")
+            if (candidate != null && Files.isRegularFile(candidate)) return candidate
+        }
+        codeSourcePath?.trim()?.takeIf { it.isNotEmpty() }?.let { raw ->
+            var cursor = runCatching { Path.of(raw).toAbsolutePath().normalize() }.getOrNull()
+            repeat(3) {
+                val dir = cursor ?: return@let
+                val direct = dir.resolve("BitChord.cfg")
+                if (Files.isDirectory(dir) && Files.isRegularFile(direct)) return direct
+                val nested = dir.resolve("app").resolve("BitChord.cfg")
+                if (Files.isDirectory(dir) && Files.isRegularFile(nested)) return nested
+                cursor = dir.parent
+            }
+        }
+        return null
+    }
+
+    internal fun rewriteJpackageConfig(
+        content: String,
+        profile: DesktopJvmMemoryProfile,
+    ): String {
+        val newline = if ("\r\n" in content) "\r\n" else "\n"
+        val hadTrailingNewline = content.endsWith("\n")
+        val lines = content.split(Regex("\r?\n"))
+        val out = ArrayList<String>(lines.size + profile.jvmFlags.size)
+        var inserted = false
+        for (index in lines.indices) {
+            val line = lines[index]
+            if (index == lines.lastIndex && line.isEmpty() && hadTrailingNewline) continue
+            if (isManagedJvmOptionLine(line)) continue
+            out += line
+            if (line.trim() == "[JavaOptions]" && !inserted) {
+                profile.jvmFlags.forEach { flag -> out += "java-options=$flag" }
+                inserted = true
+            }
+        }
+        if (!inserted) {
+            out += "[JavaOptions]"
+            profile.jvmFlags.forEach { flag -> out += "java-options=$flag" }
+        }
+        return out.joinToString(newline) + if (hadTrailingNewline) newline else ""
+    }
+
+    private fun isManagedJvmOptionLine(line: String): Boolean {
+        val trimmed = line.trimStart()
+        if (!trimmed.startsWith("java-options=")) return false
+        val opt = trimmed.removePrefix("java-options=")
+        return opt.startsWith("-Xms") ||
+            opt.startsWith("-Xmx") ||
+            opt.startsWith("-XX:+Use") ||
+            opt.startsWith("-XX:MaxGCPauseMillis") ||
+            opt.startsWith("-XX:G1PeriodicGC") ||
+            opt.startsWith("-Xshare:")
     }
 
     fun flagsString(profile: DesktopJvmMemoryProfile): String =

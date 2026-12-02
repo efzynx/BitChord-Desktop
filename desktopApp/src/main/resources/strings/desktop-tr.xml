@@ -675,4 +675,10 @@
     <string name="d_automix_ai_warning_body">Hafif (Yapay Zekasız) dışındaki modlar arka planda yapay zeka ritim analizi çalıştırır ve daha fazla CPU ile RAM tüketir; bu durum performans düşüşüne, pilin hızlı bitmesine ve ısınmaya yol açabilir. Düşük donanımlı dizüstü bilgisayarlarda Hafif (Yapay Zekasız) seçin.</string>
     <string name="d_automix_performance_footer">Daha yüksek yapay zeka modları parçaları daha hızlı analiz eder ancak bilgisayarınızda daha fazla CPU, RAM ve pil tüketir.</string>
     <string name="d_automix_performance_lite_footer">Hafif mod, bilgisayarınızda en düşük CPU, RAM ve pil kullanımı için yalnızca yerel DSP kullanır.</string>
+    <string name="d_mini_player_style">Mini Oynatıcı stili</string>
+    <string name="d_mini_player_style_subtitle">Yüzen Mini Oynatıcı penceresinin düzenini seçin</string>
+    <string name="d_mini_player_style_default">Varsayılan</string>
+    <string name="d_mini_player_style_default_desc">Klasik kompakt kart</string>
+    <string name="d_mini_player_style_1">Stil 1</string>
+    <string name="d_mini_player_style_1_desc">Kapsül ve hızlı çekmece</string>
 </resources>

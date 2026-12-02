@@ -675,4 +675,10 @@
     <string name="d_automix_ai_warning_body">Modos diferentes de Leve (Sem IA) executam análise de batidas por IA em segundo plano e consomem mais CPU e RAM, podendo causar quedas de desempenho, descarga rápida da bateria e aquecimento. Use Leve (Sem IA) em notebooks mais simples.</string>
     <string name="d_automix_performance_footer">Modos de IA mais altos analisam as faixas mais rápido, mas consomem mais CPU, RAM e bateria no computador.</string>
     <string name="d_automix_performance_lite_footer">O modo Leve usa apenas DSP nativo para o menor consumo de CPU, RAM e bateria no computador.</string>
+    <string name="d_mini_player_style">Estilo do minireprodutor</string>
+    <string name="d_mini_player_style_subtitle">Escolha o layout da janela flutuante do minireprodutor</string>
+    <string name="d_mini_player_style_default">Padrão</string>
+    <string name="d_mini_player_style_default_desc">Cartão compacto clássico</string>
+    <string name="d_mini_player_style_1">Estilo 1</string>
+    <string name="d_mini_player_style_1_desc">Cápsula e gaveta rápida</string>
 </resources>

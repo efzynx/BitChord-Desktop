@@ -685,4 +685,10 @@
     <string name="d_automix_ai_warning_body">Mode selain Ringan (Tanpa AI) menjalankan analisis beat AI di latar belakang dan memakan lebih banyak CPU serta RAM, yang dapat menurunkan performa, menguras baterai lebih cepat, dan membuat perangkat lebih panas. Gunakan Ringan (Tanpa AI) di laptop berspesifikasi rendah.</string>
     <string name="d_automix_performance_footer">Mode AI yang lebih tinggi menganalisis lagu lebih cepat, namun memakan lebih banyak CPU, RAM, dan baterai pada komputer Anda.</string>
     <string name="d_automix_performance_lite_footer">Mode Ringan hanya menggunakan DSP native untuk konsumsi CPU, RAM, dan baterai terendah di komputer Anda.</string>
+    <string name="d_mini_player_style">Gaya Mini Player</string>
+    <string name="d_mini_player_style_subtitle">Pilih tata letak jendela mengambang Mini Player</string>
+    <string name="d_mini_player_style_default">Default</string>
+    <string name="d_mini_player_style_default_desc">Kartu ringkas klasik</string>
+    <string name="d_mini_player_style_1">Gaya 1</string>
+    <string name="d_mini_player_style_1_desc">Kapsul &amp; laci cepat</string>
 </resources>

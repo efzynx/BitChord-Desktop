@@ -323,4 +323,37 @@ class DesktopImprovementsTest {
             DesktopListeningStats.clear()
         }
     }
+
+    @Test
+    fun `DesktopJvmProfile rewrites Windows jpackage cfg JavaOptions without disturbing app properties`() {
+        val original = """
+            |[Application]
+            |app.classpath=${'$'}APPDIR\bitchord-app.jar
+            |app.mainclass=com.music.bitchord.desktop.MainKt
+            |
+            |[JavaOptions]
+            |java-options=-Djpackage.app-version=1.10.2
+            |java-options=-Xms64m
+            |java-options=-Xmx768m
+            |java-options=-XX:+UseG1GC
+            |java-options=-XX:MaxGCPauseMillis=25
+            |java-options=-Xshare:auto
+            |java-options=-Dbitchord.version=1.10.2-rc.1
+            |
+        """.trimMargin().replace("\n", "\r\n")
+
+        val compact = DesktopJvmProfile.rewriteJpackageConfig(original, DesktopJvmMemoryProfile.COMPACT)
+        assertTrue("java-options=-Xms48m" in compact)
+        assertTrue("java-options=-Xmx384m" in compact)
+        assertTrue("java-options=-XX:+UseG1GC" in compact)
+        assertFalse("java-options=-Xmx768m" in compact)
+        assertTrue("java-options=-Dbitchord.version=1.10.2-rc.1" in compact)
+        assertTrue("\r\n" in compact)
+
+        val zgc = DesktopJvmProfile.rewriteJpackageConfig(compact, DesktopJvmMemoryProfile.LOW_LATENCY)
+        assertTrue("java-options=-XX:+UseZGC" in zgc)
+        assertTrue("java-options=-Xmx768m" in zgc)
+        assertFalse("java-options=-Xmx384m" in zgc)
+        assertFalse("java-options=-XX:+UseG1GC" in zgc)
+    }
 }

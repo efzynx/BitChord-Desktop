@@ -39,6 +39,7 @@ fun main(args: Array<String> = emptyArray()) {
     if (!DesktopSingleInstance.acquireOrForward(args)) {
         exitProcess(0)
     }
+    DesktopJvmProfile.reconcileWindowsLauncherConfig()
     // Before any WebView exists, so the sign-in window can start over with an empty jar.
     DesktopWebCookies.install()
     DesktopWindowVisibility.install()

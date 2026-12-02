@@ -28,6 +28,11 @@ internal class DesktopRangeStream(
     var length: Long = -1L
         private set
 
+    /** True once a required range read fails due to HTTP refusal or network error rather than EOF. */
+    @Volatile
+    var failed: Boolean = false
+        private set
+
     private var position = 0L
     private var window = ByteArray(0)
 
@@ -160,27 +165,44 @@ internal class DesktopRangeStream(
 
     private fun fetchRange(start: Long, reportRefusal: Boolean): FetchedWindow? {
         val end = start + windowBytes - 1
-        val builder = Request.Builder()
-            .url(url)
-            .header("Range", "bytes=$start-$end")
-            .header("Accept", "*/*")
-            // Anything else would arrive compressed and the byte offsets the caller is counting in
-            // would stop meaning anything.
-            .header("Accept-Encoding", "identity")
-        headers.forEach { (name, value) -> runCatching { builder.header(name, value) } }
-
-        val response = runCatching {
-            httpClient.newCall(builder.build()).execute()
-        }.onFailure { err ->
-            if (reportRefusal) {
-                DesktopTrackLog.log("range fetch failed at $start..$end: ${err.javaClass.simpleName}: ${err.message}")
+        var response: okhttp3.Response? = null
+        var lastError: Throwable? = null
+        for (attempt in 0..1) {
+            if (closed) return null
+            val builder = Request.Builder()
+                .url(url)
+                .header("Range", "bytes=$start-$end")
+                .header("Accept", "*/*")
+                // Anything else would arrive compressed and the byte offsets the caller is counting in
+                // would stop meaning anything.
+                .header("Accept-Encoding", "identity")
+            headers.forEach { (name, value) -> runCatching { builder.header(name, value) } }
+            val result = runCatching { httpClient.newCall(builder.build()).execute() }
+            if (result.isSuccess) {
+                response = result.getOrThrow()
+                break
             }
-        }.getOrNull() ?: return null
+            lastError = result.exceptionOrNull()
+            if (attempt == 0 && !closed) {
+                // Evict stale keep-alive sockets after long idle/sleep before retrying once.
+                runCatching { httpClient.connectionPool.evictAll() }
+            }
+        }
+        val openedResponse = response ?: run {
+            if (reportRefusal) {
+                failed = true
+                lastError?.let { err ->
+                    DesktopTrackLog.log("range fetch failed at $start..$end: ${err.javaClass.simpleName}: ${err.message}")
+                }
+            }
+            return null
+        }
 
-        return response.use { res ->
+        return openedResponse.use { res ->
             val code = res.code
             if (code !in 200..299) {
                 if (reportRefusal) {
+                    failed = true
                     DesktopTrackLog.log("range fetch HTTP $code at $start..$end")
                     onHttpRefusal(code)
                 }
@@ -192,6 +214,7 @@ internal class DesktopRangeStream(
                 (contentType.startsWith("text/") || "html" in contentType || "json" in contentType)
             ) {
                 if (reportRefusal) {
+                    failed = true
                     DesktopTrackLog.log("range fetch returned non-media Content-Type '$contentType' at $start..$end")
                     onHttpRefusal(403)
                 }
@@ -201,6 +224,7 @@ internal class DesktopRangeStream(
             val body = res.body.bytes()
             if (body.isEmpty() && start == 0L) {
                 if (reportRefusal) {
+                    failed = true
                     DesktopTrackLog.log("range fetch returned empty body at start=0")
                 }
                 return@use null

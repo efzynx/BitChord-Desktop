@@ -169,6 +169,8 @@ class DesktopPlaybackEngine(
     internal val awaitingArm = java.util.concurrent.atomic.AtomicReference<Song?>(null)
     internal var retryingSongId: String? = null
     internal var retriedYoutubeSongId: String? = null
+    @Volatile
+    internal var midStreamRecoverySongId: String? = null
 
     /**
      * Sources that handed over a URL they could not actually serve, by track.
@@ -191,6 +193,7 @@ class DesktopPlaybackEngine(
          */
         var startUs: Long,
         val replayGain: ReplayGainInfo? = null,
+        val openedAtMs: Long = System.currentTimeMillis(),
     ) {
         var gain = 1f
         var finished = false
@@ -249,8 +252,8 @@ class DesktopPlaybackEngine(
 
     // ---- audio-thread state -----------------------------------------------
 
-    internal var current: Track? = null
-    internal var upcoming: Track? = null
+    @Volatile internal var current: Track? = null
+    @Volatile internal var upcoming: Track? = null
     internal var speedProcessor: DesktopAudioSpeed? = null
     /** One widener per side of a mix, because widening is a property of a track. */
     internal var spatial: DesktopSpatialAudio? = null
@@ -327,6 +330,7 @@ class DesktopPlaybackEngine(
     fun load(song: Song, playWhenReady: Boolean = true, startAtMs: Long = 0L) {
         retryingSongId = null
         retriedYoutubeSongId = null
+        midStreamRecoverySongId = null
         loadInternal(
             song,
             playWhenReady,
@@ -385,6 +389,19 @@ class DesktopPlaybackEngine(
     }
 
     fun play() {
+        val active = current
+        val nextDeck = upcoming
+        val nowMs = System.currentTimeMillis()
+        if (paused && nextDeck != null && isStaleRemoteTrack(nextDeck, nowMs)) {
+            clearUpcoming()
+        }
+        if (paused && active != null && isStaleRemoteTrack(active, nowMs)) {
+            val resumeMs = _state.value.positionMs.coerceAtLeast(0L)
+            DesktopTrackLog.log("refreshing stale paused stream for '${active.song.title}' at ${resumeMs}ms")
+            midStreamRecoverySongId = active.song.videoId
+            recoverRemoteTrack(active, resumeMs, playWhenReady = true)
+            return
+        }
         paused = false
         _state.update { it.copy(isPlaying = true) }
     }
@@ -588,6 +605,9 @@ class DesktopPlaybackEngine(
     }
 
     companion object {
+        /** Maximum age before an idle paused/pre-opened remote HTTP stream is refreshed on resume. */
+        internal const val STALE_REMOTE_STREAM_MS = 15L * 60L * 1_000L
+
         /** How many times a lossy substitute is asked to be beaten before the question is closed. */
         internal const val LOSSLESS_FOLLOW_UPS = 2
 

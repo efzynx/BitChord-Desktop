@@ -3539,6 +3539,7 @@ fun BitChordDesktopApp() {
     val miniMuteAvailable = !(bitPerfectStatus.active && miniHwVol == null)
     val miniMuted = (miniHwVol ?: volume) <= 0.001f
     val miniOutputLabel = if (bitPerfectStatus.active) "BIT-PERFECT" else null
+    val miniLastPlayedId = (liveQueue.current ?: history.firstOrNull() ?: remoteHistory.firstOrNull())?.videoId
     LaunchedEffect(
         likedIds,
         shuffle,
@@ -3546,6 +3547,7 @@ fun BitChordDesktopApp() {
         miniMuted,
         miniMuteAvailable,
         miniOutputLabel,
+        miniLastPlayedId,
     ) {
         DesktopMiniPlayer.updatePlaybackOptions(
             likedIds = likedIds,
@@ -3694,9 +3696,22 @@ fun BitChordDesktopApp() {
         }
     }
 
+    fun togglePlayPauseOrResumeLast() {
+        if (selectedSong != null) {
+            togglePlayPauseFromUser()
+            return
+        }
+        val lastPlayed = liveQueue.current ?: history.firstOrNull() ?: remoteHistory.firstOrNull() ?: return
+        if (liveQueue.current != null) {
+            playCurrent(startPlaying = true)
+        } else {
+            playSong(lastPlayed, startPlaying = true)
+        }
+    }
+
     LaunchedEffect(Unit) {
         DesktopMiniPlayer.bindActions(
-            onPlayPause = { if (selectedSong != null) togglePlayPauseFromUser() },
+            onPlayPause = ::togglePlayPauseOrResumeLast,
             onPrevious = ::playPrevious,
             onNext = ::playNext,
             onSeek = { fraction ->
@@ -3708,6 +3723,9 @@ fun BitChordDesktopApp() {
             onExpandMain = { DesktopWindowVisibility.show() },
             hasPrevious = { liveQueue.hasPrevious },
             canStayHiddenInBackground = { trayIconEnabled && closeToTray },
+            hasLastPlayed = {
+                liveQueue.current != null || history.isNotEmpty() || remoteHistory.isNotEmpty()
+            },
             onToggleShuffle = { setShuffle(!shuffle) },
             onCycleRepeat = ::cycleRepeatMode,
             onToggleLike = ::toggleLike,

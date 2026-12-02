@@ -675,4 +675,10 @@
     <string name="d_automix_ai_warning_body">लाइट (बिना AI) के अलावा अन्य मोड पृष्ठभूमि में AI बीट विश्लेषण चलाते हैं और अधिक CPU व RAM का उपयोग करते हैं, जिससे प्रदर्शन में गिरावट, बैटरी तेज़ी से खत्म होना और अतिरिक्त गर्मी हो सकती है। कम-स्पेक लैपटॉप पर लाइट (बिना AI) चुनें।</string>
     <string name="d_automix_performance_footer">उच्च AI मोड ट्रैक का विश्लेषण तेज़ी से करते हैं, लेकिन आपके कंप्यूटर पर अधिक CPU, RAM और बैटरी का उपयोग करते हैं।</string>
     <string name="d_automix_performance_lite_footer">लाइट मोड आपके कंप्यूटर पर सबसे कम CPU, RAM और बैटरी उपयोग के लिए केवल नेटिव DSP का उपयोग करता है।</string>
+    <string name="d_mini_player_style">मिनी प्लेयर शैली</string>
+    <string name="d_mini_player_style_subtitle">फ़्लोटिंग मिनी प्लेयर विंडो का लेआउट चुनें</string>
+    <string name="d_mini_player_style_default">डिफ़ॉल्ट</string>
+    <string name="d_mini_player_style_default_desc">क्लासिक कॉम्पैक्ट कार्ड</string>
+    <string name="d_mini_player_style_1">शैली 1</string>
+    <string name="d_mini_player_style_1_desc">कैप्सूल और त्वरित पैनल</string>
 </resources>

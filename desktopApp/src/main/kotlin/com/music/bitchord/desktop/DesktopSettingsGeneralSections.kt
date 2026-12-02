@@ -5,12 +5,16 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,6 +30,7 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Brightness4
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -45,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,7 +59,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.ui.components.PillSegmentedControl
 import com.music.bitchord.ui.icons.BitChordIcons
@@ -604,6 +621,13 @@ internal fun LazyListScope.desktopSettingsAppearanceSection(
                         Switch(checked = hideVolume, onCheckedChange = DesktopAppearanceSettings::setHideVolumeBar, colors = desktopSwitchColors())
                     },
                     onClick = { DesktopAppearanceSettings.setHideVolumeBar(!hideVolume) },
+                )
+            }
+            val miniPlayerStyle by DesktopAppearanceSettings.miniPlayerStyle.collectAsState()
+            row(DesktopStrings["d_mini_player_style", "Mini Player style"], "mini player", "compact", "style") {
+                MiniPlayerStyleSelector(
+                    selected = miniPlayerStyle,
+                    onSelect = DesktopAppearanceSettings::setMiniPlayerStyle,
                 )
             }
         }
@@ -1174,4 +1198,321 @@ internal fun LazyListScope.desktopSettingsLanguageSection(
             }
         }
     }
+}
+
+@Composable
+private fun MiniPlayerStyleSelector(
+    selected: DesktopMiniPlayerStyle,
+    onSelect: (DesktopMiniPlayerStyle) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = DesktopRowPaddingH, vertical = 12.dp),
+    ) {
+        Text(
+            text = DesktopStrings["d_mini_player_style", "Mini Player style"],
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(
+            text = DesktopStrings["d_mini_player_style_subtitle", "Choose the layout of the floating Mini Player window"],
+            color = DesktopSecondary,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            DesktopMiniPlayerStyle.entries.forEach { option ->
+                val isSelected = option == selected
+                val title = when (option) {
+                    DesktopMiniPlayerStyle.DEFAULT -> DesktopStrings["d_mini_player_style_default", "Default"]
+                    DesktopMiniPlayerStyle.STYLE_1 -> DesktopStrings["d_mini_player_style_1", "Style 1"]
+                }
+                val description = when (option) {
+                    DesktopMiniPlayerStyle.DEFAULT -> DesktopStrings["d_mini_player_style_default_desc", "Classic compact card"]
+                    DesktopMiniPlayerStyle.STYLE_1 -> DesktopStrings["d_mini_player_style_1_desc", "Capsule & quick drawer"]
+                }
+                MiniPlayerStylePreviewCard(
+                    style = option,
+                    title = title,
+                    description = description,
+                    selected = isSelected,
+                    onClick = { onSelect(option) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniPlayerStylePreviewCard(
+    style: DesktopMiniPlayerStyle,
+    title: String,
+    description: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val inkColor = MaterialTheme.colorScheme.onSurface
+    val borderColor = if (selected) DesktopAccent else inkColor.copy(alpha = 0.14f)
+    val containerColor = if (selected) DesktopAccent.copy(alpha = 0.08f) else inkColor.copy(alpha = 0.03f)
+    val lineColor = if (selected) DesktopAccent else inkColor.copy(alpha = 0.56f)
+    val subtleColor = inkColor.copy(alpha = if (selected) 0.34f else 0.22f)
+
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(containerColor)
+            .border(width = if (selected) 1.5.dp else 1.dp, color = borderColor, shape = shape)
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(74.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(inkColor.copy(alpha = 0.04f))
+                .border(0.75.dp, inkColor.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                when (style) {
+                    DesktopMiniPlayerStyle.DEFAULT -> drawDefaultStyleWireframe(
+                        primary = lineColor,
+                        subtle = subtleColor,
+                    )
+
+                    DesktopMiniPlayerStyle.STYLE_1 -> drawCapsuleStyleWireframe(
+                        primary = lineColor,
+                        subtle = subtleColor,
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = description,
+                    color = DesktopSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (selected) {
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = DesktopAccent,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawDefaultStyleWireframe(primary: Color, subtle: Color) {
+    val cardW = minOf(size.width, size.height * 2.35f)
+    val cardH = size.height
+    val left = (size.width - cardW) / 2f
+    val top = 0f
+    val stroke = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
+    val thinStroke = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
+
+    drawRoundRect(
+        color = primary,
+        topLeft = Offset(left, top),
+        size = Size(cardW, cardH),
+        cornerRadius = CornerRadius(6.dp.toPx()),
+        style = stroke,
+    )
+
+    // Top-left square art outline
+    val artSize = cardH * 0.36f
+    val padX = cardW * 0.08f
+    val padY = cardH * 0.14f
+    drawRoundRect(
+        color = primary,
+        topLeft = Offset(left + padX, top + padY),
+        size = Size(artSize, artSize),
+        cornerRadius = CornerRadius(3.dp.toPx()),
+        style = thinStroke,
+    )
+
+    // Title + artist lines beside art
+    val metaX = left + padX + artSize + cardW * 0.06f
+    drawLine(
+        color = primary,
+        start = Offset(metaX, top + padY + artSize * 0.28f),
+        end = Offset(metaX + cardW * 0.36f, top + padY + artSize * 0.28f),
+        strokeWidth = 2.dp.toPx(),
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = subtle,
+        start = Offset(metaX, top + padY + artSize * 0.68f),
+        end = Offset(metaX + cardW * 0.24f, top + padY + artSize * 0.68f),
+        strokeWidth = 1.5.dp.toPx(),
+        cap = StrokeCap.Round,
+    )
+
+    // Top-right window controls dots
+    for (i in 0 until 3) {
+        drawCircle(
+            color = subtle,
+            radius = 1.5.dp.toPx(),
+            center = Offset(left + cardW - padX - i * 5.dp.toPx(), top + padY + 2.dp.toPx()),
+        )
+    }
+
+    // Scrubber line
+    val sliderY = top + cardH * 0.64f
+    drawLine(
+        color = subtle,
+        start = Offset(left + padX, sliderY),
+        end = Offset(left + cardW - padX, sliderY),
+        strokeWidth = 1.2.dp.toPx(),
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = primary,
+        start = Offset(left + padX, sliderY),
+        end = Offset(left + cardW * 0.45f, sliderY),
+        strokeWidth = 1.6.dp.toPx(),
+        cap = StrokeCap.Round,
+    )
+
+    // Bottom transport buttons centered
+    val centerX = left + cardW * 0.5f
+    val btnY = top + cardH * 0.82f
+    drawCircle(color = primary, radius = 4.2.dp.toPx(), center = Offset(centerX, btnY), style = thinStroke)
+    drawCircle(color = subtle, radius = 1.6.dp.toPx(), center = Offset(centerX - 11.dp.toPx(), btnY))
+    drawCircle(color = subtle, radius = 1.6.dp.toPx(), center = Offset(centerX + 11.dp.toPx(), btnY))
+    drawCircle(color = subtle, radius = 1.2.dp.toPx(), center = Offset(centerX - 19.dp.toPx(), btnY))
+    drawCircle(color = subtle, radius = 1.2.dp.toPx(), center = Offset(centerX + 19.dp.toPx(), btnY))
+}
+
+private fun DrawScope.drawCapsuleStyleWireframe(primary: Color, subtle: Color) {
+    val totalW = minOf(size.width, size.height * 2.55f)
+    val cardH = size.height
+    val startX = (size.width - totalW) / 2f
+    val drawerW = totalW * 0.13f
+    val cardLeft = startX + drawerW * 0.72f
+    val cardW = totalW - (cardLeft - startX)
+    val pillRadius = cardH / 2f
+    val leftRadius = 7.dp.toPx()
+    val stroke = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
+    val thinStroke = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
+
+    // Slide-out drawer outline tucked behind left edge
+    val drawerH = cardH * 0.84f
+    val drawerTop = (cardH - drawerH) / 2f
+    drawRoundRect(
+        color = subtle,
+        topLeft = Offset(startX, drawerTop),
+        size = Size(drawerW + 4.dp.toPx(), drawerH),
+        cornerRadius = CornerRadius(5.dp.toPx()),
+        style = thinStroke,
+    )
+    for (i in 0 until 4) {
+        drawCircle(
+            color = subtle,
+            radius = 1.1.dp.toPx(),
+            center = Offset(startX + drawerW * 0.36f, drawerTop + drawerH * (0.22f + i * 0.19f)),
+        )
+    }
+
+    // Asymmetric capsule card outline (rounded left + semicircular pill right)
+    val capsulePath = Path().apply {
+        addRoundRect(
+            RoundRect(
+                rect = Rect(cardLeft, 0f, cardLeft + cardW, cardH),
+                topLeft = CornerRadius(leftRadius, leftRadius),
+                bottomLeft = CornerRadius(leftRadius, leftRadius),
+                topRight = CornerRadius(pillRadius, pillRadius),
+                bottomRight = CornerRadius(pillRadius, pillRadius),
+            ),
+        )
+    }
+    drawPath(path = capsulePath, color = primary, style = stroke)
+
+    // Circular cover art outline inside the right pill end
+    val artDiameter = cardH * 0.80f
+    val artRadius = artDiameter / 2f
+    val artCenter = Offset(cardLeft + cardW - artRadius - cardH * 0.10f, cardH / 2f)
+    drawCircle(color = primary, radius = artRadius, center = artCenter, style = thinStroke)
+
+    // Left 3-dot drawer trigger
+    val dotX = cardLeft + cardW * 0.075f
+    for (i in 0 until 3) {
+        drawCircle(
+            color = primary,
+            radius = 0.9.dp.toPx(),
+            center = Offset(dotX, cardH * 0.16f + i * 2.4.dp.toPx()),
+        )
+    }
+
+    // Text + scrubber + transport column on the left side of the circular cover art
+    val contentLeft = cardLeft + cardW * 0.14f
+    val contentRight = artCenter.x - artRadius - cardW * 0.06f
+    val contentW = (contentRight - contentLeft).coerceAtLeast(16f)
+
+    // Metadata lines
+    drawLine(
+        color = primary,
+        start = Offset(contentLeft, cardH * 0.31f),
+        end = Offset(contentLeft + contentW * 0.78f, cardH * 0.31f),
+        strokeWidth = 2.dp.toPx(),
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = subtle,
+        start = Offset(contentLeft, cardH * 0.45f),
+        end = Offset(contentLeft + contentW * 0.54f, cardH * 0.45f),
+        strokeWidth = 1.4.dp.toPx(),
+        cap = StrokeCap.Round,
+    )
+
+    // Scrubber line
+    drawLine(
+        color = subtle,
+        start = Offset(contentLeft, cardH * 0.62f),
+        end = Offset(contentLeft + contentW, cardH * 0.62f),
+        strokeWidth = 1.2.dp.toPx(),
+        cap = StrokeCap.Round,
+    )
+    drawLine(
+        color = primary,
+        start = Offset(contentLeft, cardH * 0.62f),
+        end = Offset(contentLeft + contentW * 0.48f, cardH * 0.62f),
+        strokeWidth = 1.6.dp.toPx(),
+        cap = StrokeCap.Round,
+    )
+
+    // Play circle + adjacent controls
+    val ctrlCenterX = contentLeft + contentW * 0.5f
+    val ctrlY = cardH * 0.81f
+    drawCircle(color = primary, radius = 4.2.dp.toPx(), center = Offset(ctrlCenterX, ctrlY), style = thinStroke)
+    drawCircle(color = subtle, radius = 1.5.dp.toPx(), center = Offset(ctrlCenterX - 9.dp.toPx(), ctrlY))
+    drawCircle(color = subtle, radius = 1.5.dp.toPx(), center = Offset(ctrlCenterX + 9.dp.toPx(), ctrlY))
 }

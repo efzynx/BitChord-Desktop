@@ -675,4 +675,10 @@
     <string name="d_automix_ai_warning_body">Tryby inne niż Lekki (Bez AI) uruchamiają w tle analizę rytmu AI i zużywają więcej CPU oraz pamięci RAM, co może obniżać wydajność, szybciej rozładowywać baterię i powodować nagrzewanie. Na słabszych laptopach wybierz tryb Lekki (Bez AI).</string>
     <string name="d_automix_performance_footer">Wyższe tryby AI analizują utwory szybciej, ale zużywają więcej CPU, RAM i baterii na komputerze.</string>
     <string name="d_automix_performance_lite_footer">Tryb Lekki używa wyłącznie natywnego DSP, zapewniając najniższe zużycie CPU, RAM i baterii na komputerze.</string>
+    <string name="d_mini_player_style">Styl mini odtwarzacza</string>
+    <string name="d_mini_player_style_subtitle">Wybierz układ pływającego okna mini odtwarzacza</string>
+    <string name="d_mini_player_style_default">Domyślny</string>
+    <string name="d_mini_player_style_default_desc">Klasyczna kompaktowa karta</string>
+    <string name="d_mini_player_style_1">Styl 1</string>
+    <string name="d_mini_player_style_1_desc">Kapsuła i szybki panel</string>
 </resources>

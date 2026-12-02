@@ -675,4 +675,10 @@
     <string name="d_automix_ai_warning_body">軽量 (AI なし) 以外のモードではバックグラウンドで AI ビート解析が実行され、より多くの CPU と RAM を消費するため、パフォーマンス低下やバッテリー消耗、発熱の原因となる場合があります。低スペックのノート PC では軽量 (AI なし) をお使いください。</string>
     <string name="d_automix_performance_footer">上位の AI モードは解析が高速になりますが、PC の CPU・RAM・バッテリーをより多く消費します。</string>
     <string name="d_automix_performance_lite_footer">軽量モードはネイティブ DSP のみを使用し、PC の CPU・RAM・バッテリー消費を最小限に抑えます。</string>
+    <string name="d_mini_player_style">ミニプレーヤーのスタイル</string>
+    <string name="d_mini_player_style_subtitle">フローティングミニプレーヤーウィンドウのレイアウトを選択</string>
+    <string name="d_mini_player_style_default">デフォルト</string>
+    <string name="d_mini_player_style_default_desc">クラシックコンパクトカード</string>
+    <string name="d_mini_player_style_1">スタイル 1</string>
+    <string name="d_mini_player_style_1_desc">カプセル＆クイックドロワー</string>
 </resources>

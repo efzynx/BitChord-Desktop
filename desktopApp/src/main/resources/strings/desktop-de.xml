@@ -675,4 +675,10 @@
     <string name="d_automix_ai_warning_body">Modi außer Leicht (Ohne KI) führen eine KI-Beat-Analyse im Hintergrund aus und benötigen mehr CPU und RAM. Dies kann zu Leistungseinbußen, schnellerer Akkuentladung und stärkerer Wärmeentwicklung führen. Auf schwächeren Laptops empfiehlt sich Leicht (Ohne KI).</string>
     <string name="d_automix_performance_footer">Höhere KI-Modi analysieren Titel schneller, verbrauchen jedoch mehr CPU, RAM und Akku auf Ihrem Computer.</string>
     <string name="d_automix_performance_lite_footer">Der Leicht-Modus nutzt nur natives DSP für den geringsten CPU-, RAM- und Akkuverbrauch auf Ihrem Computer.</string>
+    <string name="d_mini_player_style">Mini-Player-Stil</string>
+    <string name="d_mini_player_style_subtitle">Layout des schwebenden Mini-Player-Fensters wählen</string>
+    <string name="d_mini_player_style_default">Standard</string>
+    <string name="d_mini_player_style_default_desc">Klassische Kompaktkarte</string>
+    <string name="d_mini_player_style_1">Stil 1</string>
+    <string name="d_mini_player_style_1_desc">Kapsel &amp; Schnellleiste</string>
 </resources>

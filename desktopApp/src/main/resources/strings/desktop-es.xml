@@ -675,4 +675,10 @@
     <string name="d_automix_ai_warning_body">Los modos distintos de Ligero (Sin IA) ejecutan análisis de ritmo con IA en segundo plano y consumen más CPU y RAM, lo que puede provocar caídas de rendimiento, mayor gasto de batería y calentamiento. Cambia a Ligero (Sin IA) en portátiles de gama baja.</string>
     <string name="d_automix_performance_footer">Los modos con mayor IA analizan las pistas más rápido, pero consumen más CPU, RAM y batería en tu equipo.</string>
     <string name="d_automix_performance_lite_footer">El modo Ligero usa solo DSP nativo para el menor consumo de CPU, RAM y batería en tu equipo.</string>
+    <string name="d_mini_player_style">Estilo del minirreproductor</string>
+    <string name="d_mini_player_style_subtitle">Elige el diseño de la ventana flotante del minirreproductor</string>
+    <string name="d_mini_player_style_default">Predeterminado</string>
+    <string name="d_mini_player_style_default_desc">Tarjeta compacta clásica</string>
+    <string name="d_mini_player_style_1">Estilo 1</string>
+    <string name="d_mini_player_style_1_desc">Cápsula y panel rápido</string>
 </resources>

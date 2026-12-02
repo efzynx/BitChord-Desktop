@@ -687,4 +687,10 @@
     <string name="d_automix_ai_warning_body">Modes other than Lite (No AI) run AI beat analysis in the background and consume more CPU and RAM, which can cause performance drops, faster battery drain, and extra heat. Switch to Lite (No AI) on lower-spec laptops.</string>
     <string name="d_automix_performance_footer">Higher AI modes analyse tracks faster, but consume more CPU, RAM, and battery on your computer.</string>
     <string name="d_automix_performance_lite_footer">Lite mode uses native DSP only for the lowest CPU, RAM, and battery usage on your computer.</string>
+    <string name="d_mini_player_style">Mini Player style</string>
+    <string name="d_mini_player_style_subtitle">Choose the layout of the floating Mini Player window</string>
+    <string name="d_mini_player_style_default">Default</string>
+    <string name="d_mini_player_style_default_desc">Classic compact card</string>
+    <string name="d_mini_player_style_1">Style 1</string>
+    <string name="d_mini_player_style_1_desc">Capsule &amp; quick drawer</string>
 </resources>

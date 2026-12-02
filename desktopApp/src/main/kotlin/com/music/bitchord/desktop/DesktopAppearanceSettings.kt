@@ -121,6 +121,21 @@ internal enum class DesktopAmbientBackdropStyle {
 }
 
 /**
+ * Floating Mini Compact Player layout style:
+ * - [DEFAULT]: Classic compact frosted card with left square cover and inline controls.
+ * - [STYLE_1]: Asymmetric capsule card with circular cover art and slide-out quick actions.
+ */
+internal enum class DesktopMiniPlayerStyle {
+    DEFAULT,
+    STYLE_1;
+
+    companion object {
+        fun stored(raw: String): DesktopMiniPlayerStyle =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: STYLE_1
+    }
+}
+
+/**
  * The toggles read far from the Settings sheet that sets them.
  *
  * Mirrors Android's `AppSettings` for these few: a composable deep in the player or the lyrics
@@ -179,6 +194,11 @@ internal object DesktopAppearanceSettings {
     private val _glassClickAnimations = flag(KEY_GLASS_CLICK_ANIMATIONS, true)
     private val _showWelcomeMessage = flag(KEY_SHOW_WELCOME_MESSAGE, true)
     private val _autoMusicVideo = flag(KEY_AUTO_MUSIC_VIDEO, false)
+    private val _miniPlayerStyle = MutableStateFlow(
+        DesktopMiniPlayerStyle.stored(
+            DesktopPersistence().string(KEY_MINI_PLAYER_STYLE, DesktopMiniPlayerStyle.STYLE_1.name),
+        ),
+    )
 
     /** App-wide appearance mode (`System`, `Light`, `Dark`). */
     val themeMode: StateFlow<DesktopThemeMode> = _themeMode
@@ -245,6 +265,9 @@ internal object DesktopAppearanceSettings {
 
     /** Automatically plays video streams for video-flagged tracks instead of requiring a manual switch. */
     val autoMusicVideo: StateFlow<Boolean> = _autoMusicVideo
+
+    /** Selected layout style for the floating Mini Compact Player window. */
+    val miniPlayerStyle: StateFlow<DesktopMiniPlayerStyle> = _miniPlayerStyle
 
     init {
         if (_highPerformanceMode.value) {
@@ -372,6 +395,11 @@ internal object DesktopAppearanceSettings {
 
     fun setAutoMusicVideo(value: Boolean) = write(KEY_AUTO_MUSIC_VIDEO, value, _autoMusicVideo)
 
+    fun setMiniPlayerStyle(style: DesktopMiniPlayerStyle) {
+        DesktopPersistence().saveString(KEY_MINI_PLAYER_STYLE, style.name)
+        _miniPlayerStyle.value = style
+    }
+
     private fun write(key: String, value: Boolean, into: MutableStateFlow<Boolean>) {
         DesktopPersistence().saveBoolean(key, value)
         into.value = value
@@ -398,4 +426,5 @@ internal object DesktopAppearanceSettings {
     internal const val KEY_GLASS_CLICK_ANIMATIONS = "glass_click_animations"
     internal const val KEY_SHOW_WELCOME_MESSAGE = "show_welcome_message"
     internal const val KEY_AUTO_MUSIC_VIDEO = "auto_music_video"
+    internal const val KEY_MINI_PLAYER_STYLE = "mini_player_style"
 }

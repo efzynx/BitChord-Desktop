@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -64,10 +65,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
@@ -77,6 +80,7 @@ import bitchord.desktopapp.generated.resources.Res
 import bitchord.desktopapp.generated.resources.logo
 import com.music.bitchord.data.lyrics.LyricLine
 import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.data.model.durationMillis
 import com.music.bitchord.ui.icons.BitChordIcons
@@ -99,6 +103,7 @@ internal data class DesktopMiniPlayerSnapshot(
     val durationMs: Long = 0L,
     val activeLyricLine: String? = null,
     val previousEnabled: Boolean = false,
+    val canResumeLastPlayed: Boolean = false,
     val isLiked: Boolean = false,
     val shuffle: Boolean = false,
     val repeatMode: DesktopRepeatMode = DesktopRepeatMode.OFF,
@@ -142,6 +147,7 @@ internal object DesktopMiniPlayer {
     @Volatile private var muteAvailable: Boolean = true
     @Volatile private var outputLabel: String? = null
     @Volatile private var hasPreviousProvider: () -> Boolean = { false }
+    @Volatile private var hasLastPlayedProvider: () -> Boolean = { false }
 
     @Volatile private var onPlayPause: () -> Unit = {}
     @Volatile private var onPrevious: () -> Unit = {}
@@ -202,6 +208,7 @@ internal object DesktopMiniPlayer {
         onExpandMain: () -> Unit,
         hasPrevious: () -> Boolean = { false },
         canStayHiddenInBackground: () -> Boolean = { false },
+        hasLastPlayed: () -> Boolean = { false },
         onToggleShuffle: () -> Unit = {},
         onCycleRepeat: () -> Unit = {},
         onToggleLike: (Song) -> Unit = {},
@@ -216,6 +223,7 @@ internal object DesktopMiniPlayer {
         this.onExpandMain = onExpandMain
         this.hasPreviousProvider = hasPrevious
         this.canStayHiddenInBackground = canStayHiddenInBackground
+        this.hasLastPlayedProvider = hasLastPlayed
         this.onToggleShuffle = onToggleShuffle
         this.onCycleRepeat = onCycleRepeat
         this.onToggleLike = onToggleLike
@@ -292,6 +300,7 @@ internal object DesktopMiniPlayer {
                 offsetMs = lyricsOffsetMs,
             ),
             previousEnabled = hasPreviousProvider() || playback.positionMs > BACK_RESTARTS_AFTER_MS,
+            canResumeLastPlayed = hasLastPlayedProvider(),
             isLiked = song != null && song.videoId in likedSongIds,
             shuffle = shuffleEnabled,
             repeatMode = repeatMode,
@@ -346,14 +355,26 @@ internal object DesktopMiniPlayer {
     }
 }
 
+private val MINI_PLAYER_DEFAULT_WINDOW_WIDTH = 376.dp
+private val MINI_PLAYER_DEFAULT_WINDOW_HEIGHT = 172.dp
+private val MINI_PLAYER_DEFAULT_ART_SIZE = 48.dp
+
 private val MINI_PLAYER_WINDOW_WIDTH = 436.dp
-private val MINI_PLAYER_WINDOW_HEIGHT = 180.dp
+private val MINI_PLAYER_WINDOW_HEIGHT = 188.dp
 private val MINI_PLAYER_CARD_WIDTH = 382.dp
-private val MINI_PLAYER_CARD_HEIGHT = 164.dp
-private val MINI_PLAYER_ART_SIZE = 134.dp
+private val MINI_PLAYER_CARD_HEIGHT = 172.dp
+private val MINI_PLAYER_ART_SIZE = 140.dp
 private val MINI_PLAYER_DRAWER_WIDTH = 58.dp
-private val MINI_PLAYER_DRAWER_HEIGHT = 150.dp
+private val MINI_PLAYER_DRAWER_HEIGHT = 156.dp
 private val MINI_PLAYER_DRAWER_TUCK = 20.dp
+
+private fun DesktopMiniPlayerStyle.windowSize(): DpSize = when (this) {
+    DesktopMiniPlayerStyle.DEFAULT -> DpSize(MINI_PLAYER_DEFAULT_WINDOW_WIDTH, MINI_PLAYER_DEFAULT_WINDOW_HEIGHT)
+    DesktopMiniPlayerStyle.STYLE_1 -> DpSize(MINI_PLAYER_WINDOW_WIDTH, MINI_PLAYER_WINDOW_HEIGHT)
+}
+
+private fun Modifier.miniPlayerShadow(elevation: Dp, shape: Shape): Modifier =
+    if (DesktopPlatform.isLinux) this else shadow(elevation = elevation, shape = shape, clip = false)
 
 @Composable
 internal fun DesktopMiniPlayerWindowHost() {
@@ -364,14 +385,22 @@ internal fun DesktopMiniPlayerWindowHost() {
     val snapshot by DesktopMiniPlayer.snapshot.collectAsState()
     val mainWindowVisible by DesktopWindowVisibility.visible.collectAsState()
     val themeMode by DesktopAppearanceSettings.themeMode.collectAsState()
+    val miniPlayerStyle by DesktopAppearanceSettings.miniPlayerStyle.collectAsState()
     val dark = resolveDarkTheme(themeMode, isSystemInDarkTheme())
     val palette = if (dark) DesktopDarkPalette else DesktopLightPalette
+    val targetWindowSize = miniPlayerStyle.windowSize()
 
     val windowState = rememberWindowState(
-        width = MINI_PLAYER_WINDOW_WIDTH,
-        height = MINI_PLAYER_WINDOW_HEIGHT,
+        width = targetWindowSize.width,
+        height = targetWindowSize.height,
         position = WindowPosition.Aligned(Alignment.BottomEnd),
     )
+
+    LaunchedEffect(targetWindowSize) {
+        if (windowState.size != targetWindowSize) {
+            windowState.size = targetWindowSize
+        }
+    }
 
     Window(
         onCloseRequest = DesktopMiniPlayer::close,
@@ -412,6 +441,7 @@ internal fun DesktopMiniPlayerWindowHost() {
             ) {
                 WindowDraggableArea(modifier = Modifier.fillMaxSize()) {
                     DesktopMiniPlayerCard(
+                        style = miniPlayerStyle,
                         snapshot = snapshot,
                         alwaysOnTop = alwaysOnTop,
                         mainWindowVisible = mainWindowVisible,
@@ -444,6 +474,7 @@ internal fun DesktopMiniPlayerWindowHost() {
 
 @Composable
 private fun DesktopMiniPlayerCard(
+    style: DesktopMiniPlayerStyle,
     snapshot: DesktopMiniPlayerSnapshot,
     alwaysOnTop: Boolean,
     mainWindowVisible: Boolean,
@@ -469,28 +500,6 @@ private fun DesktopMiniPlayerCard(
     val artworkPalette = rememberDesktopArtworkPalette(song?.thumbnailUrl)
     val coverTint = if (song != null) artworkPalette.primary else DesktopAccent
 
-    var drawerOpen by remember { mutableStateOf(false) }
-    var isSeeking by remember { mutableStateOf(false) }
-    var seekFraction by remember { mutableFloatStateOf(0f) }
-
-    val liveProgress = if (snapshot.durationMs > 0L) {
-        (snapshot.positionMs.toFloat() / snapshot.durationMs.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
-    val displayedProgress = if (isSeeking) seekFraction else liveProgress
-    val displayedMs = if (isSeeking) {
-        (seekFraction * snapshot.durationMs).toLong().coerceIn(0L, snapshot.durationMs.coerceAtLeast(0L))
-    } else {
-        snapshot.positionMs.coerceIn(0L, snapshot.durationMs.coerceAtLeast(0L))
-    }
-
-    val cardShape = RoundedCornerShape(
-        topStart = 24.dp,
-        bottomStart = 24.dp,
-        topEnd = 82.dp,
-        bottomEnd = 82.dp,
-    )
     val baseBg = if (palette.isDark) {
         Color(0xFF14161D).copy(alpha = 0.93f)
     } else {
@@ -498,6 +507,300 @@ private fun DesktopMiniPlayerCard(
     }
     val coverWash = coverTint.copy(alpha = if (palette.isDark) 0.16f else 0.09f)
     val borderColor = if (palette.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.10f)
+
+    when (style) {
+        DesktopMiniPlayerStyle.DEFAULT -> DesktopMiniPlayerDefaultCard(
+            snapshot = snapshot,
+            marqueeEnabled = marqueeEnabled,
+            alwaysOnTop = alwaysOnTop,
+            mainWindowVisible = mainWindowVisible,
+            baseBg = baseBg,
+            coverWash = coverWash,
+            borderColor = borderColor,
+            onToggleAlwaysOnTop = onToggleAlwaysOnTop,
+            onToggleMainWindow = onToggleMainWindow,
+            onExpandMain = onExpandMain,
+            onClose = onClose,
+            onPlayPause = onPlayPause,
+            onPrevious = onPrevious,
+            onNext = onNext,
+            onSeek = onSeek,
+            onToggleShuffle = onToggleShuffle,
+            onCycleRepeat = onCycleRepeat,
+            onToggleLike = onToggleLike,
+            onToggleMute = onToggleMute,
+        )
+
+        DesktopMiniPlayerStyle.STYLE_1 -> DesktopMiniPlayerCapsuleCard(
+            snapshot = snapshot,
+            marqueeEnabled = marqueeEnabled,
+            reduceAnimation = reduceAnimation,
+            alwaysOnTop = alwaysOnTop,
+            mainWindowVisible = mainWindowVisible,
+            coverTint = coverTint,
+            baseBg = baseBg,
+            coverWash = coverWash,
+            borderColor = borderColor,
+            onToggleAlwaysOnTop = onToggleAlwaysOnTop,
+            onToggleMainWindow = onToggleMainWindow,
+            onExpandMain = onExpandMain,
+            onClose = onClose,
+            onPlayPause = onPlayPause,
+            onPrevious = onPrevious,
+            onNext = onNext,
+            onSeek = onSeek,
+            onToggleShuffle = onToggleShuffle,
+            onCycleRepeat = onCycleRepeat,
+            onToggleLike = onToggleLike,
+            onAddToPlaylist = onAddToPlaylist,
+            onShare = onShare,
+            onToggleMute = onToggleMute,
+        )
+    }
+}
+
+private fun Modifier.miniPlayerCardSurface(
+    shape: Shape,
+    baseBg: Color,
+    coverWash: Color,
+    borderColor: Color,
+    isDark: Boolean,
+): Modifier =
+    miniPlayerShadow(elevation = 14.dp, shape = shape)
+        .clip(shape)
+        .background(baseBg)
+        .background(Brush.horizontalGradient(listOf(Color.Transparent, coverWash)))
+        .background(
+            Brush.verticalGradient(
+                if (isDark) {
+                    listOf(
+                        Color.White.copy(alpha = 0.055f),
+                        Color.Transparent,
+                        Color.Black.copy(alpha = 0.16f),
+                    )
+                } else {
+                    listOf(
+                        Color.White.copy(alpha = 0.50f),
+                        Color.Transparent,
+                        Color.Black.copy(alpha = 0.03f),
+                    )
+                },
+            ),
+        )
+        .border(1.dp, borderColor, shape)
+
+@Composable
+private fun DesktopMiniPlayerDefaultCard(
+    snapshot: DesktopMiniPlayerSnapshot,
+    marqueeEnabled: Boolean,
+    alwaysOnTop: Boolean,
+    mainWindowVisible: Boolean,
+    baseBg: Color,
+    coverWash: Color,
+    borderColor: Color,
+    onToggleAlwaysOnTop: () -> Unit,
+    onToggleMainWindow: () -> Unit,
+    onExpandMain: () -> Unit,
+    onClose: () -> Unit,
+    onPlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onSeek: (Float) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onToggleLike: () -> Unit,
+    onToggleMute: () -> Unit,
+) {
+    val palette = LocalDesktopPalette.current
+    val song = snapshot.song
+    val hasSong = song != null
+    val cardShape = RoundedCornerShape(18.dp)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(8.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .miniPlayerCardSurface(cardShape, baseBg, coverWash, borderColor, palette.isDark)
+                .padding(horizontal = 13.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(MINI_PLAYER_DEFAULT_ART_SIZE)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(palette.ink.copy(alpha = 0.08f))
+                        .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+                        .clickable(onClick = onExpandMain),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (song != null) {
+                        key(song.videoId, song.thumbnailUrl) {
+                            DesktopArtwork(
+                                url = song.thumbnailUrl,
+                                modifier = Modifier.fillMaxSize(),
+                                px = ROW_ART_PX,
+                            )
+                        }
+                    } else {
+                        Icon(
+                            imageVector = BitChordIcons.MusicNote,
+                            contentDescription = null,
+                            tint = palette.secondary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                ) {
+                    Text(
+                        text = song?.title ?: DesktopStrings["d_nothing_playing", "Nothing playing"],
+                        color = palette.ink,
+                        fontSize = 14.sp,
+                        lineHeight = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.desktopMarquee(
+                            enabled = marqueeEnabled,
+                            initialDelayMillis = 2000,
+                            repeatDelayMillis = 2500,
+                            velocityDp = 28f,
+                        ),
+                    )
+                    Text(
+                        text = song?.artist ?: "BitChord Desktop",
+                        color = palette.ink.copy(alpha = 0.80f),
+                        fontSize = 11.5.sp,
+                        lineHeight = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.desktopMarquee(
+                            enabled = marqueeEnabled,
+                            initialDelayMillis = 2000,
+                            repeatDelayMillis = 2500,
+                            velocityDp = 28f,
+                        ),
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MiniPlayerIconButton(
+                        onClick = onToggleLike,
+                        enabled = hasSong,
+                        size = 20.dp,
+                    ) {
+                        Icon(
+                            imageVector = if (snapshot.isLiked) BitChordIcons.HeartFilled else BitChordIcons.Heart,
+                            contentDescription = DesktopStrings["like", "Like"],
+                            tint = if (snapshot.isLiked) {
+                                Color(0xFFFF4D6D)
+                            } else {
+                                palette.secondary.copy(alpha = if (hasSong) 0.78f else 0.35f)
+                            },
+                            modifier = Modifier.size(12.5.dp),
+                        )
+                    }
+                    MiniPlayerIconButton(
+                        onClick = onToggleMute,
+                        enabled = snapshot.muteAvailable,
+                        size = 20.dp,
+                    ) {
+                        Icon(
+                            imageVector = if (snapshot.isMuted) {
+                                Icons.AutoMirrored.Rounded.VolumeOff
+                            } else {
+                                Icons.AutoMirrored.Rounded.VolumeUp
+                            },
+                            contentDescription = DesktopStrings["d_volume", "Volume"],
+                            tint = when {
+                                !snapshot.muteAvailable -> palette.secondary.copy(alpha = 0.35f)
+                                snapshot.isMuted -> DesktopAccent
+                                else -> palette.secondary.copy(alpha = 0.78f)
+                            },
+                            modifier = Modifier.size(12.5.dp),
+                        )
+                    }
+                    MiniPlayerWindowButtons(
+                        alwaysOnTop = alwaysOnTop,
+                        mainWindowVisible = mainWindowVisible,
+                        onToggleAlwaysOnTop = onToggleAlwaysOnTop,
+                        onToggleMainWindow = onToggleMainWindow,
+                        onClose = onClose,
+                    )
+                }
+            }
+
+            MiniPlayerLyricLine(
+                snapshot = snapshot,
+                marqueeEnabled = marqueeEnabled,
+                showFallback = false,
+            )
+
+            MiniPlayerScrubberAndTransport(
+                snapshot = snapshot,
+                onSeek = onSeek,
+                onToggleShuffle = onToggleShuffle,
+                onPrevious = onPrevious,
+                onPlayPause = onPlayPause,
+                onNext = onNext,
+                onCycleRepeat = onCycleRepeat,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DesktopMiniPlayerCapsuleCard(
+    snapshot: DesktopMiniPlayerSnapshot,
+    marqueeEnabled: Boolean,
+    reduceAnimation: Boolean,
+    alwaysOnTop: Boolean,
+    mainWindowVisible: Boolean,
+    coverTint: Color,
+    baseBg: Color,
+    coverWash: Color,
+    borderColor: Color,
+    onToggleAlwaysOnTop: () -> Unit,
+    onToggleMainWindow: () -> Unit,
+    onExpandMain: () -> Unit,
+    onClose: () -> Unit,
+    onPlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onSeek: (Float) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onToggleLike: () -> Unit,
+    onAddToPlaylist: () -> Unit,
+    onShare: () -> Unit,
+    onToggleMute: () -> Unit,
+) {
+    val palette = LocalDesktopPalette.current
+    val song = snapshot.song
+    var drawerOpen by remember { mutableStateOf(false) }
+
+    val cardShape = RoundedCornerShape(
+        topStart = 24.dp,
+        bottomStart = 24.dp,
+        topEnd = 86.dp,
+        bottomEnd = 86.dp,
+    )
 
     Box(
         modifier = Modifier
@@ -538,36 +841,8 @@ private fun DesktopMiniPlayerCard(
                 .align(Alignment.CenterEnd)
                 .width(MINI_PLAYER_CARD_WIDTH)
                 .height(MINI_PLAYER_CARD_HEIGHT)
-                .shadow(elevation = 14.dp, shape = cardShape, clip = false)
-                .clip(cardShape)
-                .background(baseBg)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            coverWash,
-                        ),
-                    ),
-                )
-                .background(
-                    Brush.verticalGradient(
-                        if (palette.isDark) {
-                            listOf(
-                                Color.White.copy(alpha = 0.055f),
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.16f),
-                            )
-                        } else {
-                            listOf(
-                                Color.White.copy(alpha = 0.50f),
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.03f),
-                            )
-                        },
-                    ),
-                )
-                .border(1.dp, borderColor, cardShape)
-                .padding(start = 8.dp, end = 15.dp, top = 11.dp, bottom = 11.dp),
+                .miniPlayerCardSurface(cardShape, baseBg, coverWash, borderColor, palette.isDark)
+                .padding(start = 8.dp, end = 16.dp, top = 11.dp, bottom = 11.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxSize(),
@@ -620,6 +895,7 @@ private fun DesktopMiniPlayerCard(
                             text = song?.title ?: DesktopStrings["d_nothing_playing", "Nothing playing"],
                             color = palette.ink,
                             fontSize = 14.5.sp,
+                            lineHeight = 18.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -634,6 +910,7 @@ private fun DesktopMiniPlayerCard(
                             text = song?.artist ?: "BitChord Desktop",
                             color = palette.ink.copy(alpha = 0.80f),
                             fontSize = 12.sp,
+                            lineHeight = 15.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -644,89 +921,22 @@ private fun DesktopMiniPlayerCard(
                                 velocityDp = 28f,
                             ),
                         )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(16.dp),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            val lyric = snapshot.activeLyricLine
-                            if (!lyric.isNullOrBlank()) {
-                                Text(
-                                    text = lyric,
-                                    color = palette.secondary.copy(alpha = 0.94f),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.desktopMarquee(
-                                        enabled = marqueeEnabled,
-                                        initialDelayMillis = 1500,
-                                        repeatDelayMillis = 2000,
-                                        velocityDp = 28f,
-                                    ),
-                                )
-                            } else if (song != null) {
-                                Text(
-                                    text = song.albumName?.takeIf(String::isNotBlank)
-                                        ?: DesktopStrings["d_mini_player_no_lyrics", "No synced lyric line"],
-                                    color = palette.secondary.copy(alpha = 0.68f),
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                        MiniPlayerLyricLine(
+                            snapshot = snapshot,
+                            marqueeEnabled = marqueeEnabled,
+                            showFallback = true,
+                        )
                     }
 
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        DesktopThinSlider(
-                            value = displayedProgress,
-                            onValueChange = { frac ->
-                                isSeeking = true
-                                seekFraction = frac
-                            },
-                            onValueChangeFinished = {
-                                isSeeking = false
-                                onSeek(seekFraction)
-                            },
-                            enabled = song != null && snapshot.durationMs > 0L,
-                            idleHeight = 3.dp,
-                            activeHeight = 5.dp,
-                            hitTargetHeight = 12.dp,
-                            activeColor = DesktopAccent,
-                            inactiveColor = palette.ink.copy(alpha = if (palette.isDark) 0.16f else 0.14f),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = formatTime(displayedMs),
-                                color = palette.secondary.copy(alpha = 0.85f),
-                                fontSize = 10.5.sp,
-                            )
-                            Text(
-                                text = formatTime(snapshot.durationMs),
-                                color = palette.secondary.copy(alpha = 0.85f),
-                                fontSize = 10.5.sp,
-                                textAlign = TextAlign.End,
-                            )
-                        }
-                        MiniPlayerTransportRow(
-                            snapshot = snapshot,
-                            onToggleShuffle = onToggleShuffle,
-                            onPrevious = onPrevious,
-                            onPlayPause = onPlayPause,
-                            onNext = onNext,
-                            onCycleRepeat = onCycleRepeat,
-                        )
-                    }
+                    MiniPlayerScrubberAndTransport(
+                        snapshot = snapshot,
+                        onSeek = onSeek,
+                        onToggleShuffle = onToggleShuffle,
+                        onPrevious = onPrevious,
+                        onPlayPause = onPlayPause,
+                        onNext = onNext,
+                        onCycleRepeat = onCycleRepeat,
+                    )
                 }
 
                 MiniPlayerArtworkCircle(
@@ -735,6 +945,130 @@ private fun DesktopMiniPlayerCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun MiniPlayerLyricLine(
+    snapshot: DesktopMiniPlayerSnapshot,
+    marqueeEnabled: Boolean,
+    showFallback: Boolean,
+) {
+    val palette = LocalDesktopPalette.current
+    val song = snapshot.song
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(15.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val lyric = snapshot.activeLyricLine
+        if (!lyric.isNullOrBlank()) {
+            Text(
+                text = lyric,
+                color = palette.secondary.copy(alpha = 0.94f),
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.desktopMarquee(
+                    enabled = marqueeEnabled,
+                    initialDelayMillis = 1500,
+                    repeatDelayMillis = 2000,
+                    velocityDp = 28f,
+                ),
+            )
+        } else if (song != null && showFallback) {
+            Text(
+                text = song.albumName?.takeIf(String::isNotBlank)
+                    ?: DesktopStrings["d_mini_player_no_lyrics", "No synced lyric line"],
+                color = palette.secondary.copy(alpha = 0.68f),
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniPlayerScrubberAndTransport(
+    snapshot: DesktopMiniPlayerSnapshot,
+    onSeek: (Float) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onPrevious: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onCycleRepeat: () -> Unit,
+) {
+    val palette = LocalDesktopPalette.current
+    val song = snapshot.song
+    var isSeeking by remember { mutableStateOf(false) }
+    var seekFraction by remember { mutableFloatStateOf(0f) }
+
+    val liveProgress = if (snapshot.durationMs > 0L) {
+        (snapshot.positionMs.toFloat() / snapshot.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val displayedProgress = if (isSeeking) seekFraction else liveProgress
+    val displayedMs = if (isSeeking) {
+        (seekFraction * snapshot.durationMs).toLong().coerceIn(0L, snapshot.durationMs.coerceAtLeast(0L))
+    } else {
+        snapshot.positionMs.coerceIn(0L, snapshot.durationMs.coerceAtLeast(0L))
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        DesktopThinSlider(
+            value = displayedProgress,
+            onValueChange = { frac ->
+                isSeeking = true
+                seekFraction = frac
+            },
+            onValueChangeFinished = {
+                isSeeking = false
+                onSeek(seekFraction)
+            },
+            enabled = song != null && snapshot.durationMs > 0L,
+            idleHeight = 3.dp,
+            activeHeight = 5.dp,
+            hitTargetHeight = 12.dp,
+            activeColor = DesktopAccent,
+            inactiveColor = palette.ink.copy(alpha = if (palette.isDark) 0.16f else 0.14f),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = formatTime(displayedMs),
+                color = palette.secondary.copy(alpha = 0.85f),
+                fontSize = 10.5.sp,
+                lineHeight = 12.sp,
+            )
+            Text(
+                text = formatTime(snapshot.durationMs),
+                color = palette.secondary.copy(alpha = 0.85f),
+                fontSize = 10.5.sp,
+                lineHeight = 12.sp,
+                textAlign = TextAlign.End,
+            )
+        }
+        MiniPlayerTransportRow(
+            snapshot = snapshot,
+            onToggleShuffle = onToggleShuffle,
+            onPrevious = onPrevious,
+            onPlayPause = onPlayPause,
+            onNext = onNext,
+            onCycleRepeat = onCycleRepeat,
+        )
     }
 }
 
@@ -769,7 +1103,7 @@ private fun MiniPlayerActionDrawer(
         modifier = Modifier
             .width(MINI_PLAYER_DRAWER_WIDTH)
             .height(MINI_PLAYER_DRAWER_HEIGHT)
-            .shadow(elevation = 10.dp, shape = drawerShape, clip = false)
+            .miniPlayerShadow(elevation = 10.dp, shape = drawerShape)
             .clip(drawerShape)
             .background(baseStrip)
             .background(coverTint.copy(alpha = if (palette.isDark) 0.24f else 0.16f))
@@ -888,47 +1222,65 @@ private fun MiniPlayerHeaderBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        MiniPlayerWindowButtons(
+            alwaysOnTop = alwaysOnTop,
+            mainWindowVisible = mainWindowVisible,
+            onToggleAlwaysOnTop = onToggleAlwaysOnTop,
+            onToggleMainWindow = onToggleMainWindow,
+            onClose = onClose,
+        )
+    }
+}
+
+@Composable
+private fun MiniPlayerWindowButtons(
+    alwaysOnTop: Boolean,
+    mainWindowVisible: Boolean,
+    onToggleAlwaysOnTop: () -> Unit,
+    onToggleMainWindow: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val palette = LocalDesktopPalette.current
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MiniPlayerIconButton(
+            onClick = onToggleAlwaysOnTop,
+            size = 20.dp,
         ) {
-            MiniPlayerIconButton(
-                onClick = onToggleAlwaysOnTop,
-                size = 20.dp,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.PushPin,
-                    contentDescription = DesktopStrings["d_mini_player_pin", "Always on top"],
-                    tint = if (alwaysOnTop) DesktopAccent else palette.secondary.copy(alpha = 0.72f),
-                    modifier = Modifier.size(12.5.dp),
-                )
-            }
-            MiniPlayerIconButton(
-                onClick = onToggleMainWindow,
-                size = 20.dp,
-            ) {
-                Icon(
-                    imageVector = if (mainWindowVisible) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull,
-                    contentDescription = if (mainWindowVisible) {
-                        DesktopStrings["d_hide_main_window", "Hide main window"]
-                    } else {
-                        DesktopStrings["d_show_main_window", "Show main window"]
-                    },
-                    tint = if (mainWindowVisible) palette.secondary.copy(alpha = 0.72f) else DesktopAccent,
-                    modifier = Modifier.size(12.5.dp),
-                )
-            }
-            MiniPlayerIconButton(
-                onClick = onClose,
-                size = 20.dp,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = DesktopStrings["close", "Close"],
-                    tint = palette.secondary.copy(alpha = 0.78f),
-                    modifier = Modifier.size(13.5.dp),
-                )
-            }
+            Icon(
+                imageVector = Icons.Rounded.PushPin,
+                contentDescription = DesktopStrings["d_mini_player_pin", "Always on top"],
+                tint = if (alwaysOnTop) DesktopAccent else palette.secondary.copy(alpha = 0.72f),
+                modifier = Modifier.size(12.5.dp),
+            )
+        }
+        MiniPlayerIconButton(
+            onClick = onToggleMainWindow,
+            size = 20.dp,
+        ) {
+            Icon(
+                imageVector = if (mainWindowVisible) Icons.Rounded.CloseFullscreen else Icons.Rounded.OpenInFull,
+                contentDescription = if (mainWindowVisible) {
+                    DesktopStrings["d_hide_main_window", "Hide main window"]
+                } else {
+                    DesktopStrings["d_show_main_window", "Show main window"]
+                },
+                tint = if (mainWindowVisible) palette.secondary.copy(alpha = 0.72f) else DesktopAccent,
+                modifier = Modifier.size(12.5.dp),
+            )
+        }
+        MiniPlayerIconButton(
+            onClick = onClose,
+            size = 20.dp,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = DesktopStrings["close", "Close"],
+                tint = palette.secondary.copy(alpha = 0.78f),
+                modifier = Modifier.size(13.5.dp),
+            )
         }
     }
 }
@@ -944,6 +1296,7 @@ private fun MiniPlayerTransportRow(
 ) {
     val palette = LocalDesktopPalette.current
     val hasSong = snapshot.song != null
+    val canPlayPause = hasSong || snapshot.canResumeLastPlayed
 
     Row(
         modifier = Modifier
@@ -988,15 +1341,15 @@ private fun MiniPlayerTransportRow(
         Spacer(Modifier.width(6.dp))
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .requiredSize(34.dp)
                 .clip(CircleShape)
                 .background(palette.ink.copy(alpha = if (palette.isDark) 0.10f else 0.06f))
                 .border(
                     width = 1.4.dp,
-                    color = if (hasSong) DesktopAccent.copy(alpha = 0.88f) else palette.secondary.copy(alpha = 0.35f),
+                    color = if (canPlayPause) DesktopAccent.copy(alpha = 0.88f) else palette.secondary.copy(alpha = 0.35f),
                     shape = CircleShape,
                 )
-                .clickable(enabled = hasSong, onClick = onPlayPause),
+                .clickable(enabled = canPlayPause, onClick = onPlayPause),
             contentAlignment = Alignment.Center,
         ) {
             if (snapshot.isLoading) {
@@ -1009,7 +1362,7 @@ private fun MiniPlayerTransportRow(
                 Icon(
                     imageVector = if (snapshot.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (snapshot.isPlaying) "Pause" else "Play",
-                    tint = if (hasSong) DesktopAccent else palette.secondary.copy(alpha = 0.40f),
+                    tint = if (canPlayPause) DesktopAccent else palette.secondary.copy(alpha = 0.40f),
                     modifier = Modifier.size(19.dp),
                 )
             }
@@ -1067,7 +1420,6 @@ private fun MiniPlayerArtworkCircle(
     Box(
         modifier = Modifier
             .size(MINI_PLAYER_ART_SIZE)
-            .shadow(elevation = 10.dp, shape = CircleShape, clip = false)
             .clip(CircleShape)
             .background(palette.ink.copy(alpha = 0.08f))
             .border(1.25.dp, ringColor, CircleShape)
