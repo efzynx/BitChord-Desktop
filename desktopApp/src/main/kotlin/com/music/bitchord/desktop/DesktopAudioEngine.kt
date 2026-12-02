@@ -168,6 +168,7 @@ class DesktopPlaybackEngine(
      */
     internal val awaitingArm = java.util.concurrent.atomic.AtomicReference<Song?>(null)
     internal var retryingSongId: String? = null
+    internal var retriedYoutubeSongId: String? = null
 
     /**
      * Sources that handed over a URL they could not actually serve, by track.
@@ -325,6 +326,7 @@ class DesktopPlaybackEngine(
 
     fun load(song: Song, playWhenReady: Boolean = true, startAtMs: Long = 0L) {
         retryingSongId = null
+        retriedYoutubeSongId = null
         loadInternal(
             song,
             playWhenReady,

@@ -961,8 +961,11 @@ object StreamResolver {
      * Called from the playback path — see
      * [ChunkedDataSource][com.music.bitchord.playback.ChunkedDataSource].
      */
-    fun onPlaybackRefused(url: String, responseCode: Int) {
-        if (responseCode !in REFUSAL_CODES) return
+    /**
+     * Evicts [url] from [recent] and benches its InnerTubeX client for this track
+     * when playback could not open or decode it.
+     */
+    fun invalidate(url: String) {
         // Only googlevideo's URLs say anything about the client that minted
         // them. A module's stream URL answering 404 is that server's business,
         // and must not bench a YouTube client.
@@ -973,6 +976,11 @@ object StreamResolver {
             ?: recent.entries.firstOrNull { it.value.url == url }?.key
             ?: return
         recent.remove(videoId)
+    }
+
+    fun onPlaybackRefused(url: String, responseCode: Int) {
+        if (responseCode !in REFUSAL_CODES) return
+        invalidate(url)
     }
 
     // ---- Failsafe -----------------------------------------------------------

@@ -142,4 +142,27 @@ class DesktopRangeStreamTest {
         assertContentEquals(body, collected.toByteArray())
         assertTrue(requested.size >= 10, "expected full ranged fetch sequence, got ${requested.size}")
     }
+
+    @Test
+    fun `rejects non-media HTML responses even on HTTP 200 and reports refusal`() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/media") { exchange ->
+            val html = "<html><body>consent</body></html>".toByteArray()
+            exchange.responseHeaders.add("Content-Type", "text/html; charset=utf-8")
+            exchange.sendResponseHeaders(200, html.size.toLong())
+            exchange.responseBody.use { it.write(html) }
+        }
+        server.start()
+        val refusedCodes = mutableListOf<Int>()
+        try {
+            val stream = DesktopRangeStream(
+                url = "http://127.0.0.1:${server.address.port}/media",
+                onHttpRefusal = { refusedCodes += it },
+            )
+            assertEquals(-1, stream.read(ByteArray(64), 64))
+        } finally {
+            server.stop(0)
+        }
+        assertEquals(listOf(403), refusedCodes)
+    }
 }

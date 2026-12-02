@@ -1,11 +1,9 @@
 package com.music.bitchord.desktop
 
+import com.music.bitchord.data.Http
 import com.music.bitchord.data.innertube.StreamResolver
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
-import java.time.Duration
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -17,6 +15,7 @@ internal class DesktopRangeStream(
     private val windowBytes: Int = DEFAULT_WINDOW,
     private val onHttpRefusal: (Int) -> Unit = { status -> StreamResolver.onPlaybackRefused(url, status) },
     private val prefetchNextWindow: Boolean = false,
+    private val httpClient: OkHttpClient = Http.client,
 ) : AutoCloseable {
 
     private data class FetchedWindow(
@@ -161,51 +160,75 @@ internal class DesktopRangeStream(
 
     private fun fetchRange(start: Long, reportRefusal: Boolean): FetchedWindow? {
         val end = start + windowBytes - 1
-        val request = HttpRequest.newBuilder(URI.create(url))
-            .timeout(Duration.ofSeconds(20))
+        val builder = Request.Builder()
+            .url(url)
             .header("Range", "bytes=$start-$end")
             .header("Accept", "*/*")
             // Anything else would arrive compressed and the byte offsets the caller is counting in
             // would stop meaning anything.
             .header("Accept-Encoding", "identity")
-        headers.forEach { (name, value) -> runCatching { request.header(name, value) } }
+        headers.forEach { (name, value) -> runCatching { builder.header(name, value) } }
 
         val response = runCatching {
-            client.send(request.GET().build(), HttpResponse.BodyHandlers.ofByteArray())
+            httpClient.newCall(builder.build()).execute()
+        }.onFailure { err ->
+            if (reportRefusal) {
+                DesktopTrackLog.log("range fetch failed at $start..$end: ${err.javaClass.simpleName}: ${err.message}")
+            }
         }.getOrNull() ?: return null
-        if (response.statusCode() !in 200..299) {
-            if (reportRefusal) onHttpRefusal(response.statusCode())
-            return null
-        }
 
-        val body = response.body()
-        // A server that honoured the range says where the bytes came from and how many there are in
-        // total.
-        val stated = response.headers().firstValue("content-range").orElse(null)
-        val actualStart: Long
-        val totalLen: Long
-        if (stated != null) {
-            actualStart = stated.substringAfter("bytes ").substringBefore('-').trim().toLongOrNull() ?: start
-            totalLen = stated.substringAfterLast('/').trim().toLongOrNull() ?: -1L
-        } else {
-            actualStart = 0L
-            totalLen = body.size.toLong()
+        return response.use { res ->
+            val code = res.code
+            if (code !in 200..299) {
+                if (reportRefusal) {
+                    DesktopTrackLog.log("range fetch HTTP $code at $start..$end")
+                    onHttpRefusal(code)
+                }
+                return@use null
+            }
+
+            val contentType = res.header("Content-Type")?.lowercase()
+            if (contentType != null &&
+                (contentType.startsWith("text/") || "html" in contentType || "json" in contentType)
+            ) {
+                if (reportRefusal) {
+                    DesktopTrackLog.log("range fetch returned non-media Content-Type '$contentType' at $start..$end")
+                    onHttpRefusal(403)
+                }
+                return@use null
+            }
+
+            val body = res.body.bytes()
+            if (body.isEmpty() && start == 0L) {
+                if (reportRefusal) {
+                    DesktopTrackLog.log("range fetch returned empty body at start=0")
+                }
+                return@use null
+            }
+
+            // A server that honoured the range says where the bytes came from and how many there are in
+            // total.
+            val stated = res.header("Content-Range")
+            val actualStart: Long
+            val totalLen: Long
+            if (stated != null) {
+                actualStart = stated.substringAfter("bytes ").substringBefore('-').trim().toLongOrNull() ?: start
+                totalLen = stated.substringAfterLast('/').trim().toLongOrNull() ?: -1L
+            } else {
+                actualStart = 0L
+                totalLen = body.size.toLong()
+            }
+            FetchedWindow(
+                windowStart = actualStart,
+                body = body,
+                totalLength = totalLen,
+            )
         }
-        return FetchedWindow(
-            windowStart = actualStart,
-            body = body,
-            totalLength = totalLen,
-        )
     }
 
     private companion object {
         /** Comfortably inside what Google will serve. */
         const val DEFAULT_WINDOW = 512 * 1024
-
-        val client: HttpClient = HttpClient.newBuilder()
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .connectTimeout(Duration.ofSeconds(15))
-            .build()
 
         private val prefetchThreadIndex = AtomicInteger(1)
         val prefetchExecutor: ExecutorService = Executors.newCachedThreadPool { runnable ->

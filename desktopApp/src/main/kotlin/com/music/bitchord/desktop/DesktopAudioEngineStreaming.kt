@@ -1,5 +1,6 @@
 package com.music.bitchord.desktop
 
+import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.Song
 import java.nio.file.Files
 import java.nio.file.Path
@@ -95,7 +96,12 @@ internal suspend fun DesktopPlaybackEngine.openTrack(
         )
         val replayGain = resolveLocalReplayGain(song, stream)
         DesktopPlaybackEngine.Track(song, ahead, stream, startAtMs * 1_000, replayGain = replayGain)
-    }.onFailure { decoder.close() }
+    }.onFailure {
+        decoder.close()
+        if (stream.sourceId == "youtube" || stream.url.contains("googlevideo.com", ignoreCase = true)) {
+            StreamResolver.invalidate(stream.url)
+        }
+    }
 }
 
 private fun resolveLocalReplayGain(song: Song, stream: DesktopStream): ReplayGainInfo? {
@@ -116,6 +122,15 @@ internal fun DesktopPlaybackEngine.retryAfterFailure(
     stream: DesktopStream,
     failure: Throwable,
 ) {
+    if (stream.sourceId == "youtube" && retriedYoutubeSongId != song.videoId) {
+        retriedYoutubeSongId = song.videoId
+        StreamResolver.invalidate(stream.url)
+        DesktopTrackLog.log(
+            "could not decode '${song.title}' from YouTube Music (${failure.message}); trying another YouTube client",
+        )
+        loadInternal(song, playWhenReady, excludedSourceId = null, priorFailure = failure)
+        return
+    }
     if (retryingSongId != song.videoId) {
         retryingSongId = song.videoId
         DesktopTrackLog.log("could not decode '${song.title}' from ${DesktopMusicSources.sourceNameFor(stream)}: ${failure.message}")
