@@ -6,28 +6,30 @@ All notable changes to **BitChord Desktop** will be documented in this file.
 
 ## [1.10.2] - Unreleased
 
-BitChord Desktop v1.10.2 brings interactive **Replay '26** year-in-review stories, a redesigned **Local Music** page, working live-stream stations on Home, a floating **Mini Player**, built-in auto-updates, steadier volume for local tracks, and faster, lighter performance.
+BitChord Desktop v1.10.2 introduces interactive **Replay '26** year-in-review stories, a redesigned capsule-style **Mini Compact Player**, **Lite Automix** transitions, **Mobile Backup & Restore**, a refreshed **Local Music** page, built-in auto-updates, steadier volume for local tracks, and major playback reliability improvements.
 
 ### What's New
 - **Replay '26 Stories & Poster Share:** Access your interactive **Replay '26** listening recap right from the `REPLAY'26` badge at the top of the sidebar, and save or share clean full-size recap posters from any story slide or Library -> Replay.
-- **Redesigned Local Music & Downloads Page:** Replaced the tall centered banner with a clean frosted-glass header showing total duration and lossless track counts, a unified sticky search and tab bar, **Quick Picks** cards at the top of your Songs tab, and quick audio-format filters (**All formats**, **Lossless**, **Hi-Res Lossless**).
-- **Compact Floating Mini Player:** Pin a compact, always-on-top Mini Player window with cover art, playback controls, a seek bar, and the active synced lyric line — open or hide it anytime from the `...` menu, system tray, or `Ctrl+Shift+M`.
-- **Built-In App Updates & Channel Choice:** Download updates in the background, verify file safety automatically, and update with one click (**Apply Update & Restart** on Linux AppImage and Windows). Stable and Pre-release feeds are kept strictly separate with a confirmation warning before switching, and Linux repository users (`APT`, `DNF`, `Arch`) get a quick **Copy command** button.
-- **Consistent Volume for Local Music (ReplayGain):** Balances volume levels automatically across local songs and albums (`Track`, `Album`, or `Off`) whenever Bit-Perfect mode is turned off.
-- **Memory Profiles in Settings:** Pick a memory preset that fits your PC (`Compact`, `Balanced`, `High Capacity`, or `Low Latency`) and free unused memory with one click.
-- **Bit-Perfect Volume Mode Switch:** Switch anytime between **Fixed 100% (0 dB)** for external DACs with a physical volume knob and **Hardware** control for laptop or buttonless DACs, right from Settings or the volume popup.
+- **Redesigned Mini Compact Player:** Enjoy a fresh capsule-style floating Mini Player with circular album art, synced lyrics, shuffle and repeat buttons, and a slide-out quick-action strip for liking songs, adding to playlists, copying links, and muting sound — all working even when the main window is minimized or hidden.
+- **Lite Automix Mode:** Added a lighter Automix option for smoother transitions between songs while keeping CPU and memory usage low.
+- **Mobile Backup & Restore:** Transfer and restore your library, playlists, listening history, and preferences seamlessly between BitChord Mobile and BitChord Desktop, with duplicate protection for Google Drive backups.
+- **Redesigned Local Music & Downloads Page:** Cleaner frosted-glass header showing total duration and lossless track counts, sticky search and tab bar, **Quick Picks** cards at the top of your Songs tab, and quick format filters (**All formats**, **Lossless**, **Hi-Res Lossless**).
+- **Built-In App Updates & Channel Choice:** Download updates in the background, verify file safety automatically, and update with one click (**Apply Update & Restart** on Linux AppImage and Windows). Stable and Pre-release feeds are kept strictly separate with a confirmation prompt, and Linux package manager users (`APT`, `DNF`, `Arch`) get a quick **Copy command** button.
+- **Consistent Volume for Local Music:** Automatically balances loudness levels across local songs and albums (`Track`, `Album`, or `Off`) whenever Bit-Perfect mode is turned off.
+- **Memory Profiles & Bit-Perfect Volume Mode:** Choose a memory preset that fits your PC (`Compact`, `Balanced`, `High Capacity`, or `Low Latency`) with one-click cleanup, and switch anytime between **Fixed 100%** and **Hardware** volume control for supported external DACs.
 
 ### Improvements & Optimizations
-- **Cleaner Sidebar & Page Headers:** Placed the BitChord logo and `REPLAY'26` badge at the top of the sidebar, moved the sidebar collapse button to the bottom beside your account row, removed the manual Refresh button (clicking **Home** now refreshes automatically), and added consistent page headers across screens.
-- **Faster Startup & Lower Idle Usage:** Optimized app startup and background behavior so BitChord Desktop opens quicker and uses less memory and CPU while idle.
-- **Polished Playback & Navigation Controls:** Improved bottom player bar spacing, startup dialogs, video default behavior, window-level keyboard shortcuts, and two-finger trackpad swipe-back gestures.
+- **Cleaner Sidebar & Navigation:** Placed the BitChord logo and `REPLAY'26` badge at the top of the sidebar, moved the collapse button to the bottom row, removed the manual Refresh button (clicking **Home** refreshes automatically), and unified page headers across screens.
+- **Faster Startup & Lighter Idle Usage:** Optimized app startup, Automix analysis pacing, and background rendering so BitChord Desktop feels snappier and uses fewer system resources.
+- **Polished Playback & Controls:** Improved bottom player bar spacing, startup dialogs, window-level keyboard shortcuts, and two-finger trackpad swipe-back gestures.
 
 ### Bug Fixes
-- **Live Streaming Stations (Listen Together):** Fixed playback for live streaming channels on the Home screen so they now open and play smoothly on Desktop.
-- **Replay '26 Share Crash & Poster Logo:** Fixed an application crash when clicking Share inside Replay '26 stories and fixed the undersized BitChord header logo on exported Replay share posters.
-- **Offline Downloads Artwork:** Fixed missing album artwork on songs downloaded for offline listening.
-- **Mini Player Window & Media Sync:** Fixed Mini Player hide/close toggle behavior and ensured Linux media widgets, Windows media controls, scrobbling, and system tray info stay synced when the main window is closed to tray.
-- **Arch Linux Memory Profile Wrapper:** Fixed the Arch Linux / AUR launcher script so chosen memory settings apply properly.
+- **Next-Track Audio & External DAC Reliability:** Fixed playback stalls when moving to the next song or using Bit-Perfect audio outputs, while preserving your hardware DAC volume when switching back to normal playback.
+- **Automatic Stream Recovery:** Fixed an issue where failing online streams could prevent playback until restarting the app — BitChord now refreshes broken stream links automatically.
+- **Live Streaming Stations:** Fixed playback for live streaming channels on the Home screen.
+- **Replay '26 & Offline Artwork:** Fixed a crash when sharing Replay '26 stories, corrected poster logo sizing, and restored missing album artwork on offline downloads.
+- **Mini Player & Media Widget Sync:** Fixed Mini Player hide/close behavior, ensured volume, shuffle, and repeat controls apply immediately while minimized, and kept Linux/Windows media widgets and tray info synced when hidden.
+- **Arch Linux Memory Profile Wrapper:** Fixed the Arch Linux / AUR launcher so chosen memory presets apply properly.
 
 ---
 

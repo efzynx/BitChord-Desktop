@@ -71,6 +71,55 @@ class DesktopPhase2FeaturesTest {
     }
 
     @Test
+    fun `MiniPlayer updates playback options snapshot and forwards transport and mute callbacks`() {
+        var shuffleCalls = 0
+        var repeatCalls = 0
+        var muteCalls = 0
+        DesktopMiniPlayer.bindActions(
+            onPlayPause = {},
+            onPrevious = {},
+            onNext = {},
+            onSeek = {},
+            onExpandMain = {},
+            onToggleShuffle = { shuffleCalls++ },
+            onCycleRepeat = { repeatCalls++ },
+            onToggleMute = { muteCalls++ },
+        )
+        try {
+            DesktopMiniPlayer.updatePlaybackOptions(
+                likedIds = setOf("vid-1"),
+                shuffle = true,
+                repeatMode = DesktopRepeatMode.ONE,
+                isMuted = true,
+                muteAvailable = false,
+                outputLabel = "BIT-PERFECT",
+            )
+            val snap = DesktopMiniPlayer.snapshot.value
+            assertTrue(snap.shuffle)
+            assertEquals(DesktopRepeatMode.ONE, snap.repeatMode)
+            assertTrue(snap.isMuted)
+            assertTrue(!snap.muteAvailable)
+            assertEquals("BIT-PERFECT", snap.outputLabel)
+
+            DesktopMiniPlayer.toggleShuffle()
+            DesktopMiniPlayer.cycleRepeat()
+            DesktopMiniPlayer.toggleMute()
+            assertEquals(1, shuffleCalls)
+            assertEquals(1, repeatCalls)
+            assertEquals(1, muteCalls)
+        } finally {
+            DesktopMiniPlayer.updatePlaybackOptions(
+                likedIds = emptySet(),
+                shuffle = false,
+                repeatMode = DesktopRepeatMode.OFF,
+                isMuted = false,
+                muteAvailable = true,
+                outputLabel = null,
+            )
+        }
+    }
+
+    @Test
     fun `JvmProfile writes and reads flags cleanly and detects startup profiles`() {
         val tempDir = Files.createTempDirectory("bitchord-jvm-profile-test-")
         try {

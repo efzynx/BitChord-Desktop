@@ -332,28 +332,29 @@ jobs:
           : > release-notes.md
           if [ "$IS_PRERELEASE" = "true" ]; then
             cat << 'EOF' >> release-notes.md
-          > **Pre-release Testing Notice:** This beta build is intended for testing upcoming v1.10.2 features, strict update channel isolation, and the SHA-256 verified in-app auto-updater before the final stable release.
+          > **Pre-release Testing Notice:** This Release Candidate / Beta build is intended for testing upcoming v1.10.2 features, playback reliability fixes, and the SHA-256 verified in-app auto-updater before the final stable release.
 
           EOF
           fi
           cat << 'EOF' >> release-notes.md
           # ${{ env.RELEASE_TITLE }}
 
-          BitChord Desktop ${{ env.VERSION }} makes everyday listening smoother and easier with a compact floating Mini Player, automatic in-app updates, steadier volume across local songs, and flexible memory options.
+          BitChord Desktop ${{ env.VERSION }} introduces interactive **Replay '26** stories, a redesigned capsule-style **Mini Compact Player**, **Lite Automix** transitions, **Mobile Backup & Restore**, built-in auto-updates, steadier volume for local songs, and major playback reliability improvements.
 
           ---
 
           #### What's New
-          - **Built-In App Updates:** BitChord Desktop can now download updates in the background, verify file safety automatically, and update with a single **Apply Update & Restart** button (supported on Linux AppImage and Windows). Linux package manager users (`APT`, `DNF`, `Arch`) also get a quick **Copy command** button.
-          - **Clear Stable & Beta Channels:** Stable users will only receive tested stable updates. Switching to **Beta / Pre-release** now displays a clear confirmation warning first so you stay in full control.
-          - **Compact Floating Mini Player:** Pin a compact, always-on-top Mini Player window showing cover art, playback controls, a seek bar, and the current synced lyric line — open it anytime from the `...` menu, tray menu, or `Ctrl+Shift+M`.
-          - **Consistent Volume for Local Music (ReplayGain):** Balances volume levels across local tracks and albums automatically (Track, Album, or Off) whenever Bit-Perfect mode is not active.
-          - **Memory Profiles in Settings:** Pick a memory preset that fits your PC (Compact, Balanced, High Capacity, or Low Latency) and free unused memory anytime with one click.
+          - **Replay '26 Stories & Poster Share:** Explore your listening recap from the `REPLAY'26` badge in the sidebar and save or share clean full-size recap posters.
+          - **Redesigned Mini Compact Player:** Fresh capsule-style floating Mini Player with circular artwork, synced lyrics, shuffle and repeat controls, and a slide-out quick-action strip for liking, adding to playlists, copying links, and muting sound — responsive even while the main window is minimized or hidden.
+          - **Lite Automix & Consistent Local Volume:** Lighter Automix transitions alongside automatic loudness balancing across local songs and albums whenever Bit-Perfect mode is off.
+          - **Mobile Backup & Restore:** Transfer your library, playlists, listening history, and settings smoothly between BitChord Mobile and Desktop.
+          - **Built-In App Updates & Clear Channels:** Download and verify updates safely with one-click **Apply Update & Restart** (AppImage & Windows), copy commands for `APT`, `DNF`, and `Arch`, and strict Stable vs. Beta channel separation.
+          - **Memory Profiles & Bit-Perfect Volume Mode:** Choose memory presets (`Compact`, `Balanced`, `High Capacity`, `Low Latency`) and switch between **Fixed 100%** and **Hardware** volume control on supported DACs.
 
           #### Improvements & Fixes
-          - **Cleaner Bottom Player Bar:** Simplified the right-hand controls on the bottom bar so it feels lighter and less crowded.
-          - **Synced System Media & Tray Controls:** Fixed an issue where Linux media widgets and tray info stopped updating when controlling playback from the Mini Player while the main window was closed.
-          - **Reliable Memory Readout:** Fixed the memory indicator in Settings to show your real active memory limit alongside general performance improvements under the hood.
+          - **Next-Track Audio & Stream Recovery:** Fixed next-track playback stalls on Linux/DAC audio outputs and enabled automatic recovery when an online stream fails to open.
+          - **Cleaner Local Music & Navigation:** Refreshed Local Music layout with format filters, streamlined sidebar navigation, and faster startup with lighter idle resource usage.
+          - **Synced Media Widgets & Tray Controls:** Kept Linux/Windows media widgets, scrobbling, and system tray info in sync when controlling playback from the Mini Player while minimized or closed to tray.
 
           ---
 

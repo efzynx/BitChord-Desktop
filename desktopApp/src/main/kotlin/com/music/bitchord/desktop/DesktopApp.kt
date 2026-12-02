@@ -594,6 +594,8 @@ fun BitChordDesktopApp() {
     }
     var playbackSpeed by remember { mutableStateOf(persistence.string("playback_speed", "1.0").toFloatOrNull() ?: 1.0f) }
     var volume by remember { mutableStateOf(persistence.string("volume", "1.0").toFloatOrNull()?.coerceIn(0.0f, 1.0f) ?: 1.0f) }
+    var preMuteVolume by remember { mutableStateOf(volume.takeIf { it > 0.001f } ?: 1f) }
+    val mediaOptionsHolder = remember { arrayOf<MutableStateFlow<Triple<Boolean, DesktopRepeatMode, Float>>?>(null) }
     var crossfadeSeconds by remember { mutableStateOf(persistence.string("crossfade_seconds", "0").toIntOrNull()?.coerceIn(0, 12) ?: 0) }
     var downloadQuality by remember { mutableStateOf(persistence.string("download_quality", "LOSSLESS")) }
     var trayIconEnabled by remember { mutableStateOf(persistence.boolean("tray_icon", true)) }
@@ -943,6 +945,7 @@ fun BitChordDesktopApp() {
         }
         persistence.saveLikedIdsAsync(likedIds)
         persistence.saveDislikedIdsAsync(dislikedIds)
+        DesktopMiniPlayer.updatePlaybackOptions(likedIds = likedIds)
         if (DesktopSearchClient.isVideoId(song.videoId)) {
             scope.launch {
                 DesktopSearchClient.rate(song.videoId, status)
@@ -1428,6 +1431,8 @@ fun BitChordDesktopApp() {
         }
         saveQueue()
         partySyncHolder[0]?.onLocalIntent()
+        DesktopMiniPlayer.updatePlaybackOptions(shuffle = enabled)
+        mediaOptionsHolder[0]?.value = Triple(enabled, repeatMode, playbackSpeed)
     }
 
     fun closePlaylistDialogs() {
@@ -1763,7 +1768,10 @@ fun BitChordDesktopApp() {
     }
 
     LaunchedEffect(playbackSpeed) { playbackEngine.setPlaybackSpeed(playbackSpeed) }
-    LaunchedEffect(volume) { playbackEngine.setVolume(volume) }
+    LaunchedEffect(volume) {
+        if (volume > 0.001f) preMuteVolume = volume
+        playbackEngine.setVolume(volume)
+    }
     LaunchedEffect(audioQuality) { playbackEngine.setAudioQuality(audioQuality.name) }
     LaunchedEffect(automixPerformance) {
         playbackEngine.setAutomixPerformance(automixPerformance)
@@ -2779,6 +2787,7 @@ fun BitChordDesktopApp() {
     // Publish OS media controls (MPRIS / Windows SMTC), scrobbling, and tray state directly from
     // playbackEngine.state so updates keep flowing even when the main window is closed to tray.
     val mediaOptionsFlow = remember { MutableStateFlow(Triple(shuffle, repeatMode, playbackSpeed)) }
+    SideEffect { mediaOptionsHolder[0] = mediaOptionsFlow }
     val trayFallbackSongFlow = remember { MutableStateFlow(selectedSong) }
     SideEffect {
         mediaOptionsFlow.value = Triple(shuffle, repeatMode, playbackSpeed)
@@ -3515,6 +3524,7 @@ fun BitChordDesktopApp() {
     val sharedLyrics = lyrics?.lines
     val sharedLyricsSource = remember(lyrics) { lyrics?.source?.let(::lyricsSourceNamed) }
     val sharedLyricsUnavailable = !lyricsLoading && sharedLyrics.isNullOrEmpty()
+    val dacVolumeLevel by DesktopDacVolume.level.collectAsState()
     LaunchedEffect(playbackEngine) {
         DesktopMiniPlayer.bindEngine(playbackEngine)
     }
@@ -3523,6 +3533,27 @@ fun BitChordDesktopApp() {
             videoId = selectedSong?.videoId,
             lines = sharedLyrics,
             offsetMs = lyricsOffsetMs,
+        )
+    }
+    val miniHwVol = if (bitPerfectStatus.active) dacVolumeLevel else null
+    val miniMuteAvailable = !(bitPerfectStatus.active && miniHwVol == null)
+    val miniMuted = (miniHwVol ?: volume) <= 0.001f
+    val miniOutputLabel = if (bitPerfectStatus.active) "BIT-PERFECT" else null
+    LaunchedEffect(
+        likedIds,
+        shuffle,
+        repeatMode,
+        miniMuted,
+        miniMuteAvailable,
+        miniOutputLabel,
+    ) {
+        DesktopMiniPlayer.updatePlaybackOptions(
+            likedIds = likedIds,
+            shuffle = shuffle,
+            repeatMode = repeatMode,
+            isMuted = miniMuted,
+            muteAvailable = miniMuteAvailable,
+            outputLabel = miniOutputLabel,
         )
     }
     val providerStates = remember(lyricsOrder, lyricsOn, sharedLyricsSource, lyricsLoading) {
@@ -3636,6 +3667,33 @@ fun BitChordDesktopApp() {
         partySyncHolder[0]?.onLocalIntent()
     }
 
+    fun cycleRepeatMode() {
+        val next = repeatMode.next()
+        repeatMode = next
+        persistence.saveString("repeat_mode", next.name)
+        DesktopMiniPlayer.updatePlaybackOptions(repeatMode = next)
+        mediaOptionsHolder[0]?.value = Triple(shuffle, next, playbackSpeed)
+    }
+
+    fun toggleMuteAudio() {
+        val dacLevel = DesktopDacVolume.level.value
+        if (dacLevel != null) {
+            val next = DesktopDacVolume.toggleMute() ?: dacLevel
+            DesktopMiniPlayer.updatePlaybackOptions(isMuted = next <= 0.001f)
+        } else if (!DesktopBitPerfect.status.value.active) {
+            val newVol = if (volume > 0.001f) {
+                preMuteVolume = volume
+                0f
+            } else {
+                preMuteVolume.coerceIn(0.05f, 1f)
+            }
+            volume = newVol
+            persistence.saveString("volume", newVol.toString())
+            playbackEngine.setVolume(newVol)
+            DesktopMiniPlayer.updatePlaybackOptions(isMuted = newVol <= 0.001f)
+        }
+    }
+
     LaunchedEffect(Unit) {
         DesktopMiniPlayer.bindActions(
             onPlayPause = { if (selectedSong != null) togglePlayPauseFromUser() },
@@ -3650,6 +3708,15 @@ fun BitChordDesktopApp() {
             onExpandMain = { DesktopWindowVisibility.show() },
             hasPrevious = { liveQueue.hasPrevious },
             canStayHiddenInBackground = { trayIconEnabled && closeToTray },
+            onToggleShuffle = { setShuffle(!shuffle) },
+            onCycleRepeat = ::cycleRepeatMode,
+            onToggleLike = ::toggleLike,
+            onAddToPlaylist = { song ->
+                playlistTarget = song
+                DesktopWindowVisibility.show()
+            },
+            onShare = ::shareSong,
+            onToggleMute = ::toggleMuteAudio,
         )
     }
 
@@ -3761,13 +3828,7 @@ fun BitChordDesktopApp() {
                 }
                 // Mute toggle with M
                 !isRepeat && (event.key == Key.M && !isModifierPressed && !isTypingContext) -> {
-                    if (DesktopDacVolume.level.value != null) {
-                        DesktopDacVolume.toggleMute()
-                    } else if (!DesktopBitPerfect.status.value.active) {
-                        val newVol = if (volume > 0f) 0f else 1f
-                        volume = newVol
-                        persistence.saveString("volume", newVol.toString())
-                    }
+                    toggleMuteAudio()
                     true
                 }
                 // Fullscreen toggle via F11 or F
@@ -4149,14 +4210,7 @@ fun BitChordDesktopApp() {
                             },
                             onToggleShuffle = { setShuffle(!shuffle) },
                             // The phone's order: off, all, one.
-                            onCycleRepeat = {
-                                repeatMode = when (repeatMode) {
-                                    DesktopRepeatMode.OFF -> DesktopRepeatMode.ALL
-                                    DesktopRepeatMode.ALL -> DesktopRepeatMode.ONE
-                                    DesktopRepeatMode.ONE -> DesktopRepeatMode.OFF
-                                }
-                                persistence.saveString("repeat_mode", repeatMode.name)
-                            },
+                            onCycleRepeat = ::cycleRepeatMode,
                             onToggleAutoplay = {
                                 setAutoplay(!DesktopAutoplay.enabled(DesktopListenTogether.state.value, autoplay))
                             },
