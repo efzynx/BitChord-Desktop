@@ -444,6 +444,8 @@
     <string name="d_drive_token_hint">Incolla un token Bearer OAuth 2.0 autorizzato per https://www.googleapis.com/auth/drive.appdata.</string>
     <string name="d_drive_this_computer">Questo computer</string>
     <string name="d_drive_backup_synced_done">Backup su Google Drive (%1$s · %2$d KB) · Replay sincronizzato da %3$d altri dispositivi</string>
+    <string name="d_drive_backup_uptodate">Già aggiornato — nessuna modifica dal %1$s</string>
+    <string name="d_drive_backup_uptodate_synced">Già aggiornato — nessuna modifica dal %1$s · Replay sincronizzato da %2$d altri dispositivi</string>
     <string name="d_drive_auth_builtin">Accesso BitChord</string>
     <string name="d_drive_auth_byo">OAuth personale (BYO)</string>
     <string name="d_drive_builtin_hint">Accedi rapidamente con l\'app Google OAuth integrata in BitChord Desktop. Viene richiesta solo la cartella nascosta drive.appdata.</string>
@@ -666,4 +668,11 @@
     <string name="d_automix_mode_efficient_subtitle">1 thread IA (intro e outro) · minimo uso CPU e calore</string>
     <string name="d_automix_mode_balanced_subtitle">Fino a 2 thread IA (intro e outro) · equilibrio consigliato</string>
     <string name="d_automix_mode_performance_subtitle">Fino a 4 thread IA (intro e outro) · analisi più rapida</string>
+    <string name="d_automix_title">Automix</string>
+    <string name="d_automix_subtitle_on">Calcola il tempo e fonde le transizioni tra i brani</string>
+    <string name="d_automix_subtitle_off">Calcola automaticamente il momento della transizione senza cursore</string>
+    <string name="d_automix_ai_warning_title">Avviso di utilizzo elevato delle risorse</string>
+    <string name="d_automix_ai_warning_body">Le modalità diverse da Leggero (Senza IA) eseguono l'analisi beat IA in background e consumano più CPU e RAM, causando possibili cali di prestazioni, consumo rapido della batteria e surriscaldamento. Usa Leggero (Senza IA) su laptop meno potenti.</string>
+    <string name="d_automix_performance_footer">Le modalità IA più elevate analizzano i brani più velocemente, ma consumano più CPU, RAM e batteria sul computer.</string>
+    <string name="d_automix_performance_lite_footer">La modalità Leggero usa solo DSP nativo per ridurre al minimo l'uso di CPU, RAM e batteria sul computer.</string>
 </resources>

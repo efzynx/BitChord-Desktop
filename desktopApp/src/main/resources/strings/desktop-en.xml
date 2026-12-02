@@ -456,6 +456,8 @@
     <string name="d_drive_token_hint">Paste an OAuth 2.0 Bearer access token authorized for https://www.googleapis.com/auth/drive.appdata.</string>
     <string name="d_drive_this_computer">This computer</string>
     <string name="d_drive_backup_synced_done">Backed up to Google Drive (%1$s · %2$d KB) · Synced Replay from %3$d other devices</string>
+    <string name="d_drive_backup_uptodate">Already up to date — no changes since %1$s</string>
+    <string name="d_drive_backup_uptodate_synced">Already up to date — no changes since %1$s · Synced Replay from %2$d other devices</string>
     <string name="d_drive_auth_builtin">BitChord Sign-In</string>
     <string name="d_drive_auth_byo">Custom OAuth (BYO)</string>
     <string name="d_drive_builtin_hint">Quickly sign in using BitChord Desktop\'s built-in Google OAuth app. BitChord only requests the hidden drive.appdata folder and can never view your personal Drive files.</string>
@@ -678,4 +680,11 @@
     <string name="d_automix_mode_efficient_subtitle">1 AI thread (intro &amp; outro) · lowest CPU and heat</string>
     <string name="d_automix_mode_balanced_subtitle">Up to 2 AI threads (intro &amp; outro) · recommended balance</string>
     <string name="d_automix_mode_performance_subtitle">Up to 4 AI threads (intro &amp; outro) · fastest analysis</string>
+    <string name="d_automix_title">Automix</string>
+    <string name="d_automix_subtitle_on">Calculates timing and blends transitions from the tracks</string>
+    <string name="d_automix_subtitle_off">Automatically calculates transition timing without a slider</string>
+    <string name="d_automix_ai_warning_title">High resource usage notice</string>
+    <string name="d_automix_ai_warning_body">Modes other than Lite (No AI) run AI beat analysis in the background and consume more CPU and RAM, which can cause performance drops, faster battery drain, and extra heat. Switch to Lite (No AI) on lower-spec laptops.</string>
+    <string name="d_automix_performance_footer">Higher AI modes analyse tracks faster, but consume more CPU, RAM, and battery on your computer.</string>
+    <string name="d_automix_performance_lite_footer">Lite mode uses native DSP only for the lowest CPU, RAM, and battery usage on your computer.</string>
 </resources>

@@ -444,6 +444,8 @@
     <string name="d_drive_token_hint">Pega un token de acceso Bearer OAuth 2.0 autorizado para https://www.googleapis.com/auth/drive.appdata.</string>
     <string name="d_drive_this_computer">Este equipo</string>
     <string name="d_drive_backup_synced_done">Copia en Google Drive (%1$s · %2$d KB) · Replay sincronizado de %3$d dispositivos</string>
+    <string name="d_drive_backup_uptodate">Ya está al día — sin cambios desde %1$s</string>
+    <string name="d_drive_backup_uptodate_synced">Ya está al día — sin cambios desde %1$s · Replay sincronizado de %2$d dispositivos</string>
     <string name="d_drive_auth_builtin">Acceso BitChord</string>
     <string name="d_drive_auth_byo">OAuth propio (BYO)</string>
     <string name="d_drive_builtin_hint">Inicia sesión rápido con la app OAuth de Google integrada en BitChord Desktop. Solo accede a la carpeta oculta drive.appdata, nunca a tus archivos personales.</string>
@@ -666,4 +668,11 @@
     <string name="d_automix_mode_efficient_subtitle">1 hilo IA (inicio y final) · menor uso de CPU y calor</string>
     <string name="d_automix_mode_balanced_subtitle">Hasta 2 hilos IA (inicio y final) · equilibrio recomendado</string>
     <string name="d_automix_mode_performance_subtitle">Hasta 4 hilos IA (inicio y final) · análisis más rápido</string>
+    <string name="d_automix_title">Mezcla automática</string>
+    <string name="d_automix_subtitle_on">Calcula el ritmo y mezcla las transiciones entre pistas</string>
+    <string name="d_automix_subtitle_off">Calcula automáticamente el tiempo de transición sin control deslizante</string>
+    <string name="d_automix_ai_warning_title">Aviso de alto consumo de recursos</string>
+    <string name="d_automix_ai_warning_body">Los modos distintos de Ligero (Sin IA) ejecutan análisis de ritmo con IA en segundo plano y consumen más CPU y RAM, lo que puede provocar caídas de rendimiento, mayor gasto de batería y calentamiento. Cambia a Ligero (Sin IA) en portátiles de gama baja.</string>
+    <string name="d_automix_performance_footer">Los modos con mayor IA analizan las pistas más rápido, pero consumen más CPU, RAM y batería en tu equipo.</string>
+    <string name="d_automix_performance_lite_footer">El modo Ligero usa solo DSP nativo para el menor consumo de CPU, RAM y batería en tu equipo.</string>
 </resources>

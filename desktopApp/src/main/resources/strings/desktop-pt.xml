@@ -444,6 +444,8 @@
     <string name="d_drive_token_hint">Cole um token Bearer OAuth 2.0 autorizado para https://www.googleapis.com/auth/drive.appdata.</string>
     <string name="d_drive_this_computer">Este computador</string>
     <string name="d_drive_backup_synced_done">Backup no Google Drive (%1$s · %2$d KB) · Replay sincronizado de %3$d dispositivos</string>
+    <string name="d_drive_backup_uptodate">Já está atualizado — sem alterações desde %1$s</string>
+    <string name="d_drive_backup_uptodate_synced">Já está atualizado — sem alterações desde %1$s · Replay sincronizado de %2$d dispositivos</string>
     <string name="d_drive_auth_builtin">Login BitChord</string>
     <string name="d_drive_auth_byo">OAuth próprio (BYO)</string>
     <string name="d_drive_builtin_hint">Entre rapidamente usando o app OAuth do Google integrado ao BitChord Desktop. Apenas a pasta oculta drive.appdata é acessada.</string>
@@ -666,4 +668,11 @@
     <string name="d_automix_mode_efficient_subtitle">1 thread de IA (início e fim) · menor uso de CPU e calor</string>
     <string name="d_automix_mode_balanced_subtitle">Até 2 threads de IA (início e fim) · equilíbrio recomendado</string>
     <string name="d_automix_mode_performance_subtitle">Até 4 threads de IA (início e fim) · análise mais rápida</string>
+    <string name="d_automix_title">Automix</string>
+    <string name="d_automix_subtitle_on">Calcula o tempo e mistura as transições entre as faixas</string>
+    <string name="d_automix_subtitle_off">Calcula automaticamente o momento da transição sem controle deslizante</string>
+    <string name="d_automix_ai_warning_title">Aviso de alto uso de recursos</string>
+    <string name="d_automix_ai_warning_body">Modos diferentes de Leve (Sem IA) executam análise de batidas por IA em segundo plano e consomem mais CPU e RAM, podendo causar quedas de desempenho, descarga rápida da bateria e aquecimento. Use Leve (Sem IA) em notebooks mais simples.</string>
+    <string name="d_automix_performance_footer">Modos de IA mais altos analisam as faixas mais rápido, mas consomem mais CPU, RAM e bateria no computador.</string>
+    <string name="d_automix_performance_lite_footer">O modo Leve usa apenas DSP nativo para o menor consumo de CPU, RAM e bateria no computador.</string>
 </resources>

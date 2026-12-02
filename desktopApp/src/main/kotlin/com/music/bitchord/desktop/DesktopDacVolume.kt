@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
 
@@ -44,6 +45,7 @@ internal object DesktopDacVolume {
     private var boundReader: (() -> DesktopHardwareVolumeSnapshot?)? = null
     private var boundInitial: DesktopHardwareVolumeSnapshot? = null
     private var activeVolumeMode: DesktopBitPerfectVolumeMode = DesktopBitPerfectVolumeMode.HARDWARE_DAC
+    private var sessionId = 0L
     private var lastNonZeroLevel = 0.7f
     private val pendingTarget = AtomicReference<Pair<Double, Boolean>?>(null)
     private val executor = Executors.newSingleThreadExecutor { r ->
@@ -61,6 +63,7 @@ internal object DesktopDacVolume {
             onClosed()
             return
         }
+        val activeSession = ++sessionId
         boundInitial = initial
         boundSetter = setter
         boundReader = infoReader
@@ -69,11 +72,13 @@ internal object DesktopDacVolume {
             disableSliderControlLocked()
             val targetDb = unityDbFor(initial)
             executor.execute {
-                if (boundSetter !== setter) return@execute
+                synchronized(this@DesktopDacVolume) {
+                    if (sessionId != activeSession || boundSetter !== setter) return@execute
+                }
                 val settled = runCatching { setter(targetDb, false) }.getOrNull()
                 if (settled != null && settled.isFinite()) {
                     synchronized(this@DesktopDacVolume) {
-                        if (boundSetter === setter) {
+                        if (sessionId == activeSession && boundSetter === setter) {
                             boundInitial = initial.copy(currentDb = settled, muted = false)
                         }
                     }
@@ -90,17 +95,22 @@ internal object DesktopDacVolume {
         val setter = boundSetter ?: return
         val readerFn = boundReader
         val initial = boundInitial ?: return
+        val activeSession = sessionId
         if (mode == DesktopBitPerfectVolumeMode.FIXED_FULL) {
             disableSliderControlLocked()
             val fallbackDb = unityDbFor(initial)
             executor.execute {
-                if (boundSetter !== setter || activeVolumeMode != DesktopBitPerfectVolumeMode.FIXED_FULL) return@execute
+                synchronized(this@DesktopDacVolume) {
+                    if (sessionId != activeSession || boundSetter !== setter || activeVolumeMode != DesktopBitPerfectVolumeMode.FIXED_FULL) {
+                        return@execute
+                    }
+                }
                 val latest = runCatching { readerFn?.invoke() }.getOrNull()?.takeIf { it.available }
                 val baseSnap = latest ?: initial
                 val targetDb = unityDbFor(baseSnap)
                 val settled = runCatching { setter(targetDb, false) }.getOrNull() ?: fallbackDb
                 synchronized(this@DesktopDacVolume) {
-                    if (boundSetter === setter && settled.isFinite()) {
+                    if (sessionId == activeSession && boundSetter === setter && settled.isFinite()) {
                         boundInitial = baseSnap.copy(currentDb = settled, muted = false)
                     }
                 }
@@ -114,7 +124,7 @@ internal object DesktopDacVolume {
         executor.execute {
             val latest = runCatching { readerFn.invoke() }.getOrNull()?.takeIf { it.available } ?: initial
             synchronized(this@DesktopDacVolume) {
-                if (boundSetter === setter && activeVolumeMode == DesktopBitPerfectVolumeMode.HARDWARE_DAC) {
+                if (sessionId == activeSession && boundSetter === setter && activeVolumeMode == DesktopBitPerfectVolumeMode.HARDWARE_DAC) {
                     boundInitial = latest
                     activateHardwareControlLocked(latest, setter, readerFn)
                 }
@@ -122,12 +132,33 @@ internal object DesktopDacVolume {
         }
     }
 
-    @Synchronized
     fun onClosed() {
-        boundInitial = null
-        boundSetter = null
-        boundReader = null
-        disableSliderControlLocked()
+        val restoreTask: (() -> Unit)?
+        synchronized(this) {
+            sessionId++
+            val setter = boundSetter
+            val initial = boundInitial
+            val shouldRestore = activeVolumeMode == DesktopBitPerfectVolumeMode.HARDWARE_DAC &&
+                setter != null &&
+                initial != null &&
+                initial.available
+            restoreTask = if (shouldRestore) {
+                val targetDb = initial.currentDb
+                val targetMuted = initial.muted
+                { runCatching { setter(targetDb, targetMuted) } }
+            } else {
+                null
+            }
+            boundInitial = null
+            boundSetter = null
+            boundReader = null
+            disableSliderControlLocked()
+        }
+        if (restoreTask != null) {
+            // Wait briefly for any in-flight hardware volume write to finish and restore the
+            // pre-Bit-Perfect DAC mixer state before exclusive handles are released.
+            runCatching { executor.submit(restoreTask).get(300, TimeUnit.MILLISECONDS) }
+        }
     }
 
     private fun activateHardwareControlLocked(
@@ -169,6 +200,7 @@ internal object DesktopDacVolume {
     fun set(fraction: Float) {
         val snap = _snapshot.value?.takeIf { it.available } ?: return
         val setter = writer ?: return
+        val activeSession = sessionId
         val target = fraction.coerceIn(0f, 1f)
         val mute = target <= 0.0001f
         if (!mute) lastNonZeroLevel = target
@@ -180,9 +212,13 @@ internal object DesktopDacVolume {
         executor.execute {
             while (true) {
                 val request = pendingTarget.getAndSet(null) ?: break
+                synchronized(this@DesktopDacVolume) {
+                    if (sessionId != activeSession || writer !== setter) return@execute
+                }
                 val settledDb = runCatching { setter(request.first, request.second) }.getOrNull()
                 if (pendingTarget.get() == null && settledDb != null && settledDb.isFinite()) {
                     synchronized(this@DesktopDacVolume) {
+                        if (sessionId != activeSession || writer !== setter) return@synchronized
                         val current = _snapshot.value ?: return@synchronized
                         val updated = current.copy(currentDb = settledDb, muted = request.second)
                         _snapshot.value = updated

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -875,6 +876,48 @@ internal fun downloadQualityDetail(value: String): String = when (value.uppercas
     "LOSSLESS" -> "FLAC / ALAC lossless · ~30 MB per track"
     "HIGH" -> "320 kbps AAC / Opus · ~7 MB per track"
     else -> "128–160 kbps · smallest download"
+}
+
+@Composable
+internal fun DesktopWarningCallout(
+    title: String?,
+    body: String,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val amberTint = if (DesktopIsDark) Color(0xFFFFB74D) else Color(0xFFD97706)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(amberTint.copy(alpha = if (DesktopIsDark) 0.11f else 0.10f))
+            .border(1.dp, amberTint.copy(alpha = 0.35f), shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(
+            Icons.Rounded.WarningAmber,
+            contentDescription = null,
+            tint = amberTint,
+            modifier = Modifier.padding(top = 1.dp).size(18.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (!title.isNullOrBlank()) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = DesktopInk,
+                )
+            }
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodySmall,
+                color = DesktopSecondary,
+            )
+        }
+    }
 }
 
 internal fun DesktopAutomixPerformanceMode.label(): String = when (this) {

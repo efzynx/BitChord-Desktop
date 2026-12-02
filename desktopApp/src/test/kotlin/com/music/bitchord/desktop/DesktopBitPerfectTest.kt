@@ -323,4 +323,41 @@ class DesktopBitPerfectTest {
         assertEquals(3, attempts)
         assertEquals(listOf(180L, 100L, 100L), handoffSleeps)
     }
+
+    @Test
+    fun `DesktopDacVolume restores pre-Bit-Perfect hardware level on close in HARDWARE_DAC mode`() {
+        var hwDb = -12.0
+        var hwMuted = false
+        val reader = {
+            DesktopHardwareVolumeSnapshot("PCM", minDb = -80.0, maxDb = 0.0, currentDb = hwDb, muted = hwMuted)
+        }
+        val setter: (Double, Boolean) -> Double? = { db, mute ->
+            hwDb = db
+            hwMuted = mute
+            db
+        }
+
+        try {
+            DesktopDacVolume.onOpened(
+                initial = reader(),
+                setter = setter,
+                infoReader = reader,
+                volumeMode = DesktopBitPerfectVolumeMode.HARDWARE_DAC,
+            )
+            DesktopDacVolume.set(0.25f)
+            val deadline = System.currentTimeMillis() + 500
+            while (hwDb > -20.0 && System.currentTimeMillis() < deadline) Thread.sleep(10)
+            assertTrue(hwDb < -20.0, "expected attenuated DAC volume before closing, got $hwDb")
+
+            // Closing Bit-Perfect before opening shared YT Music must restore initial DAC mixer level.
+            DesktopDacVolume.onClosed()
+            assertNull(DesktopDacVolume.level.value)
+            assertEquals(-12.0, hwDb, 1e-3)
+            assertFalse(hwMuted)
+        } finally {
+            DesktopDacVolume.onClosed()
+        }
+
+        assertEquals(1 to 0, DesktopLinuxAudio.parseAlsaCardAndDevice("DC04U [plughw:1,0]"))
+    }
 }

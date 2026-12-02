@@ -444,6 +444,8 @@
     <string name="d_drive_token_hint">Вставьте Bearer-токен OAuth 2.0 с доступом https://www.googleapis.com/auth/drive.appdata.</string>
     <string name="d_drive_this_computer">Этот компьютер</string>
     <string name="d_drive_backup_synced_done">Сохранено на Google Диск (%1$s · %2$d КБ) · Replay синхронизирован с %3$d устр.</string>
+    <string name="d_drive_backup_uptodate">Резервная копия актуальна — изменений с %1$s нет</string>
+    <string name="d_drive_backup_uptodate_synced">Резервная копия актуальна — изменений с %1$s нет · Replay синхронизирован с %2$d устр.</string>
     <string name="d_drive_auth_builtin">Вход BitChord</string>
     <string name="d_drive_auth_byo">Свой OAuth (BYO)</string>
     <string name="d_drive_builtin_hint">Быстрый вход через встроенное приложение Google OAuth BitChord Desktop. Запрашивается только скрытая папка drive.appdata.</string>
@@ -666,4 +668,11 @@
     <string name="d_automix_mode_efficient_subtitle">1 поток ИИ (начало и конец) · минимум нагрузки на CPU и нагрева</string>
     <string name="d_automix_mode_balanced_subtitle">До 2 потоков ИИ (начало и конец) · рекомендуемый баланс</string>
     <string name="d_automix_mode_performance_subtitle">До 4 потоков ИИ (начало и конец) · самый быстрый анализ</string>
+    <string name="d_automix_title">Automix</string>
+    <string name="d_automix_subtitle_on">Рассчитывает тайминг и плавно сводит переходы между треками</string>
+    <string name="d_automix_subtitle_off">Автоматически рассчитывает момент перехода без ползунка</string>
+    <string name="d_automix_ai_warning_title">Предупреждение о высокой нагрузке</string>
+    <string name="d_automix_ai_warning_body">Режимы, отличные от Лёгкий (без ИИ), запускают в фоне ИИ-анализ ритма и потребляют больше CPU и RAM, что может снизить производительность, ускорить разряд батареи и усилить нагрев. На слабых ноутбуках используйте Лёгкий (без ИИ).</string>
+    <string name="d_automix_performance_footer">Более производительные режимы ИИ быстрее анализируют треки, но потребляют больше CPU, RAM и заряда батареи компьютера.</string>
+    <string name="d_automix_performance_lite_footer">Лёгкий режим использует только нативный DSP для минимальной нагрузки на CPU, RAM и батарею компьютера.</string>
 </resources>

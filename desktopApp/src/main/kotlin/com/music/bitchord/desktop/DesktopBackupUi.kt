@@ -794,6 +794,29 @@ internal fun DesktopGoogleDriveBackupPage(
                         modifier = Modifier.padding(top = 14.dp),
                     )
                 }
+                is DesktopDriveBackup.ActionResult.UpToDate -> {
+                    val stamp = if (res.lastBackupAtMs > 0L) formatTimestamp(res.lastBackupAtMs) else res.fileName
+                    val peerCount = DesktopListeningStats.peerDeviceCount()
+                    val msg = if (peerCount > 0) {
+                        DesktopStrings.format(
+                            "d_drive_backup_uptodate_synced",
+                            stamp,
+                            peerCount,
+                            fallback = "Already up to date — no changes since %1\$s · Synced Replay from %2\$d other devices",
+                        )
+                    } else {
+                        DesktopStrings.format(
+                            "d_drive_backup_uptodate",
+                            stamp,
+                            fallback = "Already up to date — no changes since %1\$s",
+                        )
+                    }
+                    BackupNoticeBanner(
+                        text = msg,
+                        isError = false,
+                        modifier = Modifier.padding(top = 14.dp),
+                    )
+                }
                 is DesktopDriveBackup.ActionResult.Restored -> {
                     val msg = if (res.fromMobile) {
                         DesktopStrings.format(

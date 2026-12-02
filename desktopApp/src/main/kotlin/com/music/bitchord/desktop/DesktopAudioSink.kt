@@ -166,6 +166,12 @@ internal class DesktopAudioSink {
         format = accepted
         diagnosticBlocks = 0
         closeLine(previous)
+        if (DesktopPlatform.isLinux &&
+            DesktopBitPerfect.mode.value.isEnabled &&
+            DesktopBitPerfect.volumeMode.value == DesktopBitPerfectVolumeMode.FIXED_FULL
+        ) {
+            DesktopLinuxAudio.ensureUnityVolumeForSelection(selectedDevice)
+        }
         DesktopTrackLog.log(
             "audio output opened: ${deviceName ?: "system default"} · " +
                 "${accepted.sampleRate} Hz · ${accepted.channels} ch · " +

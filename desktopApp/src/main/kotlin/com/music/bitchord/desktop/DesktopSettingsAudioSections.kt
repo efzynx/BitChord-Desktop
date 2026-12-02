@@ -1,5 +1,6 @@
 package com.music.bitchord.desktop
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -240,16 +241,16 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
                     }
                 }
             }
-            val amTitle = DesktopStrings["automix", "Automix [BETA]"]
+            val amTitle = DesktopStrings["d_automix_title", "Automix"]
             row(amTitle, "crossfade", "smart fade", "mix", "automix") {
                 DesktopBypassedByBitPerfect(bitPerfectReady) {
                     DesktopSettingsRow(
                         icon = Icons.Rounded.Bolt,
                         title = amTitle,
                         subtitle = if (state.automix) {
-                            "Calculates timing and blends transitions from the tracks"
+                            DesktopStrings["d_automix_subtitle_on", "Calculates timing and blends transitions from the tracks"]
                         } else {
-                            "Automatically calculates transition timing without a slider"
+                            DesktopStrings["d_automix_subtitle_off", "Automatically calculates transition timing without a slider"]
                         },
                         trailing = {
                             Switch(
@@ -260,6 +261,16 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
                         },
                         onClick = { state.onAutomixChange(!state.automix) },
                     )
+                    if (state.automix && state.automixPerformance != DesktopAutomixPerformanceMode.LITE) {
+                        DesktopWarningCallout(
+                            title = DesktopStrings["d_automix_ai_warning_title", "High resource usage notice"],
+                            body = DesktopStrings[
+                                "d_automix_ai_warning_body",
+                                "Modes other than Lite (No AI) run AI beat analysis in the background and consume more CPU and RAM, which can cause performance drops, faster battery drain, and extra heat. Switch to Lite (No AI) on lower-spec laptops.",
+                            ],
+                            modifier = Modifier.padding(start = DesktopRowPaddingH, end = DesktopRowPaddingH, bottom = 12.dp),
+                        )
+                    }
                     if (state.automix) {
                         DesktopSettingsSubRow(
                             title = DesktopStrings["d_automix_art_transition", "Art transition"],
@@ -603,17 +614,39 @@ internal fun LazyListScope.desktopSettingsChoiceSubPage(
             )
         }
         DesktopSettingsPage.CHOICE_AUTOMIX_PERFORMANCE -> item(key = "choice_am_perf") {
-            DesktopChoiceGroup(
-                options = DesktopAutomixPerformanceMode.entries,
-                selected = state.automixPerformance,
-                label = { it.label() },
-                detail = { it.detail() },
-                footer = DesktopStrings["automix_performance_warning", "Higher performance analyses tracks faster, but can use more CPU while playing."],
-                onSelect = {
-                    state.onAutomixPerformanceChange(it)
-                    state.onBack()
-                },
-            )
+            val isLite = state.automixPerformance == DesktopAutomixPerformanceMode.LITE
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                DesktopChoiceGroup(
+                    options = DesktopAutomixPerformanceMode.entries,
+                    selected = state.automixPerformance,
+                    label = { it.label() },
+                    detail = { it.detail() },
+                    footer = if (isLite) {
+                        DesktopStrings[
+                            "d_automix_performance_lite_footer",
+                            "Lite mode uses native DSP only for the lowest CPU, RAM, and battery usage on your computer.",
+                        ]
+                    } else {
+                        DesktopStrings[
+                            "d_automix_performance_footer",
+                            "Higher AI modes analyse tracks faster, but consume more CPU, RAM, and battery on your computer.",
+                        ]
+                    },
+                    onSelect = {
+                        state.onAutomixPerformanceChange(it)
+                        state.onBack()
+                    },
+                )
+                if (!isLite) {
+                    DesktopWarningCallout(
+                        title = DesktopStrings["d_automix_ai_warning_title", "High resource usage notice"],
+                        body = DesktopStrings[
+                            "d_automix_ai_warning_body",
+                            "Modes other than Lite (No AI) run AI beat analysis in the background and consume more CPU and RAM, which can cause performance drops, faster battery drain, and extra heat. Switch to Lite (No AI) on lower-spec laptops.",
+                        ],
+                    )
+                }
+            }
         }
         DesktopSettingsPage.CHOICE_OUTPUT_PRECISION -> item(key = "choice_prec") {
             val options = listOf("PCM_16", "FLOAT_32")

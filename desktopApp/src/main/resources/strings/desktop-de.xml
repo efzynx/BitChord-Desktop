@@ -444,6 +444,8 @@
     <string name="d_drive_token_hint">OAuth 2.0 Bearer-Zugriffstoken mit Berechtigung https://www.googleapis.com/auth/drive.appdata einfügen.</string>
     <string name="d_drive_this_computer">Dieser Computer</string>
     <string name="d_drive_backup_synced_done">In Google Drive gesichert (%1$s · %2$d KB) · Replay von %3$d anderen Geräten synchronisiert</string>
+    <string name="d_drive_backup_uptodate">Bereits aktuell — keine Änderungen seit %1$s</string>
+    <string name="d_drive_backup_uptodate_synced">Bereits aktuell — keine Änderungen seit %1$s · Replay von %2$d anderen Geräten synchronisiert</string>
     <string name="d_drive_auth_builtin">BitChord-Anmeldung</string>
     <string name="d_drive_auth_byo">Eigenes OAuth (BYO)</string>
     <string name="d_drive_builtin_hint">Schnellanmeldung über die integrierte Google-OAuth-App von BitChord Desktop. Es wird nur auf den versteckten App-Ordner (drive.appdata) zugegriffen.</string>
@@ -666,4 +668,11 @@
     <string name="d_automix_mode_efficient_subtitle">1 KI-Thread (Intro &amp; Outro) · geringste CPU-Last und Wärme</string>
     <string name="d_automix_mode_balanced_subtitle">Bis zu 2 KI-Threads (Intro &amp; Outro) · empfohlene Balance</string>
     <string name="d_automix_mode_performance_subtitle">Bis zu 4 KI-Threads (Intro &amp; Outro) · schnellste Analyse</string>
+    <string name="d_automix_title">Automix</string>
+    <string name="d_automix_subtitle_on">Berechnet Timing und blendet Übergänge zwischen Titeln weich über</string>
+    <string name="d_automix_subtitle_off">Berechnet Übergangs-Timings automatisch ohne Schieberegler</string>
+    <string name="d_automix_ai_warning_title">Hinweis zu hohem Ressourcenverbrauch</string>
+    <string name="d_automix_ai_warning_body">Modi außer Leicht (Ohne KI) führen eine KI-Beat-Analyse im Hintergrund aus und benötigen mehr CPU und RAM. Dies kann zu Leistungseinbußen, schnellerer Akkuentladung und stärkerer Wärmeentwicklung führen. Auf schwächeren Laptops empfiehlt sich Leicht (Ohne KI).</string>
+    <string name="d_automix_performance_footer">Höhere KI-Modi analysieren Titel schneller, verbrauchen jedoch mehr CPU, RAM und Akku auf Ihrem Computer.</string>
+    <string name="d_automix_performance_lite_footer">Der Leicht-Modus nutzt nur natives DSP für den geringsten CPU-, RAM- und Akkuverbrauch auf Ihrem Computer.</string>
 </resources>

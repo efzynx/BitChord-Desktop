@@ -67,6 +67,7 @@ internal object DesktopDriveBackup {
     private const val TRIGGER_KEY = "trigger"
     private const val SUMMARY_KEY = "summary"
     private const val MONTH_KEY = "month"
+    private const val CONTENT_HASH_KEY = "contentHash"
 
     private const val KEY_ACCOUNT_EMAIL = "account_email"
     private const val KEY_ACCOUNT_NAME = "account_name"
@@ -82,6 +83,7 @@ internal object DesktopDriveBackup {
 
     private const val SCHEDULER_TICK_MS = 30L * 60 * 1000
     private const val SCHEDULER_INITIAL_DELAY_MS = 15_000L
+    private const val MAX_LEGACY_HASH_DOWNLOAD_BYTES = 25L * 1024 * 1024
 
     private val FILENAME_TIME_FMT = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC)
     private val SUMMARY_REGEX = Regex("""(\d+)p,(\d+)l,(\d+)m""")
@@ -118,6 +120,7 @@ internal object DesktopDriveBackup {
         val monthsCount: Int? = null,
         val md5: String? = null,
         val deviceKind: RemoteDeviceKind = RemoteDeviceKind.DESKTOP,
+        val contentHash: String? = null,
     )
 
     data class RemoteDeviceGroup(
@@ -152,6 +155,7 @@ internal object DesktopDriveBackup {
 
     sealed interface ActionResult {
         data class BackedUp(val fileName: String, val sizeBytes: Long, val timestampMs: Long) : ActionResult
+        data class UpToDate(val fileName: String, val lastBackupAtMs: Long, val checkedAtMs: Long) : ActionResult
         data class Restored(
             val summary: DesktopBackup.Summary,
             val sourceName: String,
@@ -431,6 +435,11 @@ internal object DesktopDriveBackup {
         }
     }
 
+    private sealed interface BackupOutcome {
+        data class Uploaded(val file: DesktopDriveApi.DriveFile, val sizeBytes: Long) : BackupOutcome
+        data class Deduplicated(val existing: RemoteBackup) : BackupOutcome
+    }
+
     suspend fun backupNow(automatic: Boolean = false): Boolean = syncMutex.withLock {
         val state = _settings.value
         if (!state.connected || state.needsDeviceSetup) return@withLock false
@@ -439,34 +448,82 @@ internal object DesktopDriveBackup {
             val deviceId = ensureDeviceIdentityLocked()
             val deviceName = _settings.value.deviceName.ifBlank { defaultDeviceName() }
             val snapshot = DesktopBackup.captureSnapshot()
-            val compressed = DesktopBackup.gzip(DesktopBackup.encodeJsonBytes(snapshot, pretty = false))
+            val contentHash = DesktopBackup.contentHash(snapshot)
             val nowMs = System.currentTimeMillis()
-            val backupId = UUID.randomUUID().toString().replace("-", "").take(12)
-            val fileName = buildBackupFilename(deviceId, nowMs, backupId)
-            val properties = buildBackupProperties(
-                deviceId = deviceId,
-                deviceName = deviceName,
-                backupId = backupId,
-                updatedAtMs = nowMs,
-                versionName = DesktopSystemInfo.appVersion,
-                automatic = automatic,
-                playlists = snapshot.playlists.size,
-                liked = snapshot.likedIds.size,
-                months = snapshot.listening.size,
-            )
 
-            _progress.value = Progress.Running("Uploading to Google Drive...")
-            val uploaded = withAuthorizedToken { token ->
-                val putFile = DesktopDriveApi.put(
-                    token = token,
-                    name = fileName,
-                    bytes = compressed,
-                    properties = properties,
-                    existingId = null,
+            _progress.value = Progress.Running(if (automatic) "Checking for changes..." else "Comparing with latest backup...")
+            val outcome = withAuthorizedToken { token ->
+                var files = DesktopDriveApi.listAll(token)
+                val existingSnapshots = sortSnapshotsNewestFirst(
+                    files.filter(::isDesktopBackupFile)
+                        .map(::toRemoteBackup)
+                        .filter { it.deviceId == deviceId },
                 )
-                pruneExcessDeviceSnapshotsLocked(token, deviceId, _settings.value.retention.maxCount)
-                putFile
+                val latest = existingSnapshots.firstOrNull()
+                if (latest != null && latest.contentHash.isNullOrBlank()) {
+                    val backfilledHash = resolveAndBackfillLegacyHashLocked(token, latest)
+                    if (backfilledHash != null) {
+                        val clamped = clampDriveProperty(CONTENT_HASH_KEY, backfilledHash)
+                        files = files.map { file ->
+                            if (file.id == latest.fileId) {
+                                file.copy(properties = file.properties + (CONTENT_HASH_KEY to clamped))
+                            } else {
+                                file
+                            }
+                        }
+                    }
+                }
+
+                val currentSnapshots = sortSnapshotsNewestFirst(
+                    files.filter(::isDesktopBackupFile)
+                        .map(::toRemoteBackup)
+                        .filter { it.deviceId == deviceId },
+                )
+                val matched = findMatchingLatestSnapshot(currentSnapshots, deviceId, contentHash)
+                val resultOutcome: BackupOutcome
+                val finalFiles: List<DesktopDriveApi.DriveFile>
+                if (matched != null) {
+                    resultOutcome = BackupOutcome.Deduplicated(matched)
+                    finalFiles = files
+                } else {
+                    val compressed = DesktopBackup.gzip(DesktopBackup.encodeJsonBytes(snapshot, pretty = false))
+                    val backupId = UUID.randomUUID().toString().replace("-", "").take(12)
+                    val fileName = buildBackupFilename(deviceId, nowMs, backupId)
+                    val properties = buildBackupProperties(
+                        deviceId = deviceId,
+                        deviceName = deviceName,
+                        backupId = backupId,
+                        updatedAtMs = nowMs,
+                        versionName = DesktopSystemInfo.appVersion,
+                        automatic = automatic,
+                        playlists = snapshot.playlists.size,
+                        liked = snapshot.likedIds.size,
+                        months = snapshot.listening.size,
+                        contentHash = contentHash,
+                    )
+                    _progress.value = Progress.Running("Uploading to Google Drive...")
+                    val putFile = DesktopDriveApi.put(
+                        token = token,
+                        name = fileName,
+                        bytes = compressed,
+                        properties = properties,
+                        existingId = null,
+                    )
+                    val deletedIds = deleteSnapshotsLocked(
+                        token = token,
+                        toDelete = selectSnapshotsToPrune(
+                            currentSnapshots + toRemoteBackup(putFile),
+                            _settings.value.retention.maxCount,
+                        ),
+                    )
+                    resultOutcome = BackupOutcome.Uploaded(putFile, compressed.size.toLong())
+                    finalFiles = files.filterNot { it.id in deletedIds } + putFile
+                }
+
+                applyFilesAndSyncPeersLocked(token, finalFiles)
+                resultOutcome
             }
+
             prefs.putLong(KEY_LAST_BACKUP_AT, nowMs)
             prefs.putBoolean(KEY_NEEDS_SIGN_IN, false)
             prefs.putBoolean(KEY_DEVICE_READY, true)
@@ -474,9 +531,15 @@ internal object DesktopDriveBackup {
             runCatching { prefs.flush() }
             _settings.value = loadSettings()
             if (!automatic) {
-                _result.value = ActionResult.BackedUp(uploaded.name, compressed.size.toLong(), nowMs)
+                _result.value = when (outcome) {
+                    is BackupOutcome.Uploaded -> ActionResult.BackedUp(outcome.file.name, outcome.sizeBytes, nowMs)
+                    is BackupOutcome.Deduplicated -> ActionResult.UpToDate(
+                        fileName = outcome.existing.name,
+                        lastBackupAtMs = outcome.existing.updatedAtMs,
+                        checkedAtMs = nowMs,
+                    )
+                }
             }
-            refreshBackupsAndSyncPeersLocked()
             true
         } catch (e: CancellationException) {
             throw e
@@ -520,18 +583,10 @@ internal object DesktopDriveBackup {
         runCatching {
             withAuthorizedToken { token ->
                 val files = DesktopDriveApi.listAll(token)
-                val current = _settings.value
-                val groups = loadDeviceGroupsFromFiles(token, files, current.deviceId, current.deviceName)
-                replayChanged = syncPeerReplayLocked(token, groups)
-                groups
+                applyFilesAndSyncPeersLocked(token, files)
             }
         }.fold(
-            onSuccess = { groups ->
-                _backups.value = BackupsState.Loaded(
-                    items = flattenDeviceSnapshots(groups),
-                    devices = groups,
-                )
-            },
+            onSuccess = { changed -> replayChanged = changed },
             onFailure = { e ->
                 if (e is DesktopDriveApi.Unauthorized) {
                     prefs.putBoolean(KEY_NEEDS_SIGN_IN, true)
@@ -546,17 +601,52 @@ internal object DesktopDriveBackup {
         return replayChanged
     }
 
-    private suspend fun pruneExcessDeviceSnapshotsLocked(token: String, deviceId: String, keepCount: Int) {
-        if (keepCount <= 0) return
-        val files = DesktopDriveApi.listAll(token)
-        val deviceSnapshots = files
-            .filter(::isDesktopBackupFile)
-            .map { toRemoteBackup(it) }
-            .filter { it.deviceId == deviceId }
-        val toDelete = selectSnapshotsToPrune(deviceSnapshots, keepCount)
-        toDelete.forEach { old ->
-            runCatching { DesktopDriveApi.delete(token, old.fileId) }
+    private suspend fun applyFilesAndSyncPeersLocked(
+        token: String,
+        files: List<DesktopDriveApi.DriveFile>,
+    ): Boolean {
+        val current = _settings.value
+        val groups = loadDeviceGroupsFromFiles(token, files, current.deviceId, current.deviceName)
+        val replayChanged = syncPeerReplayLocked(token, groups)
+        _backups.value = BackupsState.Loaded(
+            items = flattenDeviceSnapshots(groups),
+            devices = groups,
+        )
+        return replayChanged
+    }
+
+    private suspend fun resolveAndBackfillLegacyHashLocked(
+        token: String,
+        snapshot: RemoteBackup,
+    ): String? {
+        if (snapshot.sizeBytes > MAX_LEGACY_HASH_DOWNLOAD_BYTES) return null
+        val computed = runCatching {
+            val raw = DesktopDriveApi.download(token, snapshot.fileId, snapshot.sizeBytes)
+            val parsed = DesktopBackup.decodeJsonBytes(maybeGunzip(raw))
+            DesktopBackup.contentHash(parsed)
+        }.getOrNull() ?: return null
+        runCatching {
+            val clamped = clampDriveProperty(CONTENT_HASH_KEY, computed)
+            DesktopDriveApi.updateProperties(
+                token = token,
+                fileId = snapshot.fileId,
+                properties = mapOf(CONTENT_HASH_KEY to clamped),
+            )
         }
+        return computed
+    }
+
+    private suspend fun deleteSnapshotsLocked(
+        token: String,
+        toDelete: List<RemoteBackup>,
+    ): Set<String> {
+        val deletedIds = HashSet<String>(toDelete.size)
+        toDelete.forEach { old ->
+            if (runCatching { DesktopDriveApi.delete(token, old.fileId) }.isSuccess) {
+                deletedIds.add(old.fileId)
+            }
+        }
+        return deletedIds
     }
 
     private suspend fun syncPeerReplayLocked(token: String, groups: List<RemoteDeviceGroup>): Boolean {
@@ -792,22 +882,38 @@ internal object DesktopDriveBackup {
         playlists: Int,
         liked: Int,
         months: Int,
-    ): Map<String, String> = mapOf(
-        KIND_KEY to KIND_DESKTOP_BACKUP,
-        DEVICE_ID_KEY to clampDriveProperty(DEVICE_ID_KEY, deviceId),
-        DEVICE_NAME_KEY to clampDriveProperty(DEVICE_NAME_KEY, deviceName),
-        BACKUP_ID_KEY to clampDriveProperty(BACKUP_ID_KEY, backupId),
-        UPDATED_AT_KEY to updatedAtMs.toString(),
-        APP_VERSION_KEY to clampDriveProperty(APP_VERSION_KEY, versionName),
-        TRIGGER_KEY to if (automatic) "auto" else "manual",
-        SUMMARY_KEY to "${playlists}p,${liked}l,${months}m",
-    )
+        contentHash: String = "",
+    ): Map<String, String> = buildMap {
+        put(KIND_KEY, KIND_DESKTOP_BACKUP)
+        put(DEVICE_ID_KEY, clampDriveProperty(DEVICE_ID_KEY, deviceId))
+        put(DEVICE_NAME_KEY, clampDriveProperty(DEVICE_NAME_KEY, deviceName))
+        put(BACKUP_ID_KEY, clampDriveProperty(BACKUP_ID_KEY, backupId))
+        put(UPDATED_AT_KEY, updatedAtMs.toString())
+        put(APP_VERSION_KEY, clampDriveProperty(APP_VERSION_KEY, versionName))
+        put(TRIGGER_KEY, if (automatic) "auto" else "manual")
+        put(SUMMARY_KEY, "${playlists}p,${liked}l,${months}m")
+        if (contentHash.isNotBlank()) {
+            put(CONTENT_HASH_KEY, clampDriveProperty(CONTENT_HASH_KEY, contentHash))
+        }
+    }
+
+    internal fun sortSnapshotsNewestFirst(snapshots: List<RemoteBackup>): List<RemoteBackup> =
+        snapshots.sortedWith(compareByDescending<RemoteBackup> { it.updatedAtMs }.thenByDescending { it.name })
+
+    internal fun findMatchingLatestSnapshot(
+        snapshots: List<RemoteBackup>,
+        deviceId: String,
+        contentHash: String,
+    ): RemoteBackup? {
+        if (deviceId.isBlank() || contentHash.isBlank()) return null
+        val latest = sortSnapshotsNewestFirst(snapshots.filter { it.deviceId == deviceId }).firstOrNull()
+            ?: return null
+        return latest.takeIf { it.contentHash == contentHash }
+    }
 
     internal fun selectSnapshotsToPrune(snapshots: List<RemoteBackup>, keepCount: Int): List<RemoteBackup> {
         if (keepCount <= 0 || snapshots.size <= keepCount) return emptyList()
-        return snapshots
-            .sortedWith(compareByDescending<RemoteBackup> { it.updatedAtMs }.thenByDescending { it.name })
-            .drop(keepCount)
+        return sortSnapshotsNewestFirst(snapshots).drop(keepCount)
     }
 
     internal fun selectLatestPeerDevices(groups: List<RemoteDeviceGroup>, myDeviceId: String): List<RemoteDeviceGroup> =
@@ -828,9 +934,7 @@ internal object DesktopDriveBackup {
             .map(::toRemoteBackup)
             .groupBy { it.deviceId.ifBlank { LEGACY_DEVICE_ID } }
             .map { (devId, snaps) ->
-                val sorted = snaps.sortedWith(
-                    compareByDescending<RemoteBackup> { it.updatedAtMs }.thenByDescending { it.name },
-                )
+                val sorted = sortSnapshotsNewestFirst(snaps)
                 val newest = sorted.first()
                 val resolvedName = when {
                     devId == currentDeviceId && !currentDeviceName.isNullOrBlank() -> currentDeviceName
@@ -984,6 +1088,7 @@ internal object DesktopDriveBackup {
             monthsCount = summaryMatch?.groupValues?.get(3)?.toIntOrNull(),
             md5 = file.md5,
             deviceKind = RemoteDeviceKind.DESKTOP,
+            contentHash = file.properties[CONTENT_HASH_KEY]?.takeIf(String::isNotBlank),
         )
     }
 

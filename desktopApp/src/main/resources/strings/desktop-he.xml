@@ -444,6 +444,8 @@
     <string name="d_drive_token_hint">הדבק אסימון OAuth 2.0 Bearer המורשה עבור https://www.googleapis.com/auth/drive.appdata.</string>
     <string name="d_drive_this_computer">מחשב זה</string>
     <string name="d_drive_backup_synced_done">גובה אל Google Drive (%1$s · %2$d KB) · Replay סונכרן מ-%3$d מכשירים</string>
+    <string name="d_drive_backup_uptodate">הגיבוי עדכני — אין שינויים מאז %1$s</string>
+    <string name="d_drive_backup_uptodate_synced">הגיבוי עדכני — אין שינויים מאז %1$s · Replay סונכרן מ-%2$d מכשירים</string>
     <string name="d_drive_auth_builtin">התחברות BitChord</string>
     <string name="d_drive_auth_byo">OAuth מותאם (BYO)</string>
     <string name="d_drive_builtin_hint">התחבר במהירות עם אפליקציית Google OAuth המובנית של BitChord Desktop. הגישה מוגבלת לתיקיית drive.appdata הנסתרת בלבד.</string>
@@ -666,4 +668,11 @@
     <string name="d_automix_mode_efficient_subtitle">תהליכון AI אחד (פתיחה וסיום) · צריכת CPU וחום נמוכים ביותר</string>
     <string name="d_automix_mode_balanced_subtitle">עד 2 תהליכוני AI (פתיחה וסיום) · איזון מומלץ</string>
     <string name="d_automix_mode_performance_subtitle">עד 4 תהליכוני AI (פתיחה וסיום) · ניתוח מהיר ביותר</string>
+    <string name="d_automix_title">Automix</string>
+    <string name="d_automix_subtitle_on">מחשב תזמון וממזג מעברים בין רצועות</string>
+    <string name="d_automix_subtitle_off">מחשב אוטומטית את תזמון המעבר ללא מחוון</string>
+    <string name="d_automix_ai_warning_title">אזהרת צריכת משאבים גבוהה</string>
+    <string name="d_automix_ai_warning_body">מצבים שאינם קל (ללא AI) מריצים ניתוח קצב מבוסס AI ברקע וצורכים יותר מעבד וזיכרון, מה שעלול לגרום לירידה בביצועים, ריקון סוללה מהיר יותר והתחממות. במחשבים חלשים מומלץ לעבור למצב קל (ללא AI).</string>
+    <string name="d_automix_performance_footer">מצבי AI גבוהים יותר מנתחים שירים מהר יותר, אך צורכים יותר מעבד, זיכרון וסוללה במחשב שלך.</string>
+    <string name="d_automix_performance_lite_footer">מצב קל משתמש ב-DSP מקורי בלבד לצריכת המעבד, הזיכרון והסוללה הנמוכה ביותר במחשב שלך.</string>
 </resources>

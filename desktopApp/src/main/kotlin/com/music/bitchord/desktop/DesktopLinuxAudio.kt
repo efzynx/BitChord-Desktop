@@ -144,6 +144,18 @@ internal object DesktopLinuxAudio {
     }
 
     /**
+     * Ensures the ALSA hardware DAC mixer for an explicit ALSA device selection (such as
+     * `"DC04U [plughw:1,0]"`) is unmuted at unity gain (0 dB, or hardware max if below 0 dB),
+     * preventing shared playback from inheriting PipeWire or prior mixer attenuation.
+     */
+    fun ensureUnityVolumeForSelection(selectedId: String): Double? {
+        if (!available) return null
+        val (card, dev) = parseAlsaCardAndDevice(selectedId) ?: return null
+        val settled = runCatching { nativeEnsureHardwareUnityDb("hw:$card,$dev") }.getOrDefault(Double.NaN)
+        return settled.takeIf { it.isFinite() }
+    }
+
+    /**
      * Maps any desktop device selection (ALSA `hw:X,Y`, `plughw:X,Y`, JavaSound `plughw:X,Y` labels,
      * or friendly device name) to a direct ALSA `hw:X,Y` id present in [hwDevices].
      */
@@ -206,6 +218,7 @@ internal object DesktopLinuxAudio {
     @JvmStatic private external fun nativeHardwareVolumeName(): String
     @JvmStatic private external fun nativeHardwareVolumeRange(): DoubleArray
     @JvmStatic private external fun nativeSetHardwareVolumeDb(db: Double, mute: Boolean): Double
+    @JvmStatic private external fun nativeEnsureHardwareUnityDb(hwDevice: String): Double
 
     private const val LIBRARY = "bitchord_linux_audio"
     private const val RETRY_DELAY_MS = 90L

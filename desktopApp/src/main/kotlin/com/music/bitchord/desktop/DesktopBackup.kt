@@ -11,6 +11,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.security.MessageDigest
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
@@ -652,6 +653,33 @@ internal object DesktopBackup {
         val serializer = BackupFile.serializer()
         val text = (if (pretty) prettyJson else compactJson).encodeToString(serializer, snapshot)
         return text.encodeToByteArray()
+    }
+
+    /**
+     * Strips volatile metadata (`exportedAt`, `versionName`) and sorts map/bucket order so
+     * two snapshots holding identical library, listening, and settings state hash identically.
+     */
+    fun canonicalSnapshot(snapshot: BackupFile): BackupFile = snapshot.copy(
+        versionName = "",
+        exportedAt = "",
+        booleans = snapshot.booleans.toSortedMap(),
+        strings = snapshot.strings.toSortedMap(),
+        ints = snapshot.ints.toSortedMap(),
+        listening = snapshot.listening
+            .sortedBy { it.month }
+            .map { bucket ->
+                bucket.copy(
+                    tracks = bucket.tracks.sortedBy { it.songEncoded },
+                    days = bucket.days.toSortedMap(),
+                )
+            },
+    )
+
+    /** Returns the deterministic SHA-256 content digest of [snapshot]. */
+    fun contentHash(snapshot: BackupFile): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(encodeJsonBytes(canonicalSnapshot(snapshot), pretty = false))
+        return digest.joinToString("") { "%02x".format(it) }
     }
 
     fun encodeMobileJsonBytes(snapshot: MobileBackupFile, pretty: Boolean): ByteArray {

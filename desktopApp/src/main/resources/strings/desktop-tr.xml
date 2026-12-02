@@ -444,6 +444,8 @@
     <string name="d_drive_token_hint">https://www.googleapis.com/auth/drive.appdata için yetkilendirilmiş OAuth 2.0 Bearer belirtecini yapıştırın.</string>
     <string name="d_drive_this_computer">Bu bilgisayar</string>
     <string name="d_drive_backup_synced_done">Google Drive\'a yedeklendi (%1$s · %2$d KB) · %3$d diğer cihazdan Replay eşitlendi</string>
+    <string name="d_drive_backup_uptodate">Zaten güncel — %1$s tarihinden beri değişiklik yok</string>
+    <string name="d_drive_backup_uptodate_synced">Zaten güncel — %1$s tarihinden beri değişiklik yok · %2$d diğer cihazdan Replay eşitlendi</string>
     <string name="d_drive_auth_builtin">BitChord Girişi</string>
     <string name="d_drive_auth_byo">Özel OAuth (BYO)</string>
     <string name="d_drive_builtin_hint">BitChord Desktop\'un yerleşik Google OAuth uygulamasıyla hızlıca giriş yapın. Yalnızca gizli drive.appdata klasörüne erişilir.</string>
@@ -666,4 +668,11 @@
     <string name="d_automix_mode_efficient_subtitle">1 yapay zeka iş parçacığı (giriş ve çıkış) · en düşük CPU ve ısı</string>
     <string name="d_automix_mode_balanced_subtitle">En fazla 2 yapay zeka iş parçacığı (giriş ve çıkış) · önerilen denge</string>
     <string name="d_automix_mode_performance_subtitle">En fazla 4 yapay zeka iş parçacığı (giriş ve çıkış) · en hızlı analiz</string>
+    <string name="d_automix_title">Automix</string>
+    <string name="d_automix_subtitle_on">Zamanlamayı hesaplar ve parçalar arası geçişleri harmanlar</string>
+    <string name="d_automix_subtitle_off">Kaydırıcı olmadan geçiş zamanlamasını otomatik hesaplar</string>
+    <string name="d_automix_ai_warning_title">Yüksek kaynak kullanımı uyarısı</string>
+    <string name="d_automix_ai_warning_body">Hafif (Yapay Zekasız) dışındaki modlar arka planda yapay zeka ritim analizi çalıştırır ve daha fazla CPU ile RAM tüketir; bu durum performans düşüşüne, pilin hızlı bitmesine ve ısınmaya yol açabilir. Düşük donanımlı dizüstü bilgisayarlarda Hafif (Yapay Zekasız) seçin.</string>
+    <string name="d_automix_performance_footer">Daha yüksek yapay zeka modları parçaları daha hızlı analiz eder ancak bilgisayarınızda daha fazla CPU, RAM ve pil tüketir.</string>
+    <string name="d_automix_performance_lite_footer">Hafif mod, bilgisayarınızda en düşük CPU, RAM ve pil kullanımı için yalnızca yerel DSP kullanır.</string>
 </resources>

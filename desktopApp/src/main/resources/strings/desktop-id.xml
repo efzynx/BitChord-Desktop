@@ -454,6 +454,8 @@
     <string name="d_drive_token_hint">Tempel token akses Bearer OAuth 2.0 dengan izin https://www.googleapis.com/auth/drive.appdata.</string>
     <string name="d_drive_this_computer">Komputer ini</string>
     <string name="d_drive_backup_synced_done">Tercadangkan ke Google Drive (%1$s · %2$d KB) · Replay disinkronkan dari %3$d perangkat lain</string>
+    <string name="d_drive_backup_uptodate">Sudah mutakhir — tidak ada perubahan sejak %1$s</string>
+    <string name="d_drive_backup_uptodate_synced">Sudah mutakhir — tidak ada perubahan sejak %1$s · Replay disinkronkan dari %2$d perangkat lain</string>
     <string name="d_drive_auth_builtin">Login BitChord</string>
     <string name="d_drive_auth_byo">OAuth Kustom (BYO)</string>
     <string name="d_drive_builtin_hint">Masuk cepat memakai aplikasi OAuth Google bawaan BitChord Desktop. BitChord hanya meminta folder aplikasi tersembunyi (drive.appdata) dan tidak bisa melihat file Drive pribadi Anda.</string>
@@ -676,4 +678,11 @@
     <string name="d_automix_mode_efficient_subtitle">1 thread AI (awal &amp; akhir) · CPU dan panas paling rendah</string>
     <string name="d_automix_mode_balanced_subtitle">Hingga 2 thread AI (awal &amp; akhir) · keseimbangan terbaik</string>
     <string name="d_automix_mode_performance_subtitle">Hingga 4 thread AI (awal &amp; akhir) · analisis tercepat</string>
+    <string name="d_automix_title">Automix</string>
+    <string name="d_automix_subtitle_on">Menghitung timing dan memadukan transisi antar lagu</string>
+    <string name="d_automix_subtitle_off">Menghitung timing transisi secara otomatis tanpa slider</string>
+    <string name="d_automix_ai_warning_title">Peringatan penggunaan resource tinggi</string>
+    <string name="d_automix_ai_warning_body">Mode selain Ringan (Tanpa AI) menjalankan analisis beat AI di latar belakang dan memakan lebih banyak CPU serta RAM, yang dapat menurunkan performa, menguras baterai lebih cepat, dan membuat perangkat lebih panas. Gunakan Ringan (Tanpa AI) di laptop berspesifikasi rendah.</string>
+    <string name="d_automix_performance_footer">Mode AI yang lebih tinggi menganalisis lagu lebih cepat, namun memakan lebih banyak CPU, RAM, dan baterai pada komputer Anda.</string>
+    <string name="d_automix_performance_lite_footer">Mode Ringan hanya menggunakan DSP native untuk konsumsi CPU, RAM, dan baterai terendah di komputer Anda.</string>
 </resources>

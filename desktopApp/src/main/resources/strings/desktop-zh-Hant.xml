@@ -444,6 +444,8 @@
     <string name="d_drive_token_hint">貼上已授權 https://www.googleapis.com/auth/drive.appdata 的 OAuth 2.0 Bearer 權杖。</string>
     <string name="d_drive_this_computer">此電腦</string>
     <string name="d_drive_backup_synced_done">已備份至 Google 雲端硬碟（%1$s · %2$d KB）· 已同步 %3$d 台其他裝置的 Replay</string>
+    <string name="d_drive_backup_uptodate">已是最新備份 — 自 %1$s 以來無變更</string>
+    <string name="d_drive_backup_uptodate_synced">已是最新備份 — 自 %1$s 以來無變更 · 已同步 %2$d 台其他裝置的 Replay</string>
     <string name="d_drive_auth_builtin">BitChord 登入</string>
     <string name="d_drive_auth_byo">自訂 OAuth (BYO)</string>
     <string name="d_drive_builtin_hint">使用 BitChord Desktop 內建的 Google OAuth 應用程式快速登入。僅存取隱藏的 drive.appdata 資料夾。</string>
@@ -666,4 +668,11 @@
     <string name="d_automix_mode_efficient_subtitle">1 個 AI 執行緒（僅前奏與尾奏）· 最低 CPU 與發熱</string>
     <string name="d_automix_mode_balanced_subtitle">最多 2 個 AI 執行緒（僅前奏與尾奏）· 建議平衡</string>
     <string name="d_automix_mode_performance_subtitle">最多 4 個 AI 執行緒（僅前奏與尾奏）· 最快分析速度</string>
+    <string name="d_automix_title">Automix</string>
+    <string name="d_automix_subtitle_on">依據曲目自動計算時機並混合轉場</string>
+    <string name="d_automix_subtitle_off">無須滑桿即可自動計算轉場時機</string>
+    <string name="d_automix_ai_warning_title">高資源佔用提醒</string>
+    <string name="d_automix_ai_warning_body">除 輕量（無 AI） 外的模式會在背景執行 AI 節拍分析並佔用更多 CPU 與記憶體，可能導致效能下降、電量更快耗盡與機身發熱。較低規格的筆記型電腦建議切換為 輕量（無 AI）。</string>
+    <string name="d_automix_performance_footer">較高的 AI 模式分析曲目較快，但會在電腦上佔用更多 CPU、記憶體與電量。</string>
+    <string name="d_automix_performance_lite_footer">輕量模式僅使用原生 DSP，在電腦上維持最低的 CPU、記憶體與電量佔用。</string>
 </resources>

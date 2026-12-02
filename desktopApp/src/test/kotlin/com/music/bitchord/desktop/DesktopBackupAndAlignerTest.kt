@@ -10,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class DesktopBackupAndAlignerTest {
@@ -455,6 +456,135 @@ class DesktopBackupAndAlignerTest {
         } finally {
             runCatching { targetPrefs.removeNode() }
         }
+    }
+
+    @Test
+    fun `snapshot contentHash ignores exportedAt and versionName while detecting library edits`() {
+        val base = DesktopBackup.BackupFile(
+            versionName = "1.10.2-beta.7",
+            exportedAt = "2026-12-02T00:15:56Z",
+            booleans = linkedMapOf("automix" to true, "shuffle" to false),
+            strings = linkedMapOf("audio_quality" to "HIGH", "automix_performance" to "LITE"),
+            ints = linkedMapOf("lyrics_offset_ms" to -100, "liquid_glass_rainbow_scale" to 50),
+            likedIds = listOf("vid-1", "vid-2"),
+            playlists = listOf(DesktopBackup.BackupPlaylist(id = "pl1", title = "Chill", songsEncoded = listOf("vid-1"))),
+            listening = listOf(
+                DesktopListeningStats.BackupBucket(
+                    month = "2026-12",
+                    tracks = listOf(
+                        DesktopListeningStats.BackupTrack("a", 60_000L, 1),
+                        DesktopListeningStats.BackupTrack("b", 90_000L, 2),
+                    ),
+                    days = linkedMapOf("2026-12-02" to 150_000L, "2026-12-01" to 30_000L),
+                ),
+                DesktopListeningStats.BackupBucket(month = "2026-11"),
+            ),
+        )
+        val reorderedSameState = DesktopBackup.BackupFile(
+            versionName = "1.10.2-rc.1",
+            exportedAt = "2026-12-03T12:00:00Z",
+            booleans = linkedMapOf("shuffle" to false, "automix" to true),
+            strings = linkedMapOf("automix_performance" to "LITE", "audio_quality" to "HIGH"),
+            ints = linkedMapOf("liquid_glass_rainbow_scale" to 50, "lyrics_offset_ms" to -100),
+            likedIds = listOf("vid-1", "vid-2"),
+            playlists = listOf(DesktopBackup.BackupPlaylist(id = "pl1", title = "Chill", songsEncoded = listOf("vid-1"))),
+            listening = listOf(
+                DesktopListeningStats.BackupBucket(month = "2026-11"),
+                DesktopListeningStats.BackupBucket(
+                    month = "2026-12",
+                    tracks = listOf(
+                        DesktopListeningStats.BackupTrack("b", 90_000L, 2),
+                        DesktopListeningStats.BackupTrack("a", 60_000L, 1),
+                    ),
+                    days = linkedMapOf("2026-12-01" to 30_000L, "2026-12-02" to 150_000L),
+                ),
+            ),
+        )
+        val hashA = DesktopBackup.contentHash(base)
+        val hashB = DesktopBackup.contentHash(reorderedSameState)
+        assertEquals(64, hashA.length)
+        assertEquals(hashA, hashB)
+
+        val editedLiked = base.copy(likedIds = base.likedIds + "vid-3")
+        assertNotEquals(hashA, DesktopBackup.contentHash(editedLiked))
+
+        val props = DesktopDriveBackup.buildBackupProperties(
+            deviceId = "dev-1234",
+            deviceName = "Workstation",
+            backupId = "snap99",
+            updatedAtMs = 1_795_000_000_000L,
+            versionName = "1.10.2-rc.1",
+            automatic = true,
+            playlists = 1,
+            liked = 2,
+            months = 2,
+            contentHash = hashA,
+        )
+        assertEquals(hashA, props["contentHash"])
+        assertTrue(("contentHash".length + hashA.length) <= 124)
+    }
+
+    @Test
+    fun `drive snapshot deduplication matches only the newest snapshot hash for active device`() {
+        val deviceA = "dev-a"
+        val deviceB = "dev-b"
+        val olderSameHash = DesktopDriveBackup.RemoteBackup(
+            fileId = "old-a",
+            name = "snap-1",
+            deviceId = deviceA,
+            deviceName = "PC A",
+            updatedAtMs = 1_000L,
+            sizeBytes = 1000L,
+            versionName = "1.10.2",
+            contentHash = "hash-1",
+        )
+        val newerDifferentHash = DesktopDriveBackup.RemoteBackup(
+            fileId = "new-a",
+            name = "snap-2",
+            deviceId = deviceA,
+            deviceName = "PC A",
+            updatedAtMs = 2_000L,
+            sizeBytes = 1100L,
+            versionName = "1.10.2",
+            contentHash = "hash-2",
+        )
+        val otherDeviceSameHash = DesktopDriveBackup.RemoteBackup(
+            fileId = "other-b",
+            name = "snap-b",
+            deviceId = deviceB,
+            deviceName = "PC B",
+            updatedAtMs = 3_000L,
+            sizeBytes = 1000L,
+            versionName = "1.10.2",
+            contentHash = "hash-1",
+        )
+
+        // If user rolled back locally to hash-1 while latest on Drive for deviceA is hash-2,
+        // do not falsely deduplicate against older snap-1 or deviceB's snap-b.
+        assertEquals(
+            null,
+            DesktopDriveBackup.findMatchingLatestSnapshot(
+                snapshots = listOf(olderSameHash, newerDifferentHash, otherDeviceSameHash),
+                deviceId = deviceA,
+                contentHash = "hash-1",
+            ),
+        )
+        assertEquals(
+            "new-a",
+            DesktopDriveBackup.findMatchingLatestSnapshot(
+                snapshots = listOf(olderSameHash, newerDifferentHash, otherDeviceSameHash),
+                deviceId = deviceA,
+                contentHash = "hash-2",
+            )?.fileId,
+        )
+        assertEquals(
+            null,
+            DesktopDriveBackup.findMatchingLatestSnapshot(
+                snapshots = listOf(olderSameHash.copy(contentHash = null)),
+                deviceId = deviceA,
+                contentHash = "hash-1",
+            ),
+        )
     }
 
     @Test

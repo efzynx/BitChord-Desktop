@@ -444,6 +444,8 @@
     <string name="d_drive_token_hint">Wklej token dostępu Bearer OAuth 2.0 z zakresem https://www.googleapis.com/auth/drive.appdata.</string>
     <string name="d_drive_this_computer">Ten komputer</string>
     <string name="d_drive_backup_synced_done">Zapisano na Google Drive (%1$s · %2$d KB) · Zsynchronizowano Replay z %3$d urządzeń</string>
+    <string name="d_drive_backup_uptodate">Kopia jest aktualna — brak zmian od %1$s</string>
+    <string name="d_drive_backup_uptodate_synced">Kopia jest aktualna — brak zmian od %1$s · Zsynchronizowano Replay z %2$d urządzeń</string>
     <string name="d_drive_auth_builtin">Logowanie BitChord</string>
     <string name="d_drive_auth_byo">Własne OAuth (BYO)</string>
     <string name="d_drive_builtin_hint">Szybkie logowanie za pomocą wbudowanej aplikacji OAuth Google dla BitChord Desktop. Dostęp wyłącznie do ukrytego folderu drive.appdata.</string>
@@ -666,4 +668,11 @@
     <string name="d_automix_mode_efficient_subtitle">1 wątek AI (wstęp i zakończenie) · najniższe użycie CPU i ciepła</string>
     <string name="d_automix_mode_balanced_subtitle">Do 2 wątków AI (wstęp i zakończenie) · zalecana równowaga</string>
     <string name="d_automix_mode_performance_subtitle">Do 4 wątków AI (wstęp i zakończenie) · najszybsza analiza</string>
+    <string name="d_automix_title">Automix</string>
+    <string name="d_automix_subtitle_on">Oblicza wyczucie czasu i płynnie łączy przejścia między utworami</string>
+    <string name="d_automix_subtitle_off">Automatycznie oblicza czas przejścia bez użycia suwaka</string>
+    <string name="d_automix_ai_warning_title">Ostrzeżenie o wysokim zużyciu zasobów</string>
+    <string name="d_automix_ai_warning_body">Tryby inne niż Lekki (Bez AI) uruchamiają w tle analizę rytmu AI i zużywają więcej CPU oraz pamięci RAM, co może obniżać wydajność, szybciej rozładowywać baterię i powodować nagrzewanie. Na słabszych laptopach wybierz tryb Lekki (Bez AI).</string>
+    <string name="d_automix_performance_footer">Wyższe tryby AI analizują utwory szybciej, ale zużywają więcej CPU, RAM i baterii na komputerze.</string>
+    <string name="d_automix_performance_lite_footer">Tryb Lekki używa wyłącznie natywnego DSP, zapewniając najniższe zużycie CPU, RAM i baterii na komputerze.</string>
 </resources>

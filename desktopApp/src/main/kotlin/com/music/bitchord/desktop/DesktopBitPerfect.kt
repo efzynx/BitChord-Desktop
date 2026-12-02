@@ -80,6 +80,13 @@ internal object DesktopBitPerfect {
         persistence.saveString(KEY_VOLUME_MODE, mode.name)
         _volumeMode.value = mode
         DesktopDacVolume.applyVolumeMode(mode)
+        if (mode == DesktopBitPerfectVolumeMode.FIXED_FULL &&
+            _mode.value.isEnabled &&
+            !_status.value.active &&
+            DesktopPlatform.isLinux
+        ) {
+            DesktopLinuxAudio.ensureUnityVolumeForSelection(DesktopAudioDevices.selected.value)
+        }
     }
 
     fun publishStatus(status: DesktopBitPerfectStatus) {

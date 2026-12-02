@@ -444,6 +444,8 @@
     <string name="d_drive_token_hint">https://www.googleapis.com/auth/drive.appdata के लिए अधिकृत OAuth 2.0 Bearer टोकन पेस्ट करें।</string>
     <string name="d_drive_this_computer">यह कंप्यूटर</string>
     <string name="d_drive_backup_synced_done">Google Drive में बैकअप (%1$s · %2$d KB) · %3$d अन्य डिवाइस से Replay सिंक हुआ</string>
+    <string name="d_drive_backup_uptodate">पहले से अप-टू-डेट है — %1$s के बाद कोई बदलाव नहीं</string>
+    <string name="d_drive_backup_uptodate_synced">पहले से अप-टू-डेट है — %1$s के बाद कोई बदलाव नहीं · %2$d अन्य डिवाइस से Replay सिंक हुआ</string>
     <string name="d_drive_auth_builtin">BitChord साइन-इन</string>
     <string name="d_drive_auth_byo">कस्टम OAuth (BYO)</string>
     <string name="d_drive_builtin_hint">BitChord Desktop के अंतर्निहित Google OAuth ऐप से तुरंत साइन इन करें। यह केवल छिपे हुए drive.appdata फ़ोल्डर तक ही पहुँचता है।</string>
@@ -666,4 +668,11 @@
     <string name="d_automix_mode_efficient_subtitle">1 AI थ्रेड (शुरुआत और अंत) · सबसे कम CPU और गर्मी</string>
     <string name="d_automix_mode_balanced_subtitle">अधिकतम 2 AI थ्रेड (शुरुआत और अंत) · अनुशंसित संतुलन</string>
     <string name="d_automix_mode_performance_subtitle">अधिकतम 4 AI थ्रेड (शुरुआत और अंत) · सबसे तेज़ विश्लेषण</string>
+    <string name="d_automix_title">ऑटोमिक्स</string>
+    <string name="d_automix_subtitle_on">ट्रैक से समय की गणना करता है और ट्रांज़िशन मिलाता है</string>
+    <string name="d_automix_subtitle_off">स्लाइडर के बिना स्वचालित रूप से ट्रांज़िशन समय की गणना करता है</string>
+    <string name="d_automix_ai_warning_title">उच्च संसाधन उपयोग चेतावनी</string>
+    <string name="d_automix_ai_warning_body">लाइट (बिना AI) के अलावा अन्य मोड पृष्ठभूमि में AI बीट विश्लेषण चलाते हैं और अधिक CPU व RAM का उपयोग करते हैं, जिससे प्रदर्शन में गिरावट, बैटरी तेज़ी से खत्म होना और अतिरिक्त गर्मी हो सकती है। कम-स्पेक लैपटॉप पर लाइट (बिना AI) चुनें।</string>
+    <string name="d_automix_performance_footer">उच्च AI मोड ट्रैक का विश्लेषण तेज़ी से करते हैं, लेकिन आपके कंप्यूटर पर अधिक CPU, RAM और बैटरी का उपयोग करते हैं।</string>
+    <string name="d_automix_performance_lite_footer">लाइट मोड आपके कंप्यूटर पर सबसे कम CPU, RAM और बैटरी उपयोग के लिए केवल नेटिव DSP का उपयोग करता है।</string>
 </resources>
