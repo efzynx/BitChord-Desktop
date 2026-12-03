@@ -10,7 +10,7 @@ BitChord Desktop v1.10.2 introduces interactive **Replay '26** year-in-review st
 
 ### What's New
 - **Replay '26 Stories & Poster Share:** Access your interactive **Replay '26** listening recap right from the `REPLAY'26` badge at the top of the sidebar, and save or share clean full-size recap posters from any story slide or Library -> Replay.
-- **Redesigned Mini Compact Player:** Enjoy a fresh capsule-style floating Mini Player with circular album art, synced lyrics, shuffle and repeat buttons, and a slide-out quick-action strip for liking songs, adding to playlists, copying links, and muting sound — all working even when the main window is minimized or hidden.
+- **Redesigned Mini Compact Player & Layout Styles:** Enjoy a capsule-style floating Mini Player with circular album art, synced lyrics, shuffle and repeat controls, and a slide-out quick-action strip for liking songs, adding to playlists, copying links, and muting sound — plus a new **Mini Player style** selector (`Default` and `Style 1`) in Appearance settings, and one-click Play to resume your last song when idle.
 - **Lite Automix Mode:** Added a lighter Automix option for smoother transitions between songs while keeping CPU and memory usage low.
 - **Mobile Backup & Restore:** Transfer and restore your library, playlists, listening history, and preferences seamlessly between BitChord Mobile and BitChord Desktop, with duplicate protection for Google Drive backups.
 - **Redesigned Local Music & Downloads Page:** Cleaner frosted-glass header showing total duration and lossless track counts, sticky search and tab bar, **Quick Picks** cards at the top of your Songs tab, and quick format filters (**All formats**, **Lossless**, **Hi-Res Lossless**).
@@ -28,7 +28,9 @@ BitChord Desktop v1.10.2 introduces interactive **Replay '26** year-in-review st
 - **Automatic Stream Recovery:** Fixed an issue where failing online streams could prevent playback until restarting the app — BitChord now refreshes broken stream links automatically.
 - **Live Streaming Stations:** Fixed playback for live streaming channels on the Home screen.
 - **Replay '26 & Offline Artwork:** Fixed a crash when sharing Replay '26 stories, corrected poster logo sizing, and restored missing album artwork on offline downloads.
-- **Mini Player & Media Widget Sync:** Fixed Mini Player hide/close behavior, ensured volume, shuffle, and repeat controls apply immediately while minimized, and kept Linux/Windows media widgets and tray info synced when hidden.
+- **Mini Player & Media Widget Sync:** Fixed Mini Player button shaping and hide/close behavior, ensured volume, shuffle, and repeat controls apply immediately while minimized, and kept Linux/Windows media widgets and tray info synced when hidden.
+- **Windows Update, Memory Settings & Idle Playback:** Fixed Windows updates not closing the running app automatically, ensured selected Memory presets stay active after restarting on Windows, and fixed silent or skipping songs after leaving the app open on Home for long periods.
+- **Linux Wayland Window Sizing:** Fixed an issue on tiling Wayland desktops (such as `niri`, `sway`, and `hyprland`) where the window could render only in the top-left corner (`#12`, `#13`, thanks to `@everyoneexe`).
 - **Arch Linux Memory Profile Wrapper:** Fixed the Arch Linux / AUR launcher so chosen memory presets apply properly.
 
 ---

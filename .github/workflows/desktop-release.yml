@@ -345,7 +345,7 @@ jobs:
 
           #### What's New
           - **Replay '26 Stories & Poster Share:** Explore your listening recap from the `REPLAY'26` badge in the sidebar and save or share clean full-size recap posters.
-          - **Redesigned Mini Compact Player:** Fresh capsule-style floating Mini Player with circular artwork, synced lyrics, shuffle and repeat controls, and a slide-out quick-action strip for liking, adding to playlists, copying links, and muting sound — responsive even while the main window is minimized or hidden.
+          - **Redesigned Mini Compact Player & Layout Styles:** Floating Mini Player with a **Default** or **Style 1** layout selector in Appearance settings, circular artwork, synced lyrics, quick actions, and one-click Play to resume your last song when idle.
           - **Lite Automix & Consistent Local Volume:** Lighter Automix transitions alongside automatic loudness balancing across local songs and albums whenever Bit-Perfect mode is off.
           - **Mobile Backup & Restore:** Transfer your library, playlists, listening history, and settings smoothly between BitChord Mobile and Desktop.
           - **Built-In App Updates & Clear Channels:** Download and verify updates safely with one-click **Apply Update & Restart** (AppImage & Windows), copy commands for `APT`, `DNF`, and `Arch`, and strict Stable vs. Beta channel separation.
@@ -355,6 +355,8 @@ jobs:
           - **Next-Track Audio & Stream Recovery:** Fixed next-track playback stalls on Linux/DAC audio outputs and enabled automatic recovery when an online stream fails to open.
           - **Cleaner Local Music & Navigation:** Refreshed Local Music layout with format filters, streamlined sidebar navigation, and faster startup with lighter idle resource usage.
           - **Synced Media Widgets & Tray Controls:** Kept Linux/Windows media widgets, scrobbling, and system tray info in sync when controlling playback from the Mini Player while minimized or closed to tray.
+          - **Windows Updates, Memory Presets & Idle Playback:** Fixed Windows installers closing the open app during updates, preserved chosen Memory & GC presets across restarts on Windows, and resolved silent or skipping playback after leaving the app idle on Home.
+          - **Linux Wayland Window Sizing:** Fixed an issue on tiling Wayland desktops (`niri`, `sway`, `hyprland`) where the app window rendered only in the top-left corner (`#12`, `#13`, thanks to `@everyoneexe`).
 
           ---
 
