@@ -229,6 +229,26 @@ Contributions are warmly welcomed! Please read our [Contributing Guide](CONTRIBU
 
 [**Contributing Guide**](CONTRIBUTING.md) &bull; [**Code of Conduct**](CODE_OF_CONDUCT.md) &bull; [**Maintainers**](MAINTAINERS.md) &bull; [**Desktop Docs**](DESKTOP.md) &bull; [**Additional Docs**](ADDITIONAL.md)
 
+### Contributors
+
+Thanks to everyone contributing code, bug reports, and ideas to **BitChord Desktop**. This section updates automatically whenever pull requests or issues are created or updated.
+
+<!-- CONTRIBUTORS:START -->
+<table>
+  <tr>
+    <td align="center" valign="top" width="120px">
+      <a href="https://github.com/efzynx"><img src="https://avatars.githubusercontent.com/u/79327979?v=4&s=96" width="64" alt="efzynx" /><br /><sub><b>efzynx</b></sub></a><br /><sub>Maintainer</sub>
+    </td>
+    <td align="center" valign="top" width="120px">
+      <a href="https://github.com/everyoneexe"><img src="https://avatars.githubusercontent.com/u/198324830?v=4&s=96" width="64" alt="everyoneexe" /><br /><sub><b>everyoneexe</b></sub></a><br /><sub>Code, Issues</sub>
+    </td>
+    <td align="center" valign="top" width="120px">
+      <a href="https://github.com/MeNavel"><img src="https://avatars.githubusercontent.com/u/72872337?v=4&s=96" width="64" alt="MeNavel" /><br /><sub><b>MeNavel</b></sub></a><br /><sub>Issues</sub>
+    </td>
+  </tr>
+</table>
+<!-- CONTRIBUTORS:END -->
+
 ### Credits & Acknowledgements
 - **Original BitChord Author**: [Kushagra Singh](https://github.com/kushagrasinghx) ([kushagrasinghx/BitChord](https://github.com/kushagrasinghx/BitChord))
 - **Desktop Port & Maintenance**: [efzynx](https://github.com/efzynx) ([efzynx/BitChord-Desktop](https://github.com/efzynx/BitChord-Desktop))
