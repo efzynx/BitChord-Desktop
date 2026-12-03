@@ -45,7 +45,7 @@ echo "2. Memasang wrapper executable di $BIN_DIR/bitchord..."
 cat > "$BIN_DIR/bitchord" <<'EOF'
 #!/bin/sh
 PROFILE_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/bitchord/jvm-profile.flags"
-DEFAULT_JVM_FLAGS="-Xms64m -Xmx512m -XX:+UseG1GC -XX:G1PeriodicGCInterval=10000 -XX:G1PeriodicGCSystemLoadThreshold=0"
+DEFAULT_JVM_FLAGS="-Xms64m -Xmx512m -XX:+UseG1GC -XX:MaxGCPauseMillis=25 -Xshare:auto"
 JVM_PROFILE_FLAGS="$DEFAULT_JVM_FLAGS"
 if [ -f "$PROFILE_FILE" ]; then
     CUSTOM_FLAGS="$(cat "$PROFILE_FILE" 2>/dev/null || true)"

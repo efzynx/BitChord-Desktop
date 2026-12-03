@@ -142,11 +142,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -570,6 +573,7 @@ private class DesktopYearClipPlayer {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val streamCache = ConcurrentHashMap<String, DesktopStream>()
+    private val playbackMutex = Mutex()
     private var playJob: Job? = null
 
     @Volatile
@@ -599,53 +603,69 @@ private class DesktopYearClipPlayer {
     }
 
     fun play(clip: Clip) {
-        playJob?.cancel()
+        val previous = playJob
+        previous?.cancel()
         if (closed) return
         playJob = scope.launch {
-            val stream = streamCache[clip.song.videoId] ?: resolveStream(clip.song) ?: return@launch
-            streamCache[clip.song.videoId] = stream
-            if (!isActive || closed) return@launch
+            previous?.cancelAndJoin()
+            playbackMutex.withLock {
+                if (!isActive || closed) return@withLock
+                val stream = streamCache[clip.song.videoId] ?: resolveStream(clip.song) ?: return@withLock
+                streamCache[clip.song.videoId] = stream
+                if (!isActive || closed) return@withLock
 
-            val decoder = DesktopAudioDecoder()
-            val sink = DesktopAudioSink()
-            try {
-                val targetFormat = DesktopPcmFormat(44_100, 2, bytesPerSample = 4, isFloat = true)
-                val opened = decoder.open(
-                    url = stream.url,
-                    headers = stream.headers,
-                    requested = targetFormat,
-                    windowed = stream.windowedReads,
-                    transport = stream.transport,
-                    preserveSourcePcm = false,
-                )
-                if (opened.isFailure) return@launch
-                if (clip.startMs > 0L) decoder.seek(clip.startMs * 1_000L)
+                val decoder = DesktopAudioDecoder()
+                val sink = DesktopAudioSink()
+                try {
+                    val targetFormat = DesktopPcmFormat(44_100, 2, bytesPerSample = 4, isFloat = true)
+                    val opened = decoder.open(
+                        url = stream.url,
+                        headers = stream.headers,
+                        requested = targetFormat,
+                        windowed = stream.windowedReads,
+                        transport = stream.transport,
+                        preserveSourcePcm = false,
+                    )
+                    if (opened.isFailure || !isActive || closed) return@withLock
+                    if (clip.startMs > 0L) decoder.seek(clip.startMs * 1_000L)
 
-                if (sink.open(DesktopPcmFormat(44_100, 2, bytesPerSample = 2)).isFailure) return@launch
-
-                var playedSamples = 0L
-                val fadeSamples = 44_100 * 2
-                while (isActive && !closed) {
-                    if (paused) {
-                        sink.pause()
-                        while (paused && isActive && !closed) delay(35L)
-                        sink.resume()
+                    val sinkOpen = sink.open(DesktopPcmFormat(44_100, 2, bytesPerSample = 2))
+                    if (sinkOpen.isFailure) {
+                        DesktopTrackLog.log("replay story audio failed: ${sinkOpen.exceptionOrNull()?.message}")
+                        return@withLock
                     }
-                    val floats = decoder.readSamples() ?: break
-                    val count = decoder.sampleCount
-                    if (count <= 0) continue
 
-                    val rampGain = if (muted) 0f else 0.72f
-                    val fade = ((playedSamples.toFloat() / fadeSamples.toFloat()).coerceIn(0f, 1f))
-                    sink.gain = rampGain * fade
-                    sink.write(floats, count)
-                    playedSamples += count
+                    var playedSamples = 0L
+                    var sinkHold = false
+                    val fadeSamples = 44_100 * 2
+                    while (isActive && !closed) {
+                        if (paused) {
+                            if (!sinkHold) {
+                                sink.pause()
+                                sinkHold = true
+                            }
+                            while (paused && isActive && !closed) delay(35L)
+                            if (!isActive || closed) break
+                            sinkHold = false
+                            sink.resume()
+                        }
+                        val floats = decoder.readSamples() ?: break
+                        val count = decoder.sampleCount
+                        if (count <= 0) continue
+
+                        val rampGain = if (muted) 0f else 0.72f
+                        val fade = ((playedSamples.toFloat() / fadeSamples.toFloat()).coerceIn(0f, 1f))
+                        sink.gain = rampGain * fade
+                        val written = sink.write(floats, count)
+                        if (written <= 0) break
+                        playedSamples += count
+                    }
+                } catch (_: CancellationException) {
+                } catch (_: Exception) {
+                } finally {
+                    runCatching { decoder.close() }
+                    runCatching { sink.close() }
                 }
-            } catch (_: CancellationException) {
-            } catch (_: Exception) {
-            } finally {
-                runCatching { decoder.close() }
-                runCatching { sink.close() }
             }
         }
     }

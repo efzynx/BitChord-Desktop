@@ -20,11 +20,23 @@ internal fun DesktopPlaybackEngine.step() {
     drainCommands()
     val track = current
     if (track == null || paused) {
-        if (paused) sink.pause()
+        if (paused && !sinkPaused) {
+            sink.pause()
+            sinkPaused = true
+        }
         if (paused && fadeRemaining > 0) publishBlend(playing = false)
         Thread.sleep(20)
         return
     }
+    if (!sink.isOpen) {
+        if (!reconfigureSink(pauseOnFailure = true) || !sink.isOpen) {
+            paused = true
+            sinkPaused = true
+            Thread.sleep(20)
+            return
+        }
+    }
+    sinkPaused = false
     sink.resume()
     if (track.bitPerfectActive) {
         stepBitPerfect(track)
@@ -464,12 +476,13 @@ internal fun DesktopPlaybackEngine.startTrack(track: DesktopPlaybackEngine.Track
     buildChain()
     resetPlayhead(track, track.startUs)
     paused = !playWhenReady
+    sinkPaused = !playWhenReady
     publishTrack(track, isPlaying = playWhenReady)
 }
 
 /** Reopens the output on the current decoder, keeping the track playing. */
-internal fun DesktopPlaybackEngine.reconfigureSink() {
-    val track = current ?: return
+internal fun DesktopPlaybackEngine.reconfigureSink(pauseOnFailure: Boolean = false): Boolean {
+    val track = current ?: return false
     val positionUs = playhead.peek(framesWritten)
     val wantsIntegerDecode = bitPerfectMode.isEnabled &&
         !track.stream.isDolbyAtmos &&
@@ -479,7 +492,7 @@ internal fun DesktopPlaybackEngine.reconfigureSink() {
     ) {
         reopeningStreamForBitPerfect = track.stream.url
         swapStream(track.song, track.stream, (positionUs / 1_000).coerceAtLeast(0L))
-        return
+        return true
     }
 
     configureSinkForTrack(track, forceReopen = true)
@@ -489,10 +502,19 @@ internal fun DesktopPlaybackEngine.reconfigureSink() {
             // A reopened line counts frames from zero again, so the clock has to be rebased
             // onto wherever the track had got to.
             resetPlayhead(track, positionUs)
+            return true
         }
         .onFailure { failure ->
-            _state.update { it.copy(isLoading = false, error = "No audio output: ${failure.message}") }
+            if (pauseOnFailure) paused = true
+            _state.update {
+                it.copy(
+                    isPlaying = if (pauseOnFailure) false else it.isPlaying,
+                    isLoading = false,
+                    error = "No audio output: ${failure.message}",
+                )
+            }
         }
+    return false
 }
 
 /** Opens either the exclusive Bit-Perfect hardware sink or the shared DSP sink for [track]. */

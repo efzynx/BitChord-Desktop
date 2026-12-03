@@ -35,11 +35,11 @@ internal enum class DesktopJvmMemoryProfile(
     ),
     BALANCED(
         minHeapMb = 64,
-        maxHeapMb = 768,
+        maxHeapMb = 512,
         gcLabel = "G1GC",
         jvmFlags = listOf(
             "-Xms64m",
-            "-Xmx768m",
+            "-Xmx512m",
             "-XX:+UseG1GC",
             "-XX:MaxGCPauseMillis=25",
             "-Xshare:auto",

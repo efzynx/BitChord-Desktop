@@ -268,7 +268,7 @@ class DesktopImprovementsTest {
                 "${profile.name} should not force periodic GC intervals",
             )
         }
-        assertTrue("-Xmx768m" in DesktopJvmMemoryProfile.BALANCED.jvmFlags)
+        assertTrue("-Xmx512m" in DesktopJvmMemoryProfile.BALANCED.jvmFlags)
         assertTrue("-Xshare:auto" in DesktopJvmMemoryProfile.LOW_LATENCY.jvmFlags)
         assertFalse("-XX:SoftRefLRUPolicyMSPerMB=250" in DesktopJvmMemoryProfile.LOW_LATENCY.jvmFlags)
 
@@ -355,5 +355,20 @@ class DesktopImprovementsTest {
         assertTrue("java-options=-Xmx768m" in zgc)
         assertFalse("java-options=-Xmx384m" in zgc)
         assertFalse("java-options=-XX:+UseG1GC" in zgc)
+    }
+
+    @Test
+    fun `Balanced profile label matches 512 MB ceiling and Windows audio guards stale owners`() {
+        assertTrue("512" in jvmProfileLabel(DesktopJvmMemoryProfile.BALANCED))
+        assertTrue("512" in jvmProfileDetail(DesktopJvmMemoryProfile.BALANCED))
+        assertEquals(512, DesktopJvmMemoryProfile.BALANCED.maxHeapMb)
+
+        assertFalse(DesktopWindowsAudio.isOwner(0L))
+        assertFalse(DesktopWindowsAudio.isOwner(-1L))
+        assertFalse(DesktopWindowsAudio.isOwner(DesktopWindowsAudio.currentGeneration() + 99L))
+        val sink = DesktopAudioSink()
+        assertFalse(sink.isOpen)
+        assertEquals(0, sink.write(floatArrayOf(0.5f, -0.5f), 2))
+        sink.close()
     }
 }

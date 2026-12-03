@@ -675,7 +675,7 @@ val windowsPortableAssemble by tasks.registering {
                 appendLine("set \"HERE=%~dp0\"")
                 appendLine("set \"RUNNER=java\"")
                 appendLine("if defined JAVA_HOME set \"RUNNER=%JAVA_HOME%\\bin\\java\"")
-                appendLine("set \"JVM_PROFILE_FLAGS=-Xms64m -Xmx768m -XX:+UseG1GC -XX:MaxGCPauseMillis=25 -Xshare:auto\"")
+                appendLine("set \"JVM_PROFILE_FLAGS=-Xms64m -Xmx512m -XX:+UseG1GC -XX:MaxGCPauseMillis=25 -Xshare:auto\"")
                 appendLine("set \"PROFILE_FILE=%LOCALAPPDATA%\\bitchord\\jvm-profile.flags\"")
                 appendLine("if exist \"%PROFILE_FILE%\" (")
                 appendLine("    set /p CUSTOM_FLAGS=<\"%PROFILE_FILE%\"")
@@ -924,7 +924,7 @@ compose.desktop {
             it.metadata.installationPath.asFile.absolutePath
         }.get()
         mainClass = composeMainClass
-        jvmArgs("-Xms64m", "-Xmx768m")
+        jvmArgs("-Xms64m", "-Xmx512m")
         jvmArgs(
             "-XX:+UseG1GC",
             "-XX:MaxGCPauseMillis=25",

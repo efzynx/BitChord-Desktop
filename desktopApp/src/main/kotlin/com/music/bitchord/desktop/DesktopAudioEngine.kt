@@ -130,6 +130,7 @@ class DesktopPlaybackEngine(
     @Volatile internal var playbackSpeed = 1f
     @Volatile internal var volume = 1f
     @Volatile internal var paused = true
+    @Volatile internal var sinkPaused = false
     // Volatile, every one of them: these are set from the UI thread when a setting changes and read
     // from the audio thread on the next block.
     @Volatile internal var audioQuality = "HIGH"

@@ -25,6 +25,7 @@ internal class DesktopAudioSink {
     /** True while the Windows shared-mode or exclusive-mode WASAPI sink owns the output. */
     private var windowsOutput = false
     private var windowsExclusive = false
+    private var windowsGeneration = 0L
 
     /** True while Linux ALSA direct (`hw:X,Y`) owns the output. */
     private var linuxExclusive = false
@@ -57,8 +58,11 @@ internal class DesktopAudioSink {
     @Volatile
     var gain: Float = 1f
 
-    val isExclusive: Boolean get() = windowsExclusive || linuxExclusive
-    val isOpen: Boolean get() = windowsOutput || linuxExclusive || line != null
+    val isExclusive: Boolean get() = (hasActiveWindowsOutput() && windowsExclusive) || linuxExclusive
+    val isOpen: Boolean get() = hasActiveWindowsOutput() || linuxExclusive || line != null
+
+    private fun hasActiveWindowsOutput(): Boolean =
+        windowsOutput && DesktopWindowsAudio.isOwner(windowsGeneration)
 
     /** Whether the live line already belongs to the choice currently shown in the player. */
     fun isUsingSelection(id: String): Boolean = isOpen && openedForSelection == id
@@ -81,15 +85,17 @@ internal class DesktopAudioSink {
         windowsExclusive = false
         val selectedDevice = DesktopAudioDevices.selected.value
         if (DesktopPlatform.isWindows) {
-            val native = DesktopWindowsAudio.open(selectedDevice, requested)
+            val native = DesktopWindowsAudio.openOwned(selectedDevice, requested)
             if (native.isSuccess) {
                 val previous = line
                 line = null
+                val (bufferBytes, ownerGen) = native.getOrThrow()
                 windowsOutput = true
                 windowsExclusive = false
+                windowsGeneration = ownerGen
                 exclusiveDriver = null
                 alsaLsb24 = false
-                windowsBufferBytes = native.getOrThrow()
+                windowsBufferBytes = bufferBytes
                 // Read live from the native side instead: it moves the stream itself when the
                 // Windows default changes or a chosen device is unplugged.
                 openedOn = null
@@ -108,9 +114,10 @@ internal class DesktopAudioSink {
         }
 
         if (windowsOutput) {
-            DesktopWindowsAudio.close()
+            DesktopWindowsAudio.close(windowsGeneration)
             windowsOutput = false
             windowsExclusive = false
+            windowsGeneration = 0L
             windowsBufferBytes = 0
         }
         val ladder = buildList {
@@ -245,7 +252,7 @@ internal class DesktopAudioSink {
             var lastError: Throwable? = null
             for (rate in rankedRates) {
                 for ((vb, cb, _) in bitCandidates) {
-                    val attempt = DesktopWindowsAudio.openExclusive(
+                    val attempt = DesktopWindowsAudio.openExclusiveOwned(
                         device = selectedDevice,
                         sampleRate = rate,
                         channels = requested.channels,
@@ -259,14 +266,15 @@ internal class DesktopAudioSink {
                             DesktopLinuxAudio.close()
                             linuxExclusive = false
                         }
+                        val (buf, ownerGen) = attempt.getOrThrow()
                         windowsOutput = true
                         windowsExclusive = true
-                        val buf = attempt.getOrThrow()
+                        windowsGeneration = ownerGen
                         windowsBufferBytes = buf
                         exclusiveBufferBytes = buf
                         exclusiveDriver = "WASAPI Exclusive"
                         alsaLsb24 = false
-                        openedOn = DesktopWindowsAudio.deviceName() ?: "Windows Audio"
+                        openedOn = DesktopWindowsAudio.deviceName(ownerGen) ?: "Windows Audio"
                         openedForSelection = selectedDevice
                         openedForRequest = null
                         format = DesktopPcmFormat(rate, requested.channels, cb / 8, isFloat = false, validBitsPerSample = vb)
@@ -412,7 +420,7 @@ internal class DesktopAudioSink {
         get() = runCatching {
             when {
                 linuxExclusive -> openedOn
-                windowsOutput -> DesktopWindowsAudio.deviceName()
+                hasActiveWindowsOutput() -> DesktopWindowsAudio.deviceName(windowsGeneration)
                 else -> line?.let { openedOn ?: AudioSystem.getMixer(null).mixerInfo?.name?.takeIf(String::isNotBlank) }
             }
         }.getOrNull()
@@ -424,14 +432,15 @@ internal class DesktopAudioSink {
     val bufferBytes: Int
         get() = when {
             linuxExclusive -> exclusiveBufferBytes
-            windowsOutput -> windowsBufferBytes
+            hasActiveWindowsOutput() -> windowsBufferBytes
             else -> runCatching { line?.bufferSize ?: 0 }.getOrDefault(0)
         }
 
     /** Writes [count] interleaved samples, blocking until the device takes them. */
     fun write(samples: FloatArray, count: Int): Int {
         if (windowsOutput) {
-            val written = DesktopWindowsAudio.write(samples, count, gain)
+            if (!DesktopWindowsAudio.isOwner(windowsGeneration)) return 0
+            val written = DesktopWindowsAudio.write(samples, count, gain, windowsGeneration)
             diagnose(samples, count, written)
             return written
         }
@@ -447,7 +456,8 @@ internal class DesktopAudioSink {
     fun writePcmBytes(bytes: ByteArray, byteCount: Int): Int {
         if (byteCount <= 0) return 0
         return when {
-            windowsExclusive -> DesktopWindowsAudio.writePcm(bytes, byteCount)
+            hasActiveWindowsOutput() && windowsExclusive -> DesktopWindowsAudio.writePcm(bytes, byteCount, windowsGeneration)
+            windowsOutput -> -1
             linuxExclusive -> DesktopLinuxAudio.writePcm(bytes, byteCount)
             else -> line?.write(bytes, 0, byteCount) ?: -1
         }
@@ -504,14 +514,14 @@ internal class DesktopAudioSink {
     /** Frames the device has actually rendered — the honest playback position. */
     fun framesPlayed(): Long = when {
         linuxExclusive -> DesktopLinuxAudio.framesPlayed()
-        windowsOutput -> DesktopWindowsAudio.framesPlayed()
+        hasActiveWindowsOutput() -> DesktopWindowsAudio.framesPlayed(windowsGeneration)
         else -> line?.longFramePosition ?: 0L
     }
 
     fun pause() {
         when {
             linuxExclusive -> DesktopLinuxAudio.pause()
-            windowsOutput -> DesktopWindowsAudio.pause()
+            hasActiveWindowsOutput() -> DesktopWindowsAudio.pause(windowsGeneration)
             else -> line?.stop()
         }
     }
@@ -519,7 +529,7 @@ internal class DesktopAudioSink {
     fun resume() {
         when {
             linuxExclusive -> DesktopLinuxAudio.resume()
-            windowsOutput -> DesktopWindowsAudio.resume()
+            hasActiveWindowsOutput() -> DesktopWindowsAudio.resume(windowsGeneration)
             else -> line?.start()
         }
     }
@@ -528,7 +538,7 @@ internal class DesktopAudioSink {
     fun flush() {
         when {
             linuxExclusive -> DesktopLinuxAudio.flush()
-            windowsOutput -> DesktopWindowsAudio.flush()
+            hasActiveWindowsOutput() -> DesktopWindowsAudio.flush(windowsGeneration)
             else -> line?.flush()
         }
     }
@@ -537,7 +547,7 @@ internal class DesktopAudioSink {
     fun drain() {
         when {
             linuxExclusive -> DesktopLinuxAudio.drain()
-            windowsOutput -> DesktopWindowsAudio.drain()
+            hasActiveWindowsOutput() -> DesktopWindowsAudio.drain(windowsGeneration)
             else -> runCatching { line?.drain() }
         }
     }
@@ -557,9 +567,10 @@ internal class DesktopAudioSink {
             return
         }
         if (windowsOutput) {
-            DesktopWindowsAudio.close()
+            DesktopWindowsAudio.close(windowsGeneration)
             windowsOutput = false
             windowsExclusive = false
+            windowsGeneration = 0L
             windowsBufferBytes = 0
             exclusiveBufferBytes = 0
             exclusiveDriver = null
