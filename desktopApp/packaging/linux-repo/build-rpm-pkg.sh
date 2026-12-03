@@ -31,6 +31,11 @@ trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK"/{BUILD,RPMS,SOURCES,SPECS,SRPMS,STAGE/opt/bitchord,STAGE/usr/bin,STAGE/usr/share/applications,STAGE/usr/share/icons/hicolor/512x512/apps}
 
 cp -a "$APP_DIR_SRC/." "$WORK/STAGE/opt/bitchord/"
+CFG_FILE="$WORK/STAGE/opt/bitchord/lib/app/BitChord.cfg"
+if [ -f "$CFG_FILE" ]; then
+    grep -Ev '^java-options=(-Xms|-Xmx|-XX:\+UseG1GC|-XX:\+UseStringDeduplication|-XX:G1PeriodicGC|-XX:MaxGCPauseMillis|-XX:SoftRefLRUPolicyMSPerMB|-Xshare:)' "$CFG_FILE" > "${CFG_FILE}.tmp"
+    mv "${CFG_FILE}.tmp" "$CFG_FILE"
+fi
 if [ -f "$ROOT/backend/party-server" ]; then
     cp "$ROOT/backend/party-server" "$WORK/STAGE/opt/bitchord/bin/party-server"
     chmod 755 "$WORK/STAGE/opt/bitchord/bin/party-server"
@@ -41,13 +46,23 @@ if [ -d "$WORK/STAGE/opt/bitchord/lib/runtime" ]; then
     find "$WORK/STAGE/opt/bitchord/lib/runtime" -type f \( -path "*/bin/*" -o -name "jspawnhelper" -o -name "*.so*" \) -exec chmod 755 {} +
 fi
 
-cat > "$WORK/STAGE/usr/bin/bitchord" <<'EOF'
+cat > "$WORK/STAGE/usr/bin/bitchord" <<'WRAPPER'
 #!/bin/sh
+PROFILE_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/bitchord/jvm-profile.flags"
+DEFAULT_JVM_FLAGS="-Xms64m -Xmx768m -XX:+UseG1GC -XX:MaxGCPauseMillis=25 -Xshare:auto"
+JVM_PROFILE_FLAGS="$DEFAULT_JVM_FLAGS"
+if [ -f "$PROFILE_FILE" ]; then
+    CUSTOM_FLAGS="$(cat "$PROFILE_FILE" 2>/dev/null || true)"
+    if [ -n "$CUSTOM_FLAGS" ]; then
+        JVM_PROFILE_FLAGS="$CUSTOM_FLAGS"
+    fi
+fi
+export JAVA_TOOL_OPTIONS="$JVM_PROFILE_FLAGS ${JAVA_TOOL_OPTIONS:-}"
 if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
     export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
 fi
 exec /opt/bitchord/bin/BitChord "$@"
-EOF
+WRAPPER
 chmod 755 "$WORK/STAGE/usr/bin/bitchord"
 cp "$ROOT/desktopApp/packaging/linux/bitchord.desktop" "$WORK/STAGE/usr/share/applications/bitchord.desktop"
 chmod 644 "$WORK/STAGE/usr/share/applications/bitchord.desktop"

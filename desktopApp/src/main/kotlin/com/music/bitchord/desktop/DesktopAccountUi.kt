@@ -566,6 +566,7 @@ internal fun DesktopSignInDialog(
                         modifier = Modifier
                             .padding(horizontal = 20.dp, vertical = 8.dp)
                             .fillMaxWidth()
+                            .desktopTrackTextInput()
                             .heightIn(min = 72.dp, max = 130.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(DesktopInk.copy(alpha = 0.08f))

@@ -88,6 +88,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import com.music.bitchord.ui.LocalUiAnimationsActive
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -1715,14 +1716,19 @@ private fun Modifier.lyricParticles(
  */
 @Composable
 private fun LyricsSkeleton(modifier: Modifier = Modifier) {
-    val sweep = rememberInfiniteTransition(label = "lyricsSkeleton").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            tween(SKELETON_PERIOD_MS, easing = LinearEasing),
-        ),
-        label = "sweep",
-    )
+    val active = LocalUiAnimationsActive.current
+    val sweep = if (active) {
+        rememberInfiniteTransition(label = "lyricsSkeleton").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                tween(SKELETON_PERIOD_MS, easing = LinearEasing),
+            ),
+            label = "sweep",
+        )
+    } else {
+        null
+    }
     val ink = LocalPlayerSurfaceInk.current
     BoxWithConstraints(
         // No gutter of its own: the list this stands in for bleeds out to the
@@ -1739,16 +1745,19 @@ private fun LyricsSkeleton(modifier: Modifier = Modifier) {
             SKELETON_BLOCKS.forEach { rows ->
                 Column(verticalArrangement = Arrangement.spacedBy(SKELETON_LEADING)) {
                     rows.forEach { fraction ->
+                        val barModifier = Modifier
+                            .fillMaxWidth(fraction)
+                            .height(SKELETON_BAR)
+                            .clip(RoundedCornerShape(4.dp))
                         Box(
-                            Modifier
-                                .fillMaxWidth(fraction)
-                                .height(SKELETON_BAR)
-                                .clip(RoundedCornerShape(4.dp))
+                            if (sweep == null) {
+                                barModifier.drawBehind { drawRect(ink.copy(alpha = 0.14f)) }
+                            } else {
                                 // Read in the draw block, not the body: a
                                 // pageful of these would otherwise recompose on
                                 // every frame, and all any of them needs per
                                 // frame is a fresh gradient.
-                                .drawWithCache {
+                                barModifier.drawWithCache {
                                     val full = column.toPx()
                                     val band = full * 0.45f
                                     val startX = -band + sweep.value * (full + band * 2)
@@ -1762,7 +1771,8 @@ private fun LyricsSkeleton(modifier: Modifier = Modifier) {
                                         endX = startX + band,
                                     )
                                     onDrawBehind { drawRect(brush) }
-                                },
+                                }
+                            },
                         )
                     }
                 }

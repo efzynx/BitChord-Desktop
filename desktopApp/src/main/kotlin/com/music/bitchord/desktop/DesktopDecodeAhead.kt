@@ -14,6 +14,9 @@ internal interface DesktopSampleSource {
     /** How much of the array [readSamples] / [readIntSamples] returned is actually this block. */
     val sampleCount: Int
 
+    /** True when the underlying source aborted due to stream/network error rather than genuine EOF. */
+    val streamFailed: Boolean get() = false
+
     fun seek(micros: Long): Boolean
 
     fun close()
@@ -53,11 +56,15 @@ internal class DesktopDecodeAhead(
     private var queuedSamples = 0
     private var ended = false
     private var closed = false
+    @Volatile
+    private var sourceFailed = false
     private var pendingSeekUs: Long? = null
     /** Bumped by every seek, so a block decoded before it is never played after it. */
     private var generation = 0
     /** Whether a block has been handed out since the last seek; a wait before the first is a load. */
     private var started = false
+
+    val streamFailed: Boolean get() = sourceFailed || source.streamFailed
 
     /** How much of the array [readSamples] returned is actually this block. */
     var sampleCount: Int = 0
@@ -164,9 +171,11 @@ internal class DesktopDecodeAhead(
                 }
 
                 if (integerMode) {
+                    var failedThisRead = false
                     val decodedInt = try {
                         source.readIntSamples()?.copyOf(source.sampleCount)
                     } catch (failure: Exception) {
+                        failedThisRead = true
                         DesktopTrackLog.log("decode-ahead: decoder failed, ending the track: ${failure.message}")
                         null
                     }
@@ -174,6 +183,7 @@ internal class DesktopDecodeAhead(
                         if (decodingFor != generation) return@withLock
                         if (closed) return@withLock
                         if (decodedInt == null) {
+                            if (failedThisRead || source.streamFailed) sourceFailed = true
                             ended = true
                         } else if (decodedInt.isNotEmpty()) {
                             intQueue.addLast(decodedInt)
@@ -182,9 +192,11 @@ internal class DesktopDecodeAhead(
                         ready.signalAll()
                     }
                 } else {
+                    var failedThisRead = false
                     val decoded = try {
                         source.readSamples()?.copyOf(source.sampleCount)
                     } catch (failure: Exception) {
+                        failedThisRead = true
                         DesktopTrackLog.log("decode-ahead: decoder failed, ending the track: ${failure.message}")
                         null
                     }
@@ -198,6 +210,7 @@ internal class DesktopDecodeAhead(
                         // Linux's timing hides it. The block dies with the closed reader.
                         if (closed) return@withLock
                         if (decoded == null) {
+                            if (failedThisRead || source.streamFailed) sourceFailed = true
                             ended = true
                         } else if (decoded.isNotEmpty()) {
                             queue.addLast(decoded)

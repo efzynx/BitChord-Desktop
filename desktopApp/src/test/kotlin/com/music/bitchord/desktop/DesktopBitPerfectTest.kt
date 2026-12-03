@@ -7,6 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -221,5 +222,180 @@ class DesktopBitPerfectTest {
         } finally {
             DesktopDacVolume.onClosed()
         }
+    }
+
+    @Test
+    fun `DesktopDacVolume switches cleanly between Fixed 100pct and Hardware DAC control`() {
+        assertEquals(
+            0.0,
+            DesktopDacVolume.unityDbFor(DesktopHardwareVolumeSnapshot("PCM", -80.0, 0.0, -30.0)),
+            1e-6,
+        )
+        assertEquals(
+            0.0,
+            DesktopDacVolume.unityDbFor(DesktopHardwareVolumeSnapshot("PCM", -60.0, 6.0, -24.0)),
+            1e-6,
+        )
+        assertEquals(
+            -3.0,
+            DesktopDacVolume.unityDbFor(DesktopHardwareVolumeSnapshot("PCM", -80.0, -3.0, -30.0)),
+            1e-6,
+        )
+
+        val previousMode = DesktopBitPerfect.volumeMode.value
+        var hwDb = -32.0
+        var hwMuted = true
+        val reader = {
+            DesktopHardwareVolumeSnapshot("Master", minDb = -64.0, maxDb = 0.0, currentDb = hwDb, muted = hwMuted)
+        }
+        val setter: (Double, Boolean) -> Double? = { db, mute ->
+            hwDb = db
+            hwMuted = mute
+            db
+        }
+
+        try {
+            DesktopBitPerfect.setVolumeMode(DesktopBitPerfectVolumeMode.FIXED_FULL)
+            DesktopDacVolume.onOpened(
+                initial = reader(),
+                setter = setter,
+                infoReader = reader,
+                volumeMode = DesktopBitPerfectVolumeMode.FIXED_FULL,
+            )
+            assertNull(DesktopDacVolume.level.value)
+            val deadline1 = System.currentTimeMillis() + 500
+            while ((hwMuted || abs(hwDb) > 0.01) && System.currentTimeMillis() < deadline1) Thread.sleep(10)
+            assertEquals(0.0, hwDb, 1e-3)
+            assertFalse(hwMuted)
+
+            // Switch live to Hardware DAC control: slider unlocks and tracks current DAC dB.
+            hwDb = -16.0
+            DesktopBitPerfect.setVolumeMode(DesktopBitPerfectVolumeMode.HARDWARE_DAC)
+            val deadline2 = System.currentTimeMillis() + 500
+            while (DesktopDacVolume.level.value == null && System.currentTimeMillis() < deadline2) Thread.sleep(10)
+            val unlockedLevel = assertNotNull(DesktopDacVolume.level.value)
+            assertTrue(unlockedLevel in 0.70f..0.80f, "expected ~0.75 for -16 dB, got $unlockedLevel")
+
+            // Switch back live to Fixed 100%: slider locks again and DAC returns to 0 dB.
+            DesktopBitPerfect.setVolumeMode(DesktopBitPerfectVolumeMode.FIXED_FULL)
+            assertNull(DesktopDacVolume.level.value)
+            val deadline3 = System.currentTimeMillis() + 500
+            while (abs(hwDb) > 0.01 && System.currentTimeMillis() < deadline3) Thread.sleep(10)
+            assertEquals(0.0, hwDb, 1e-3)
+        } finally {
+            DesktopDacVolume.onClosed()
+            DesktopBitPerfect.setVolumeMode(previousMode)
+        }
+    }
+
+    @Test
+    fun `openAfterLinuxExclusiveHandoff skips wait when inactive and settles plus retries when releasing ALSA Direct`() {
+        val noHandoffSleeps = mutableListOf<Long>()
+        val immediate = openAfterLinuxExclusiveHandoff(
+            wasLinuxExclusive = false,
+            sleep = { noHandoffSleeps += it },
+        ) { index, isFinal ->
+            assertEquals(0, index)
+            assertTrue(isFinal)
+            "shared"
+        }
+        assertEquals("shared", immediate)
+        assertTrue(noHandoffSleeps.isEmpty())
+
+        val handoffSleeps = mutableListOf<Long>()
+        var attempts = 0
+        val recovered = openAfterLinuxExclusiveHandoff(
+            wasLinuxExclusive = true,
+            settleDelayMs = 180L,
+            retryDelayMs = 100L,
+            maxAttempts = 3,
+            sleep = { handoffSleeps += it },
+        ) { index, isFinal ->
+            attempts++
+            if (index < 2) {
+                assertFalse(isFinal)
+                error("mixer still settling")
+            }
+            assertTrue(isFinal)
+            "recovered"
+        }
+        assertEquals("recovered", recovered)
+        assertEquals(3, attempts)
+        assertEquals(listOf(180L, 100L, 100L), handoffSleeps)
+    }
+
+    @Test
+    fun `DesktopDacVolume restores pre-Bit-Perfect hardware level on close in HARDWARE_DAC mode`() {
+        var hwDb = -12.0
+        var hwMuted = false
+        val reader = {
+            DesktopHardwareVolumeSnapshot("PCM", minDb = -80.0, maxDb = 0.0, currentDb = hwDb, muted = hwMuted)
+        }
+        val setter: (Double, Boolean) -> Double? = { db, mute ->
+            hwDb = db
+            hwMuted = mute
+            db
+        }
+
+        try {
+            DesktopDacVolume.onOpened(
+                initial = reader(),
+                setter = setter,
+                infoReader = reader,
+                volumeMode = DesktopBitPerfectVolumeMode.HARDWARE_DAC,
+            )
+            DesktopDacVolume.set(0.25f)
+            val deadline = System.currentTimeMillis() + 500
+            while (hwDb > -20.0 && System.currentTimeMillis() < deadline) Thread.sleep(10)
+            assertTrue(hwDb < -20.0, "expected attenuated DAC volume before closing, got $hwDb")
+
+            // Closing Bit-Perfect before opening shared YT Music must restore initial DAC mixer level.
+            DesktopDacVolume.onClosed()
+            assertNull(DesktopDacVolume.level.value)
+            assertEquals(-12.0, hwDb, 1e-3)
+            assertFalse(hwMuted)
+        } finally {
+            DesktopDacVolume.onClosed()
+        }
+
+        assertEquals(1 to 0, DesktopLinuxAudio.parseAlsaCardAndDevice("DC04U [plughw:1,0]"))
+    }
+
+    @Test
+    fun `openSharedLineWithRetry releases busy prior hardware line before retrying`() {
+        var lineBusy = true
+        val sleeps = mutableListOf<Long>()
+        var attempts = 0
+        val result = openSharedLineWithRetry(
+            hasPreviousLine = { lineBusy },
+            releasePreviousLine = { lineBusy = false },
+            settleDelayMs = 40L,
+            sleep = { sleeps += it },
+        ) {
+            attempts++
+            if (lineBusy) error("line with format PCM_SIGNED 48000.0 Hz not supported")
+            "opened-shared"
+        }
+        assertEquals("opened-shared", result)
+        assertEquals(2, attempts)
+        assertFalse(lineBusy)
+        assertEquals(listOf(40L), sleeps)
+
+        // When no prior line is held, failure must surface directly without sleeping or retrying.
+        val noRetrySleeps = mutableListOf<Long>()
+        var noRetryAttempts = 0
+        val failed = runCatching {
+            openSharedLineWithRetry(
+                hasPreviousLine = { false },
+                releasePreviousLine = { error("must not release when nothing is held") },
+                sleep = { noRetrySleeps += it },
+            ) {
+                noRetryAttempts++
+                error("no audio device")
+            }
+        }
+        assertTrue(failed.isFailure)
+        assertEquals(1, noRetryAttempts)
+        assertTrue(noRetrySleeps.isEmpty())
     }
 }

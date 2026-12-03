@@ -18,10 +18,12 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -72,10 +74,23 @@ class DesktopPoTokenWebView private constructor(
     private val poTokenContinuations =
         Collections.synchronizedMap(HashMap<String, Continuation<String>>())
     private val requestCounter = AtomicLong()
+    private var idleDisposeJob: Job? = null
     private val exceptionHandler = CoroutineExceptionHandler { _, t ->
         onInitializationErrorCloseAndCancel(t)
     }
     private lateinit var expirationInstant: Instant
+
+    private fun scheduleIdleDispose() {
+        idleDisposeJob?.cancel()
+        idleDisposeJob = scope.launch {
+            delay(IDLE_DISPOSE_MS)
+            if (!closed && poTokenContinuations.isEmpty()) {
+                TrackLog.d(TAG, "Disposing idle PO-token WebView to free WebKit RAM")
+                isDead = true
+                close()
+            }
+        }
+    }
 
     /**
      * What the page calls. JavaFX holds bridge objects weakly, so this one is
@@ -226,6 +241,7 @@ class DesktopPoTokenWebView private constructor(
 
     private fun onMinterCreated() {
         TrackLog.d(TAG, "poToken minter created successfully, initialization complete")
+        scheduleIdleDispose()
         if (initResumed.compareAndSet(false, true)) {
             continuation.resume(this)
         }
@@ -235,6 +251,7 @@ class DesktopPoTokenWebView private constructor(
         if (isDead || closed) {
             throw PoTokenException("PoToken WebView is dead/closed — instance must be recreated")
         }
+        scheduleIdleDispose()
         val requestKey = "$identifier#${requestCounter.incrementAndGet()}"
         return try {
             withTimeout(GENERATE_TIMEOUT_MS) {
@@ -342,10 +359,16 @@ class DesktopPoTokenWebView private constructor(
     override fun close() {
         if (closed) return
         closed = true
+        idleDisposeJob?.cancel()
+        idleDisposeJob = null
         scope.cancel()
         runOnFx {
-            runCatching { if (::engine.isInitialized) engine.load("about:blank") }
-                .onFailure { TrackLog.w(TAG, "PO-token WebView teardown failed type=${it::class.simpleName ?: "unknown"}") }
+            runCatching {
+                if (::engine.isInitialized) {
+                    runCatching { (engine.executeScript("window") as? JSObject)?.removeMember(JS_INTERFACE) }
+                    engine.load("about:blank")
+                }
+            }.onFailure { TrackLog.w(TAG, "PO-token WebView teardown failed type=${it::class.simpleName ?: "unknown"}") }
         }
     }
 
@@ -360,6 +383,10 @@ class DesktopPoTokenWebView private constructor(
         private const val INIT_TIMEOUT_MS = 45_000L
 
         private const val GENERATE_TIMEOUT_MS = 15_000L
+
+        private const val IDLE_DISPOSE_MS = 5L * 60L * 1000L
+
+        private val fxStarted = AtomicBoolean(false)
 
         /** Whether JavaFX could be started in this process; checked once. */
         val available: Boolean by lazy { startFx() }
@@ -405,9 +432,17 @@ class DesktopPoTokenWebView private constructor(
             }
             Platform.setImplicitExit(false)
             started.await()
+            fxStarted.set(true)
             true
         }.onFailure { TrackLog.w(TAG, "JavaFX unavailable, no PoTokens on this desktop: ${it.message}") }
             .getOrDefault(false)
+
+        /** Shuts down JavaFX if it was started, so non-daemon FX threads never delay exit. */
+        fun shutdownFxIfStarted() {
+            if (fxStarted.compareAndSet(true, false)) {
+                runCatching { Platform.exit() }
+            }
+        }
 
         private fun runOnFx(block: () -> Unit) {
             if (Platform.isFxApplicationThread()) block() else Platform.runLater(block)

@@ -30,6 +30,7 @@ internal class DesktopOverlays {
     var songMenu by mutableStateOf(false)
     var downloadManager by mutableStateOf(false)
     var replay by mutableStateOf(false)
+    var replayYearStory by mutableStateOf<Int?>(null)
     var playlistDialog by mutableStateOf(false)
     var localPlaylistDialog by mutableStateOf(false)
     var rename by mutableStateOf(false)
@@ -79,6 +80,8 @@ internal enum class DesktopSettingsPage {
     CHOICE_AUDIO_QUALITY,
     CHOICE_DOWNLOAD_QUALITY,
     CHOICE_BIT_PERFECT,
+    CHOICE_REPLAY_GAIN,
+    CHOICE_JVM_PROFILE,
     CHOICE_AUTOMIX_PERFORMANCE,
     CHOICE_OUTPUT_PRECISION,
     CHOICE_REPEAT_MODE,

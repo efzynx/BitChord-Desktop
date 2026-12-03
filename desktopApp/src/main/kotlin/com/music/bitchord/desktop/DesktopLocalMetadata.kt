@@ -40,7 +40,18 @@ internal data class ProbedAudioMetadata(
     val codec: String? = null,
     val sampleRateHz: Int? = null,
     val bitDepth: Int? = null,
-)
+    val replayGainTrackDb: Float? = null,
+    val replayGainAlbumDb: Float? = null,
+    val replayGainTrackPeak: Float? = null,
+    val replayGainAlbumPeak: Float? = null,
+) {
+    fun replayGainInfo(): ReplayGainInfo? = ReplayGainInfo(
+        trackDb = replayGainTrackDb,
+        albumDb = replayGainAlbumDb,
+        trackPeak = replayGainTrackPeak,
+        albumPeak = replayGainAlbumPeak,
+    ).takeUnless { it.isEmpty }
+}
 
 internal data class ResolvedAudioQuality(
     val sourceQuality: String?,
@@ -72,7 +83,7 @@ internal object DesktopLocalMetadata {
 
     private const val MAX_ARTWORK_BYTES = 20 * 1024 * 1024
     private const val MIN_ARTWORK_BYTES = 64
-    private const val CACHE_VERSION = "v3"
+    private const val CACHE_VERSION = "v4"
 
     private val SIDECAR_BASE_NAMES = setOf("cover", "folder", "album", "front", "artwork", "albumart")
     private val SIDECAR_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
@@ -136,7 +147,7 @@ internal object DesktopLocalMetadata {
         val normalized = path.toAbsolutePath().normalize()
         val key = normalized.toString()
         val cache = cacheFor(cacheFile)
-        val cached = cache[key]
+        val cached = synchronized(lock) { cache[key] }
         if (cached != null && cached.mtimeSec == mtimeSec && cached.sizeBytes == sizeBytes) {
             val artPath = cached.metadata.artworkPath
             if (artPath == null || Files.isRegularFile(Path.of(artPath))) {
@@ -149,6 +160,19 @@ internal object DesktopLocalMetadata {
             cacheDirty = true
         }
         return fresh
+    }
+
+    fun replayGainForPath(path: Path): ReplayGainInfo? {
+        val normalized = path.toAbsolutePath().normalize()
+        if (!Files.isRegularFile(normalized)) return null
+        val attrs = runCatching {
+            Files.readAttributes(normalized, java.nio.file.attribute.BasicFileAttributes::class.java)
+        }.getOrNull() ?: return null
+        return probeCached(
+            path = normalized,
+            mtimeSec = attrs.lastModifiedTime().toInstant().epochSecond,
+            sizeBytes = attrs.size(),
+        ).replayGainInfo()
     }
 
     fun flushCache(cacheFile: Path = defaultCacheFile()) {
@@ -171,6 +195,10 @@ internal object DesktopLocalMetadata {
                     escapeField(entry.metadata.codec.orEmpty()),
                     entry.metadata.sampleRateHz?.toString().orEmpty(),
                     entry.metadata.bitDepth?.toString().orEmpty(),
+                    entry.metadata.replayGainTrackDb?.toString().orEmpty(),
+                    entry.metadata.replayGainAlbumDb?.toString().orEmpty(),
+                    entry.metadata.replayGainTrackPeak?.toString().orEmpty(),
+                    entry.metadata.replayGainAlbumPeak?.toString().orEmpty(),
                 ).joinToString("\t")
             }
         }
@@ -267,6 +295,18 @@ internal object DesktopLocalMetadata {
                 ?.replace(MULTI_ARTIST_SEMICOLON, ", ")
             val trackArtist = (firstTag(tags, "artist", "tpe1", "author", "performer") ?: albumArtist)
                 ?.replace(MULTI_ARTIST_SEMICOLON, ", ")
+            val rgTrackDb = DesktopReplayGain.parseGainDb(
+                firstTag(tags, "replaygain_track_gain", "txxx:replaygain_track_gain", "replaygain track gain"),
+            ) ?: DesktopReplayGain.parseR128GainDb(firstTag(tags, "r128_track_gain"))
+            val rgAlbumDb = DesktopReplayGain.parseGainDb(
+                firstTag(tags, "replaygain_album_gain", "txxx:replaygain_album_gain", "replaygain album gain"),
+            ) ?: DesktopReplayGain.parseR128GainDb(firstTag(tags, "r128_album_gain"))
+            val rgTrackPeak = DesktopReplayGain.parsePeak(
+                firstTag(tags, "replaygain_track_peak", "txxx:replaygain_track_peak", "replaygain track peak"),
+            )
+            val rgAlbumPeak = DesktopReplayGain.parsePeak(
+                firstTag(tags, "replaygain_album_peak", "txxx:replaygain_album_peak", "replaygain album peak"),
+            )
             return ProbedAudioMetadata(
                 title = firstTag(tags, "title", "tit2"),
                 artist = trackArtist,
@@ -278,6 +318,10 @@ internal object DesktopLocalMetadata {
                 codec = probedCodec,
                 sampleRateHz = probedSampleRateHz,
                 bitDepth = probedBitDepth,
+                replayGainTrackDb = rgTrackDb,
+                replayGainAlbumDb = rgAlbumDb,
+                replayGainTrackPeak = rgTrackPeak,
+                replayGainAlbumPeak = rgAlbumPeak,
             )
         } catch (_: Throwable) {
             return ProbedAudioMetadata()
@@ -467,7 +511,7 @@ internal object DesktopLocalMetadata {
     }
 
     private fun loadCache(cacheFile: Path): MutableMap<String, CachedEntry> {
-        val map = LinkedHashMap<String, CachedEntry>()
+        val map = ConcurrentHashMap<String, CachedEntry>()
         if (!Files.isRegularFile(cacheFile)) return map
         runCatching {
             Files.readAllLines(cacheFile, StandardCharsets.UTF_8).forEach { line ->
@@ -491,6 +535,10 @@ internal object DesktopLocalMetadata {
                         codec = unescapeField(cols[10]).takeIf(String::isNotBlank),
                         sampleRateHz = cols[11].toIntOrNull(),
                         bitDepth = cols[12].toIntOrNull(),
+                        replayGainTrackDb = cols.getOrNull(13)?.toFloatOrNull(),
+                        replayGainAlbumDb = cols.getOrNull(14)?.toFloatOrNull(),
+                        replayGainTrackPeak = cols.getOrNull(15)?.toFloatOrNull(),
+                        replayGainAlbumPeak = cols.getOrNull(16)?.toFloatOrNull(),
                     ),
                 )
             }

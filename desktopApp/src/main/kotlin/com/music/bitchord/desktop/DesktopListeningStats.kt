@@ -8,6 +8,9 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.util.Base64
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import java.util.prefs.Preferences
 
 /** One track's listening inside a month. */
@@ -41,6 +44,21 @@ enum class DesktopReplayPeriod(val chip: String) {
         ALL_TIME -> true
     }
 }
+
+/** One month's number-one track inside an annual Replay story. */
+data class DesktopMonthTop(
+    val month: YearMonth,
+    val song: DesktopReplayEntry,
+)
+
+/** Everything an annual Replay story needs across a calendar year. */
+data class DesktopReplayYearData(
+    val year: Int,
+    val summary: DesktopReplaySummary = DesktopReplaySummary(),
+    val monthTops: List<DesktopMonthTop> = emptyList(),
+    val dayMs: Map<LocalDate, Long> = emptyMap(),
+    val busiestDaySong: DesktopReplayEntry? = null,
+)
 
 data class DesktopReplaySummary(
     val period: DesktopReplayPeriod = DesktopReplayPeriod.ALL_TIME,
@@ -85,6 +103,20 @@ object DesktopListeningStats {
         encodeDefaults = true
     }
     private val lock = Any()
+    private const val FLUSH_DELAY_MS = 30_000L
+    private const val PLAY_COUNT_FLUSH_DELAY_MS = 1_000L
+    private var cachedBuckets: LinkedHashMap<String, Bucket>? = null
+    private var dirty = false
+    private var pendingFlush: ScheduledFuture<*>? = null
+    private val flushExecutor = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "BitChord-stats-io").apply { isDaemon = true }
+    }
+
+    init {
+        runCatching {
+            Runtime.getRuntime().addShutdownHook(Thread({ flush() }, "BitChord-stats-shutdown"))
+        }
+    }
 
     @kotlinx.serialization.Serializable
     data class BackupTrack(
@@ -102,7 +134,7 @@ object DesktopListeningStats {
     )
 
     fun exportBackupBuckets(): List<BackupBucket> = synchronized(lock) {
-        read().map { bucket ->
+        bucketsLocked().values.map { bucket ->
             BackupBucket(
                 month = bucket.month,
                 tracks = bucket.tracks.values.map { entry ->
@@ -119,7 +151,10 @@ object DesktopListeningStats {
     }
 
     fun importBackupBuckets(imported: List<BackupBucket>) = synchronized(lock) {
-        write(parseBackupBuckets(imported))
+        val next = parseBackupBuckets(imported).associateByTo(LinkedHashMap(), Bucket::month)
+        cachedBuckets = next
+        dirty = true
+        flushLocked()
     }
 
     internal fun parseBackupBuckets(imported: List<BackupBucket>): List<Bucket> =
@@ -228,7 +263,7 @@ object DesktopListeningStats {
         if (song.videoId.isBlank() || (playedMs <= 0L && !countsAsPlay)) return
         val at = Instant.now().atZone(ZoneId.systemDefault())
         synchronized(lock) {
-            val buckets = read().associateByTo(LinkedHashMap(), Bucket::month)
+            val buckets = bucketsLocked()
             val key = YearMonth.from(at).toString()
             val bucket = buckets.getOrPut(key) { Bucket(key) }
             val previous = bucket.tracks[song.videoId]
@@ -241,17 +276,106 @@ object DesktopListeningStats {
             bucket.hours[at.hour] += added
             val day = at.toLocalDate().toString()
             bucket.days[day] = (bucket.days[day] ?: 0L) + added
-            write(buckets.values.toList())
+            dirty = true
+            scheduleFlushLocked(if (countsAsPlay) PLAY_COUNT_FLUSH_DELAY_MS else FLUSH_DELAY_MS)
         }
     }
 
+    fun flush() = synchronized(lock) { flushLocked() }
+
+    fun flushAsync() {
+        runCatching { flushExecutor.execute(::flush) }
+    }
+
     fun summary(period: DesktopReplayPeriod = DesktopReplayPeriod.ALL_TIME): DesktopReplaySummary =
-        synchronized(lock) { summarise(read() + readAllPeerBuckets(), period, LocalDate.now()) }
+        synchronized(lock) { summarise(bucketsLocked().values.toList() + readAllPeerBuckets(), period, LocalDate.now()) }
+
+    fun year(year: Int): DesktopReplayYearData =
+        synchronized(lock) { yearFromBuckets(bucketsLocked().values.toList() + readAllPeerBuckets(), year) }
+
+    internal fun yearFromBuckets(buckets: List<Bucket>, year: Int): DesktopReplayYearData {
+        val today = LocalDate.of(year, 12, 31)
+        val summary = summarise(buckets, DesktopReplayPeriod.THIS_YEAR, today).copy(label = year.toString())
+        val yearBuckets = buckets.filter { it.month.startsWith("$year-") }
+
+        val monthTops = yearBuckets
+            .groupBy { it.month }
+            .entries
+            .mapNotNull { (monthKey, grouped) ->
+                val ym = runCatching { YearMonth.parse(monthKey) }.getOrNull() ?: return@mapNotNull null
+                val mergedTracks = grouped.flatMap { it.tracks.values }
+                    .groupBy { it.song.videoId }
+                    .map { (_, plays) ->
+                        DesktopReplayEntry(
+                            song = plays.map(DesktopReplayEntry::song).reduce { a, b -> mergeSong(a, b) },
+                            listenedMs = plays.sumOf(DesktopReplayEntry::listenedMs),
+                            plays = plays.sumOf(DesktopReplayEntry::plays),
+                        )
+                    }
+                val top = mergedTracks.maxByOrNull(DesktopReplayEntry::listenedMs) ?: return@mapNotNull null
+                DesktopMonthTop(month = ym, song = top)
+            }
+            .sortedBy { it.month }
+
+        val dayMs = LinkedHashMap<LocalDate, Long>()
+        yearBuckets.forEach { bucket ->
+            bucket.days.forEach { (dayStr, ms) ->
+                if (ms > 0L) {
+                    val date = runCatching { LocalDate.parse(dayStr) }.getOrNull()
+                    if (date != null && date.year == year) {
+                        dayMs[date] = (dayMs[date] ?: 0L) + ms
+                    }
+                }
+            }
+        }
+
+        val busiestMonthKey = summary.busiestDay?.take(7)
+        val busiestDaySong = busiestMonthKey?.let { key ->
+            monthTops.firstOrNull { it.month.toString() == key }?.song
+        } ?: summary.songs.firstOrNull()
+
+        return DesktopReplayYearData(
+            year = year,
+            summary = summary,
+            monthTops = monthTops,
+            dayMs = dayMs,
+            busiestDaySong = busiestDaySong,
+        )
+    }
 
     /** Everything recorded, thrown away. */
     fun clear() = synchronized(lock) {
+        pendingFlush?.cancel(false)
+        pendingFlush = null
+        cachedBuckets = LinkedHashMap()
+        dirty = false
         DesktopPreferenceChunks.write(preferences, KEY_BUCKETS, "")
         DesktopPreferenceChunks.write(preferences, KEY_ENTRIES, "")
+    }
+
+    private fun bucketsLocked(): LinkedHashMap<String, Bucket> {
+        cachedBuckets?.let { return it }
+        return read().associateByTo(LinkedHashMap(), Bucket::month).also { cachedBuckets = it }
+    }
+
+    private fun scheduleFlushLocked(delayMs: Long) {
+        val current = pendingFlush
+        if (delayMs <= PLAY_COUNT_FLUSH_DELAY_MS && current != null && !current.isDone) {
+            current.cancel(false)
+            pendingFlush = null
+        }
+        if (pendingFlush == null || pendingFlush?.isDone == true) {
+            pendingFlush = flushExecutor.schedule(::flush, delayMs, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    private fun flushLocked() {
+        pendingFlush?.cancel(false)
+        pendingFlush = null
+        if (!dirty) return
+        val buckets = cachedBuckets ?: return
+        write(buckets.values.toList())
+        dirty = false
     }
 
     /**

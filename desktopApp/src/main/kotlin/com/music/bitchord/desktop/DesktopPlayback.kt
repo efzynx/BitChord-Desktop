@@ -194,17 +194,27 @@ internal object DesktopStreamClient {
             }
         }
         DesktopTrackLog.log("  youtube: resolved '${song.title}' through InnerTubeX")
+        val headers = StreamResolver.mediaHeadersFor(url)
+        val isHls = DesktopHlsResolver.isHlsUrl(url)
+        val resolvedUrl = if (isHls) {
+            withContext(Dispatchers.IO) { DesktopHlsResolver.resolveAudio(url, headers) }
+        } else {
+            url
+        }
+        val isLive = isHls || StreamResolver.isLiveUrl(resolvedUrl)
         DesktopStream(
-            url = url,
+            url = resolvedUrl,
             format = DesktopStreamFormat(
-                codec = mimeOf(url),
+                codec = mimeOf(resolvedUrl) ?: if (isHls) "aac" else null,
                 kbps = NerdStats.pickedBitrateKbps(song.videoId),
+                container = if (isHls) "HLS" else null,
             ),
-            headers = StreamResolver.mediaHeadersFor(url),
+            headers = StreamResolver.mediaHeadersFor(resolvedUrl).ifEmpty { headers },
             sourceId = "youtube",
-            // Google's media servers answer 403 to a request for a whole file and 206 to one for
-            // a window of it, and FFmpeg's own HTTP client asks for the whole thing.
-            windowedReads = true,
+            transport = if (isHls) DesktopAddonStream.HLS else null,
+            // Google's progressive media servers require ranged HTTP 206 reads, whereas HLS
+            // playlists and live streams must go straight through FFmpeg's manifest demuxer.
+            windowedReads = !isLive,
         )
     }
 

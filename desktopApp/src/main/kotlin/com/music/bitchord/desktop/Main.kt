@@ -23,6 +23,10 @@ import bitchord.desktopapp.generated.resources.logo
 import java.awt.Dimension
 import java.awt.Rectangle
 import java.awt.Toolkit
+import java.awt.event.WindowEvent
+import java.awt.event.WindowFocusListener
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 import org.jetbrains.compose.resources.painterResource
@@ -35,6 +39,7 @@ fun main(args: Array<String> = emptyArray()) {
     if (!DesktopSingleInstance.acquireOrForward(args)) {
         exitProcess(0)
     }
+    DesktopJvmProfile.reconcileWindowsLauncherConfig()
     // Before any WebView exists, so the sign-in window can start over with an empty jar.
     DesktopWebCookies.install()
     DesktopWindowVisibility.install()
@@ -69,10 +74,11 @@ fun main(args: Array<String> = emptyArray()) {
             available = { DesktopPoTokenWebView.available },
         ).asTokenProvider(),
     )
-    // The public "apps open right now" count; see Presence.
-    DesktopPresence.install()
-    // Scheduled Google Drive automatic backups, running silently in the background when enabled.
-    DesktopDriveBackup.startScheduler()
+    // Apply persisted Skiko vsync / frame-pacing hints before AWT/Skiko initializes any surface.
+    DesktopDisplayPerformance.applyFramePacing(
+        enabled = DesktopAppearanceSettings.highPerformanceMode.value,
+        refreshRate = DesktopAppearanceSettings.performanceRefreshRate.value,
+    )
     desktopMain()
 }
 
@@ -102,11 +108,18 @@ private fun desktopMain() = application {
             DesktopMacFrame.updateCornerRadius(maximized)
         }
     }
+    // Defer non-critical background telemetry & backup scheduler until after the window opens.
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1_200L)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            DesktopPresence.install()
+            DesktopDriveBackup.startScheduler()
+        }
+    }
     Window(
         onCloseRequest = {
             if (DesktopWindowVisibility.onCloseRequest()) {
-                DesktopSingleInstance.release()
-                exitApplication()
+                DesktopAppLifecycle.quit()
             }
         },
         visible = visible,
@@ -121,11 +134,18 @@ private fun desktopMain() = application {
         // material is possible and the chosen one can be switched live — see [DesktopWindowBackdrop].
         transparent = DesktopWindowBackdrop.available,
         resizable = true,
+        onPreviewKeyEvent = DesktopKeyboardShortcuts::dispatchMain,
     ) {
         val composeWindow = window
         val openingSize = remember { state.size }
         LaunchedEffect(composeWindow) {
             DesktopWindowVisibility.attachWindow(composeWindow)
+            composeWindow.addWindowFocusListener(object : WindowFocusListener {
+                override fun windowGainedFocus(e: WindowEvent?) = Unit
+                override fun windowLostFocus(e: WindowEvent?) {
+                    DesktopKeyboardShortcuts.clearTransientState()
+                }
+            })
             // AWT's default is white, and it is what shows for the frame or two a moved or resized
             // window takes to repaint: a white band along its edges.
             // Not over a transparent window, whose clear background is what the material shows
@@ -190,8 +210,7 @@ private fun desktopMain() = application {
                 // process alive exactly as it did before.
                 close = {
                     if (DesktopWindowVisibility.onCloseRequest()) {
-                        DesktopSingleInstance.release()
-                        exitApplication()
+                        DesktopAppLifecycle.quit()
                     }
                 },
             )
@@ -203,6 +222,49 @@ private fun desktopMain() = application {
             BitChordDesktopApp()
         }
     }
+    DesktopMiniPlayerWindowHost()
+}
+
+/** Coordinates an immediate, clean shutdown from both window-close and system tray Quit. */
+internal object DesktopAppLifecycle {
+    private val quitting = AtomicBoolean(false)
+    @Volatile
+    private var cleanupHook: (() -> Unit)? = null
+
+    fun bindCleanup(block: () -> Unit) {
+        cleanupHook = block
+    }
+
+    fun unbindCleanup() {
+        cleanupHook = null
+    }
+
+    fun quit() {
+        if (!quitting.compareAndSet(false, true)) return
+        runCatching { DesktopMiniPlayer.close() }
+        runCatching { DesktopWindowVisibility.hide() }
+
+        // Failsafe in case a native FFmpeg read or HTTP shutdown hook hangs beyond the budget.
+        thread(isDaemon = true, name = "BitChord-Quit-Watchdog") {
+            try {
+                Thread.sleep(FORCE_EXIT_TIMEOUT_MS)
+            } catch (_: InterruptedException) {
+                return@thread
+            }
+            Runtime.getRuntime().halt(0)
+        }
+
+        thread(isDaemon = false, name = "BitChord-Quit") {
+            runCatching { DesktopSingleInstance.release() }
+            runCatching { cleanupHook?.invoke() }
+            runCatching { DesktopListeningStats.flush() }
+            runCatching { DesktopPersistence.flushPending() }
+            runCatching { DesktopPoTokenWebView.shutdownFxIfStarted() }
+            exitProcess(0)
+        }
+    }
+
+    private const val FORCE_EXIT_TIMEOUT_MS = 2_500L
 }
 
 private const val MIN_WINDOW_WIDTH_DP = 900.0

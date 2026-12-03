@@ -69,4 +69,21 @@ class DesktopArtworkCacheTest {
         cache.clear()
         assertEquals(0L, cache.heldBytes)
     }
+
+    @Test
+    fun scaledDimensionsDownsamplesOversizedArtworkAndPreservesSmallerImages() {
+        assertEquals(null, DesktopArtworkCache.scaledDimensions(160, 160, 160))
+        assertEquals(null, DesktopArtworkCache.scaledDimensions(120, 90, 160))
+        assertEquals(160 to 160, DesktopArtworkCache.scaledDimensions(3000, 3000, 160))
+        assertEquals(480 to 270, DesktopArtworkCache.scaledDimensions(1920, 1080, 480))
+        assertEquals(270 to 480, DesktopArtworkCache.scaledDimensions(1080, 1920, 480))
+    }
+
+    @Test
+    fun memoryCacheKeyIsolatesResizedVariantsFromFullSize() {
+        val localUri = "file:///music/cover.jpg"
+        assertEquals(localUri, DesktopArtworkCache.memoryCacheKey(localUri, null))
+        assertEquals("$localUri#px=160", DesktopArtworkCache.memoryCacheKey(localUri, 160))
+        assertEquals("$localUri#px=480", DesktopArtworkCache.memoryCacheKey(localUri, 480))
+    }
 }

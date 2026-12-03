@@ -90,16 +90,34 @@ for script_name in ("postinst", "prerm"):
     script_path.chmod(0o755)
 PY
 
-# Inject /usr/bin/bitchord wrapper if jpackage did not create one.
+# Strip hardcoded heap/GC options so /usr/bin/bitchord can apply the user's JVM profile.
+CFG_FILE="$WORK/pkg/opt/bitchord/lib/app/BitChord.cfg"
+if [ -f "$CFG_FILE" ]; then
+    grep -Ev '^java-options=(-Xms|-Xmx|-XX:\+UseG1GC|-XX:\+UseStringDeduplication|-XX:G1PeriodicGC|-XX:MaxGCPauseMillis|-XX:SoftRefLRUPolicyMSPerMB|-Xshare:)' "$CFG_FILE" > "${CFG_FILE}.tmp"
+    mv "${CFG_FILE}.tmp" "$CFG_FILE"
+fi
+
+# Install /usr/bin/bitchord launcher wrapper honoring ~/.local/share/bitchord/jvm-profile.flags and Wayland AWT sizing.
 mkdir -p "$WORK/pkg/usr/bin"
-if [ ! -e "$WORK/pkg/usr/bin/bitchord" ] && [ -e "$WORK/pkg/opt/bitchord/bin/BitChord" ]; then
-    cat > "$WORK/pkg/usr/bin/bitchord" <<'EOF'
+if [ -e "$WORK/pkg/opt/bitchord/bin/BitChord" ]; then
+    rm -f "$WORK/pkg/usr/bin/bitchord"
+    cat > "$WORK/pkg/usr/bin/bitchord" <<'WRAPPER'
 #!/bin/sh
+PROFILE_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/bitchord/jvm-profile.flags"
+DEFAULT_JVM_FLAGS="-Xms64m -Xmx768m -XX:+UseG1GC -XX:MaxGCPauseMillis=25 -Xshare:auto"
+JVM_PROFILE_FLAGS="$DEFAULT_JVM_FLAGS"
+if [ -f "$PROFILE_FILE" ]; then
+    CUSTOM_FLAGS="$(cat "$PROFILE_FILE" 2>/dev/null || true)"
+    if [ -n "$CUSTOM_FLAGS" ]; then
+        JVM_PROFILE_FLAGS="$CUSTOM_FLAGS"
+    fi
+fi
+export JAVA_TOOL_OPTIONS="$JVM_PROFILE_FLAGS ${JAVA_TOOL_OPTIONS:-}"
 if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
     export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
 fi
 exec /opt/bitchord/bin/BitChord "$@"
-EOF
+WRAPPER
     chmod 755 "$WORK/pkg/usr/bin/bitchord"
 fi
 

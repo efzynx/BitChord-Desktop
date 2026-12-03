@@ -222,9 +222,42 @@ internal fun DesktopBackupRestorePage(
                 )
                 DesktopGroupedDivider()
                 DesktopSettingsRow(
+                    icon = Icons.Rounded.Smartphone,
+                    title = DesktopStrings["d_export_mobile_backup", "Export for BitChord Mobile"],
+                    subtitle = DesktopStrings[
+                        "d_export_mobile_backup_subtitle",
+                        "Save Replay listening stats and compatible settings in BitChord Android's backup format",
+                    ],
+                    onClick = {
+                        fileError = null
+                        val target = DesktopBackup.chooseExportFile(DesktopBackup.suggestedMobileFilename())
+                            ?: return@DesktopSettingsRow
+                        scope.launch {
+                            DesktopBackup.exportMobileToFile(target).fold(
+                                onSuccess = { summary ->
+                                    fileStatus = DesktopStrings.format(
+                                        "d_export_mobile_backup_done",
+                                        summary.months,
+                                        summary.settingsCount,
+                                        target.name,
+                                        fallback = "Exported %1\$d months of Replay stats and %2\$d settings for Mobile to %3\$s",
+                                    )
+                                },
+                                onFailure = { err ->
+                                    fileError = err.message ?: "Export failed"
+                                },
+                            )
+                        }
+                    },
+                )
+                DesktopGroupedDivider()
+                DesktopSettingsRow(
                     icon = Icons.Rounded.Download,
                     title = DesktopStrings["d_import_backup", "Import backup from file"],
-                    subtitle = DesktopStrings["d_import_backup_subtitle", "Restore playlists, listening stats, and settings from a saved JSON backup"],
+                    subtitle = DesktopStrings[
+                        "d_import_backup_subtitle",
+                        "Restore from a Desktop or Mobile JSON backup (Mobile restores Replay stats and settings)",
+                    ],
                     onClick = {
                         fileError = null
                         val picked = DesktopBackup.chooseImportFile() ?: return@DesktopSettingsRow
@@ -258,12 +291,21 @@ internal fun DesktopBackupRestorePage(
                 scope.launch {
                     DesktopBackup.importFromFile(file).fold(
                         onSuccess = { summary ->
-                            fileStatus = DesktopStrings.format(
-                                "d_import_backup_done",
-                                summary.playlists,
-                                summary.months,
-                                fallback = "Restored %1\$d playlists and %2\$d months of listening history",
-                            )
+                            fileStatus = if (summary.fromMobile) {
+                                DesktopStrings.format(
+                                    "d_import_mobile_backup_done",
+                                    summary.months,
+                                    summary.settingsCount,
+                                    fallback = "Restored %1\$d months of Replay stats and %2\$d settings from BitChord Mobile",
+                                )
+                            } else {
+                                DesktopStrings.format(
+                                    "d_import_backup_done",
+                                    summary.playlists,
+                                    summary.months,
+                                    fallback = "Restored %1\$d playlists and %2\$d months of listening history",
+                                )
+                            }
                             onRestored()
                         },
                         onFailure = { err ->
@@ -744,6 +786,29 @@ internal fun DesktopGoogleDriveBackupPage(
                             res.fileName,
                             (res.sizeBytes / 1024L).coerceAtLeast(1L),
                             fallback = "Backed up to Google Drive (%1\$s · %2\$d KB)",
+                        )
+                    }
+                    BackupNoticeBanner(
+                        text = msg,
+                        isError = false,
+                        modifier = Modifier.padding(top = 14.dp),
+                    )
+                }
+                is DesktopDriveBackup.ActionResult.UpToDate -> {
+                    val stamp = if (res.lastBackupAtMs > 0L) formatTimestamp(res.lastBackupAtMs) else res.fileName
+                    val peerCount = DesktopListeningStats.peerDeviceCount()
+                    val msg = if (peerCount > 0) {
+                        DesktopStrings.format(
+                            "d_drive_backup_uptodate_synced",
+                            stamp,
+                            peerCount,
+                            fallback = "Already up to date — no changes since %1\$s · Synced Replay from %2\$d other devices",
+                        )
+                    } else {
+                        DesktopStrings.format(
+                            "d_drive_backup_uptodate",
+                            stamp,
+                            fallback = "Already up to date — no changes since %1\$s",
                         )
                     }
                     BackupNoticeBanner(

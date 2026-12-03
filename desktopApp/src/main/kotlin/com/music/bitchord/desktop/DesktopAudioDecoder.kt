@@ -106,7 +106,12 @@ internal class DesktopAudioDecoder : DesktopSampleSource {
 
     /** Live only while this decoder reads through windowed HTTP; see [open]. */
     private var rangeSource: DesktopRangeStream? = null
+    @Volatile
+    private var lastRangeFailed = false
     private var avio: AVIOContext? = null
+
+    override val streamFailed: Boolean
+        get() = lastRangeFailed || (rangeSource?.failed == true)
     private var readPacket: Read_packet_Pointer_BytePointer_int? = null
     private var seekPacket: Seek_Pointer_long_int? = null
 
@@ -164,6 +169,15 @@ internal class DesktopAudioDecoder : DesktopSampleSource {
         av_dict_set(options, "reconnect_on_network_error", "1", 0)
         av_dict_set(options, "reconnect_delay_max", "5", 0)
         av_dict_set(options, "rw_timeout", "15000000", 0)
+        if (transport.equals(DesktopAddonStream.HLS, ignoreCase = true)) {
+            // YouTube Live audio-only HLS variants (e.g. itag 233/234) serve raw ADTS AAC audio
+            // inside URLs ending with '/file/seg.ts'. FFmpeg 7's HLS demuxer enables extension_picky
+            // by default and rejects 'aac' content under a '.ts' filename unless overridden.
+            av_dict_set(options, "allowed_extensions", "ALL", 0)
+            av_dict_set(options, "extension_picky", "0", 0)
+            av_dict_set(options, "http_persistent", "1", 0)
+            av_dict_set(options, "live_start_index", "-3", 0)
+        }
 
         val opened = if (windowed) windowedContext(url, headers) else AVFormatContext(null)
         // The code matters.
@@ -583,6 +597,7 @@ internal class DesktopAudioDecoder : DesktopSampleSource {
         seekPacket?.deallocate()
         readPacket = null
         seekPacket = null
+        lastRangeFailed = lastRangeFailed || (rangeSource?.failed == true)
         rangeSource = null
     }
 

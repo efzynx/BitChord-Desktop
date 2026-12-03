@@ -12,16 +12,22 @@ internal object DesktopTrackLog {
 
     private val clock = DateTimeFormatter.ofPattern("HH:mm:ss")
 
-    /** `$XDG_STATE_HOME/bitchord/desktop.log`, or the usual default under $HOME. */
+    /** `%LOCALAPPDATA%\bitchord\desktop.log` on Windows; `$XDG_STATE_HOME/bitchord/desktop.log` elsewhere. */
     private val file: Path? by lazy {
         runCatching {
-            val state = System.getenv("XDG_STATE_HOME")?.takeIf { it.isNotBlank() }
-                ?: "${System.getProperty("user.home")}/.local/state"
-            val directory = Path.of(state, "bitchord")
+            val directory = if (DesktopPlatform.isWindows) {
+                DesktopLocalMetadata.defaultDataDirectory()
+            } else {
+                val state = System.getenv("XDG_STATE_HOME")?.takeIf { it.isNotBlank() }
+                    ?: "${System.getProperty("user.home")}/.local/state"
+                Path.of(state, "bitchord")
+            }
             Files.createDirectories(directory)
             directory.resolve("desktop.log")
         }.getOrNull()
     }
+
+    internal fun logFilePath(): Path? = file
 
     fun log(line: String) {
         val safe = TrackLog.redact(line)

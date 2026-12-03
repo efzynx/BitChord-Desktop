@@ -526,6 +526,13 @@ object StreamResolver {
                 TrackLog.w(TAG, "InnerTubeX failed for $videoId: ${e.javaClass.simpleName}: ${e.message}")
                 return null
             } ?: return null
+            // A live broadcast's adaptive chunk URL is a short-lived window that often fails
+            // fixed byte-range probing; hand it back straight away so [resolveUncached] switches
+            // to the live HLS playlist without burning attempts on the remaining clients.
+            if (isLiveUrl(found.url)) {
+                TrackLog.d(TAG, "InnerTubeX returned a live broadcast URL for $videoId via ${found.profileId}")
+                return Stream(found.url, found.kbps, found.mimeType, found.loudnessDb)
+            }
             val verdict = timed("$videoId InnerTubeX ${found.profileId} probe") { probe(found.url) }
             if (verdict == Probe.OK) {
                 TrackLog.d(TAG, "resolved $videoId via InnerTubeX ${found.profileId} @ ${found.kbps}kbps")
@@ -954,8 +961,11 @@ object StreamResolver {
      * Called from the playback path — see
      * [ChunkedDataSource][com.music.bitchord.playback.ChunkedDataSource].
      */
-    fun onPlaybackRefused(url: String, responseCode: Int) {
-        if (responseCode !in REFUSAL_CODES) return
+    /**
+     * Evicts [url] from [recent] and benches its InnerTubeX client for this track
+     * when playback could not open or decode it.
+     */
+    fun invalidate(url: String) {
         // Only googlevideo's URLs say anything about the client that minted
         // them. A module's stream URL answering 404 is that server's business,
         // and must not bench a YouTube client.
@@ -966,6 +976,11 @@ object StreamResolver {
             ?: recent.entries.firstOrNull { it.value.url == url }?.key
             ?: return
         recent.remove(videoId)
+    }
+
+    fun onPlaybackRefused(url: String, responseCode: Int) {
+        if (responseCode !in REFUSAL_CODES) return
+        invalidate(url)
     }
 
     // ---- Failsafe -----------------------------------------------------------
@@ -1161,6 +1176,16 @@ object StreamResolver {
                 "https://www.youtube.com/watch?v=$videoId",
             )
             extractor.fetchPage()
+            val live = extractor.streamType == StreamType.LIVE_STREAM ||
+                extractor.streamType == StreamType.AUDIO_LIVE_STREAM
+            if (live && !extractor.hlsUrl.isNullOrBlank()) {
+                TrackLog.d(TAG, "live stream $videoId served from its HLS playlist")
+                return@withContext Stream(
+                    url = extractor.hlsUrl,
+                    kbps = 0,
+                    mimeType = "application/x-mpegURL",
+                )
+            }
             val candidates = extractor.audioStreams
                 // Progressive only — DASH/HLS entries carry a manifest, not a URL.
                 .filter {
