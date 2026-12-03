@@ -16,6 +16,9 @@ import kotlin.math.sin
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -118,6 +121,66 @@ class DesktopAutomixTest {
         assertTrue(second.isAnalysed(id), "the analysis did not survive")
         assertEquals(measured.bpm, second.analysisFor(id).bpm, 0.001)
         second.release()
+    }
+
+    @Test
+    fun `lite mode analyses tracks with DSP only and skips AI beat windows`() = runBlocking {
+        DesktopAnalysisRuntime.ensureStarted()
+        if (!DesktopAnalysisRuntime.available) return@runBlocking
+
+        val seconds = 100.0
+        val file = clickTrackFile(120.0, seconds)
+        val id = "lite-probe-${file.name}"
+        val analyzer = DesktopTrackAnalyzer(performance = { DesktopAutomixPerformanceMode.LITE })
+        analyzer.request(Song(id, id, "Artist", null), DesktopStream(url = file.absolutePath), seconds)
+        repeat(600) {
+            if (analyzer.isAnalysed(id)) return@repeat
+            kotlinx.coroutines.delay(50)
+        }
+        val measured = analyzer.analysisFor(id)
+        analyzer.release()
+
+        assertTrue(measured.isUsable, "lite analysis should still be usable: ${measured.status}")
+        assertTrue(measured.bpm in 115.0..125.0, "expected ~120 bpm, got ${measured.bpm}")
+        assertNull(measured.headBeats, "lite mode must not run AI head beat grid")
+        assertNull(measured.tailBeats, "lite mode must not run AI tail beat grid")
+    }
+
+    @Test
+    fun `long track AI mode populates separate head and tail beat windows`() = runBlocking {
+        DesktopAnalysisRuntime.ensureStarted()
+        if (!DesktopAnalysisRuntime.available) return@runBlocking
+
+        val seconds = 100.0
+        val file = clickTrackFile(120.0, seconds)
+        val id = "headtail-probe-${file.name}"
+        val analyzer = DesktopTrackAnalyzer(performance = { DesktopAutomixPerformanceMode.BALANCED })
+        analyzer.request(Song(id, id, "Artist", null), DesktopStream(url = file.absolutePath), seconds)
+        repeat(600) {
+            if (analyzer.isAnalysed(id)) return@repeat
+            kotlinx.coroutines.delay(100)
+        }
+        val measured = analyzer.analysisFor(id)
+        analyzer.release()
+
+        assertTrue(measured.isUsable, "head/tail AI analysis failed")
+        assertTrue(measured.bpm > 0.0)
+        assertNotNull(measured.headBeats, "expected head beat window on long track")
+        assertNotNull(measured.tailBeats, "expected tail beat window on long track")
+        assertTrue(measured.tailBeats!!.beats.any { it >= 50.0 }, "tail beats should be offset into end of track")
+    }
+
+    @Test
+    fun `DesktopAutomixPerformanceMode parses stored modes and caps threads on low-core CPUs`() {
+        assertEquals(DesktopAutomixPerformanceMode.LITE, DesktopAutomixPerformanceMode.stored("lite"))
+        assertEquals(DesktopAutomixPerformanceMode.BALANCED, DesktopAutomixPerformanceMode.stored("unknown"))
+        assertFalse(DesktopAutomixPerformanceMode.LITE.usesAiModel)
+        assertEquals(0, DesktopAutomixPerformanceMode.LITE.effectiveThreads(cpuCount = 8))
+        assertEquals(1, DesktopAutomixPerformanceMode.BALANCED.effectiveThreads(cpuCount = 2))
+        assertEquals(2, DesktopAutomixPerformanceMode.BALANCED.effectiveThreads(cpuCount = 8))
+        assertTrue(DesktopAutomixPerformanceMode.EFFICIENT.chunkPauseMs > 0L)
+        assertTrue(DesktopAutomixPerformanceMode.BALANCED.chunkPauseMs > 0L)
+        assertEquals(0L, DesktopAutomixPerformanceMode.PERFORMANCE.chunkPauseMs)
     }
 
     private suspend fun analyse(

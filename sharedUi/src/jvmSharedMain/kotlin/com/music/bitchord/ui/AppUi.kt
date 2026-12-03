@@ -1,6 +1,7 @@
 package com.music.bitchord.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.music.bitchord.data.canvas.CanvasArtwork
 import com.music.bitchord.data.settings.LibrarySort
@@ -61,3 +62,6 @@ object AppUi {
  * refresh nobody asked for — so the desktop switches it off.
  */
 val LocalPullToRefreshEnabled = staticCompositionLocalOf { true }
+
+/** Whether infinite UI animations (shimmer, skeleton sweeps, badge pulses) should run. */
+val LocalUiAnimationsActive = compositionLocalOf { true }

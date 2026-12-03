@@ -600,7 +600,8 @@ private fun CompareSpectrumContent(
                             cursorBrush = SolidColor(DesktopAccent),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .focusRequester(searchFocusRequester),
+                                .focusRequester(searchFocusRequester)
+                                .desktopTrackTextInput(),
                         )
                     }
                     if (searchQuery.isNotEmpty()) {

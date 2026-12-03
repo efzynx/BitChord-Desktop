@@ -79,7 +79,7 @@ class Presence(
     fun closeBlocking() {
         if (!enabled) return
         open.value = false
-        if (announced) send(open = false, timeoutSec = 2)
+        if (announced) send(open = false, timeoutSec = 1)
     }
 
     private fun nextDelayMs(): Long {

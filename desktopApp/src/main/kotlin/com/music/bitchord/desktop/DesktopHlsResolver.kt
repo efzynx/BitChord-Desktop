@@ -47,6 +47,71 @@ internal object DesktopHlsResolver {
         return resolved
     }
 
+    /**
+     * Resolves an audio/live HLS master playlist into either its dedicated audio-only rendition
+     * (`#EXT-X-MEDIA:TYPE=AUDIO`) or the lightest bandwidth audio-carrying variant so live playback
+     * never wastes bandwidth downloading 1080p video segments.
+     */
+    fun resolveAudio(url: String, headers: Map<String, String> = emptyMap()): String {
+        if (!isHlsUrl(url)) return url
+        val playlistText = fetchText(url, headers) ?: return url
+        if (!playlistText.contains("#EXT-X-STREAM-INF") && !playlistText.contains("#EXT-X-MEDIA:TYPE=AUDIO")) {
+            return url
+        }
+        return parseAudioVariant(url, playlistText) ?: url
+    }
+
+    internal fun isHlsUrl(url: String): Boolean {
+        val lower = url.lowercase()
+        return lower.contains(".m3u8") ||
+            lower.contains("/hls_playlist") ||
+            lower.contains("mime=application%2fx-mpegurl") ||
+            lower.contains("mime=application/x-mpegurl")
+    }
+
+    internal fun parseAudioVariant(masterUrl: String, playlistText: String): String? {
+        val lines = playlistText.lines()
+        val mediaAudio = ArrayList<Triple<Boolean, Boolean, String>>()
+        for (line in lines) {
+            val trimmed = line.trim()
+            if (trimmed.startsWith("#EXT-X-MEDIA:") && trimmed.contains("TYPE=AUDIO", ignoreCase = true)) {
+                val uri = Regex("""URI="([^"]+)"""").find(trimmed)?.groupValues?.getOrNull(1)
+                    ?.takeIf { it.isNotBlank() } ?: continue
+                val isDefault = trimmed.contains("DEFAULT=YES", ignoreCase = true)
+                val isAuto = trimmed.contains("AUTOSELECT=YES", ignoreCase = true)
+                mediaAudio.add(Triple(isDefault, isAuto, resolveAbsoluteUri(masterUrl, uri)))
+            }
+        }
+        if (mediaAudio.isNotEmpty()) {
+            return mediaAudio.firstOrNull { it.first }?.third
+                ?: mediaAudio.firstOrNull { it.second }?.third
+                ?: mediaAudio.first().third
+        }
+
+        val variants = ArrayList<Triple<Int, String, String>>()
+        var currentInf: String? = null
+        for (line in lines) {
+            val trimmed = line.trim()
+            if (trimmed.startsWith("#EXT-X-STREAM-INF:")) {
+                currentInf = trimmed
+            } else if (currentInf != null && trimmed.isNotEmpty() && !trimmed.startsWith("#")) {
+                val bandwidth = Regex("""BANDWIDTH=(\d+)""").find(currentInf)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                    ?: Int.MAX_VALUE
+                val codecs = Regex("""CODECS="([^"]+)"""").find(currentInf)?.groupValues?.getOrNull(1)?.lowercase()
+                    .orEmpty()
+                variants.add(Triple(bandwidth, codecs, resolveAbsoluteUri(masterUrl, trimmed)))
+                currentInf = null
+            }
+        }
+        if (variants.isEmpty()) return null
+
+        val withAudio = variants.filter { (_, codecs, _) ->
+            codecs.isBlank() || "mp4a" in codecs || "opus" in codecs || "aac" in codecs || "ac-3" in codecs || "ec-3" in codecs
+        }.ifEmpty { variants }
+
+        return withAudio.minByOrNull { it.first }?.third
+    }
+
     private data class Variant(
         val codecs: String,
         val width: Int,
@@ -70,22 +135,7 @@ internal object DesktopHlsResolver {
                 val width = resMatch?.groupValues?.get(1)?.toIntOrNull() ?: 0
                 val height = resMatch?.groupValues?.get(2)?.toIntOrNull() ?: 0
 
-                val absoluteUri = when {
-                    trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
-                    trimmed.startsWith("/") -> {
-                        val origin = masterUrl.substringBefore('/', "https://").let { proto ->
-                            val withoutProto = masterUrl.substringAfter("://")
-                            val host = withoutProto.substringBefore('/')
-                            "${masterUrl.substringBefore("://")}://$host"
-                        }
-                        "$origin$trimmed"
-                    }
-                    else -> {
-                        val base = masterUrl.substringBeforeLast('/')
-                        "$base/$trimmed"
-                    }
-                }
-                variants.add(Variant(codecs, width, height, absoluteUri))
+                variants.add(Variant(codecs, width, height, resolveAbsoluteUri(masterUrl, trimmed)))
                 currentInf = null
             }
         }
@@ -106,12 +156,27 @@ internal object DesktopHlsResolver {
         return best.uri
     }
 
-    private fun fetchText(url: String): String? = runCatching {
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", USER_AGENT)
-            .build()
-        Http.client.newCall(req).execute().use { resp ->
+    private fun resolveAbsoluteUri(masterUrl: String, relativeOrAbsolute: String): String = when {
+        relativeOrAbsolute.startsWith("http://") || relativeOrAbsolute.startsWith("https://") -> relativeOrAbsolute
+        relativeOrAbsolute.startsWith("/") -> {
+            val scheme = masterUrl.substringBefore("://", "https")
+            val host = masterUrl.substringAfter("://").substringBefore('/')
+            "$scheme://$host$relativeOrAbsolute"
+        }
+        else -> "${masterUrl.substringBeforeLast('/')}/$relativeOrAbsolute"
+    }
+
+    private fun fetchText(url: String, headers: Map<String, String> = emptyMap()): String? = runCatching {
+        val builder = Request.Builder().url(url)
+        if (headers.isEmpty()) {
+            builder.header("User-Agent", USER_AGENT)
+        } else {
+            headers.forEach { (k, v) -> builder.header(k, v) }
+            if (!headers.keys.any { it.equals("User-Agent", ignoreCase = true) }) {
+                builder.header("User-Agent", USER_AGENT)
+            }
+        }
+        Http.client.newCall(builder.build()).execute().use { resp ->
             if (resp.isSuccessful) resp.body.string() else null
         }
     }.getOrNull()

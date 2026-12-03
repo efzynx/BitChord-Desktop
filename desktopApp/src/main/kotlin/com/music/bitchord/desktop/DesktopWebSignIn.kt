@@ -7,6 +7,8 @@ import java.nio.file.Path
 import javafx.application.Platform
 import javafx.concurrent.Worker
 import javafx.geometry.Insets
+import javafx.geometry.Pos
+import javafx.scene.Cursor
 import javafx.scene.Scene
 import javafx.scene.control.Button
 import javafx.scene.control.Label
@@ -92,18 +94,75 @@ internal object DesktopWebSignIn {
         private val root = BorderPane()
         private val confirm = Button("Use this profile")
         // The page's host, since the window has no address bar to show it.
-        private val where = Label().apply { style = "-fx-text-fill: #aaaaaa;" }
+        private val where = Label().apply {
+            style = "-fx-text-fill: #B4B7C2; -fx-font-size: 12px; -fx-padding: 0 6 0 0;"
+        }
         private var view: WebView? = null
         private var storage: Path? = null
         private var done = false
 
         init {
             stage.title = service.title
-            val startOver = Button("Start over").apply { setOnAction { load() } }
-            val bar = HBox(8.0, startOver, Region().also { HBox.setHgrow(it, Priority.ALWAYS) }, where)
-            bar.padding = Insets(8.0)
+            val startOver = Button("Start over").apply {
+                cursor = Cursor.HAND
+                val idleStyle = buttonStyle(
+                    bg = "#272732",
+                    fg = "#F2F2F7",
+                    border = "#3E3E4D",
+                    bold = false,
+                    horizontalPad = 14,
+                )
+                val hoverStyle = buttonStyle(
+                    bg = "#343442",
+                    fg = "#FFFFFF",
+                    border = "#555568",
+                    bold = false,
+                    horizontalPad = 14,
+                )
+                style = idleStyle
+                hoverProperty().addListener { _, _, hovered ->
+                    style = if (hovered) hoverStyle else idleStyle
+                }
+                setOnAction { load() }
+            }
+            val bar = HBox(10.0, startOver, Region().also { HBox.setHgrow(it, Priority.ALWAYS) }, where).apply {
+                alignment = Pos.CENTER_LEFT
+                padding = Insets(10.0, 12.0, 10.0, 12.0)
+                style = "-fx-background-color: #16161C; -fx-border-color: #2C2C36; -fx-border-width: 1 0 0 0;"
+            }
             if (service == Service.YOUTUBE_MUSIC) {
                 confirm.isDefaultButton = true
+                fun refreshConfirmStyle() {
+                    val disabled = confirm.isDisable
+                    val hovered = confirm.isHover
+                    confirm.cursor = if (disabled) Cursor.DEFAULT else Cursor.HAND
+                    confirm.style = when {
+                        disabled -> buttonStyle(
+                            bg = "#252530",
+                            fg = "#9EA2B0",
+                            border = "#3B3B48",
+                            bold = true,
+                            horizontalPad = 16,
+                        )
+                        hovered -> buttonStyle(
+                            bg = "#FF4769",
+                            fg = "#FFFFFF",
+                            border = "#FF708B",
+                            bold = true,
+                            horizontalPad = 16,
+                        )
+                        else -> buttonStyle(
+                            bg = "#FF2D55",
+                            fg = "#FFFFFF",
+                            border = "#FF5575",
+                            bold = true,
+                            horizontalPad = 16,
+                        )
+                    }
+                }
+                confirm.disabledProperty().addListener { _, _, _ -> refreshConfirmStyle() }
+                confirm.hoverProperty().addListener { _, _, _ -> refreshConfirmStyle() }
+                refreshConfirmStyle()
                 confirm.setOnAction { youtubeSession()?.let { complete(Result.success(it)) } }
                 bar.children += confirm
             }
@@ -164,6 +223,24 @@ internal object DesktopWebSignIn {
         }
 
         private fun hostOf(url: String): String = runCatching { URI(url).host }.getOrNull().orEmpty()
+
+        private fun buttonStyle(
+            bg: String,
+            fg: String,
+            border: String,
+            bold: Boolean,
+            horizontalPad: Int,
+        ): String =
+            "-fx-opacity: 1.0; " +
+                "-fx-background-color: $bg; " +
+                "-fx-text-fill: $fg; " +
+                "-fx-border-color: $border; " +
+                "-fx-border-width: 1; " +
+                "-fx-border-radius: 8; " +
+                "-fx-background-radius: 8; " +
+                "-fx-font-size: 12.5px; " +
+                "-fx-font-weight: ${if (bold) "700" else "600"}; " +
+                "-fx-padding: 7 $horizontalPad 7 $horizontalPad;"
 
         /** Stops the current page and deletes its storage. */
         private fun discard() {

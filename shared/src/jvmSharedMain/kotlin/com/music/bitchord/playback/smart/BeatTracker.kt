@@ -58,6 +58,8 @@ class BeatTracker(
     private val modelPath: () -> String,
     /** How many threads inference may use; the beat and downbeat pass is the expensive one. */
     private val inferenceThreads: () -> Int,
+    /** Optional yield delay between 30 s ONNX chunks so audio threads keep CPU headroom. */
+    private val chunkPauseMs: () -> Long = { 0L },
 ) {
 
     /** A tracked grid on the analysed audio's own timeline, in seconds. */
@@ -106,6 +108,8 @@ class BeatTracker(
     private fun open(path: String, threads: Int, level: OrtSession.SessionOptions.OptLevel): OrtSession {
         val options = OrtSession.SessionOptions().apply {
             setIntraOpNumThreads(threads)
+            setInterOpNumThreads(1)
+            runCatching { addConfigEntry("session.intra_op.allow_spinning", "0") }
             setOptimizationLevel(level)
             // ORT's arena allocator keeps every block it has ever needed, which for this
             // graph is tens of megabytes of native heap retained for the life of the
@@ -190,6 +194,7 @@ class BeatTracker(
 
         var start = 0
         while (start < spectrogram.frames) {
+            if (Thread.currentThread().isInterrupted) return false
             val length = min(CHUNK_FRAMES, spectrogram.frames - start)
             // A chunk shorter than the border padding carries no usable centre.
             if (length <= 2 * BORDER_FRAMES && start > 0) break
@@ -215,6 +220,15 @@ class BeatTracker(
 
             if (start + length >= spectrogram.frames) break
             start += stride
+            val pauseMs = chunkPauseMs().coerceAtLeast(0L)
+            if (pauseMs > 0L) {
+                try {
+                    Thread.sleep(pauseMs)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return false
+                }
+            }
         }
         true
     }.onFailure { AnalysisLog.warn("Beat inference failed", it) }.getOrDefault(false)

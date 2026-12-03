@@ -232,4 +232,137 @@ class DesktopReplayTest {
         assertEquals("Arijit Singh", DesktopListeningStats.primaryArtist("Arijit Singh, Shreya Ghoshal"))
         assertEquals("Badshah", DesktopListeningStats.primaryArtist("Badshah feat. Aastha Gill"))
     }
+
+    @Test
+    fun `annual year data aggregates month tops, daily totals, and busiest day song`() {
+        val yearData = DesktopListeningStats.yearFromBuckets(history, 2026)
+        assertEquals(2026, yearData.year)
+        assertEquals(30L, yearData.summary.minutes)
+        assertEquals(2, yearData.monthTops.size)
+        assertEquals(listOf("Kesariya", "Shayar"), yearData.monthTops.map { it.song.song.title })
+        assertEquals(1_200_000L, yearData.dayMs[LocalDate.of(2026, 3, 2)])
+        assertEquals(600_000L, yearData.dayMs[LocalDate.of(2026, 9, 10)])
+        assertEquals("Kesariya", yearData.busiestDaySong?.song?.title)
+    }
+
+    @Test
+    fun `replay year badge follows December and early January visibility window`() {
+        val yearData = DesktopListeningStats.yearFromBuckets(history, 2026)
+        assertEquals(2026, DesktopReplayYear.yearShown(LocalDate.of(2026, 12, 1)))
+        assertEquals(2025, DesktopReplayYear.yearShown(LocalDate.of(2026, 1, 10)))
+        assertNull(DesktopReplayYear.yearShown(LocalDate.of(2026, 11, 30)))
+        assertNull(DesktopReplayYear.yearShown(LocalDate.of(2026, 6, 15)))
+
+        val decBadge = DesktopReplayYear.badgeFor(yearData, today = LocalDate.of(2026, 12, 1)) {}
+        assertEquals(2026, decBadge?.year)
+        assertNull(DesktopReplayYear.badgeFor(DesktopReplayYearData(2026), today = LocalDate.of(2026, 12, 1)) {})
+    }
+
+    @Test
+    fun `listening personality classifies night, morning, evening, daytime, and balanced listeners`() {
+        fun hours(vararg active: Pair<Int, Long>): List<Long> = MutableList(24) { 0L }.apply {
+            active.forEach { (h, ms) -> this[h] = ms }
+        }
+        assertEquals(DesktopListeningPersonality.NIGHT_OWL, DesktopReplayYear.personalityOf(hours(23 to 100L), 100L))
+        assertEquals(DesktopListeningPersonality.EARLY_RISER, DesktopReplayYear.personalityOf(hours(8 to 100L), 100L))
+        assertEquals(DesktopListeningPersonality.GOLDEN_HOUR, DesktopReplayYear.personalityOf(hours(19 to 100L), 100L))
+        assertEquals(DesktopListeningPersonality.DAYTIME_DRIFTER, DesktopReplayYear.personalityOf(hours(14 to 100L), 100L))
+        assertEquals(
+            DesktopListeningPersonality.AROUND_THE_CLOCK,
+            DesktopReplayYear.personalityOf(hours(8 to 30L, 14 to 30L, 19 to 25L, 23 to 15L), 100L),
+        )
+    }
+
+    @Test
+    fun `replay poster scales SVG brand logo mark up to fill header slot next to wordmark`() {
+        val baseDir = if (java.io.File("src/main/composeResources/drawable/logo_mark.svg").exists()) {
+            java.io.File("src/main/composeResources")
+        } else {
+            java.io.File("desktopApp/src/main/composeResources")
+        }
+        val svgBytes = java.io.File(baseDir, "drawable/logo_mark.svg").readBytes()
+        val fontMgr = org.jetbrains.skia.FontMgr.default
+        val heavy = fontMgr.makeFromData(org.jetbrains.skia.Data.makeFromBytes(java.io.File(baseDir, "font/sf_pro_display_heavy.otf").readBytes()))!!
+        val bold = fontMgr.makeFromData(org.jetbrains.skia.Data.makeFromBytes(java.io.File(baseDir, "font/sf_pro_display_bold.otf").readBytes()))!!
+        val regular = fontMgr.makeFromData(org.jetbrains.skia.Data.makeFromBytes(java.io.File(baseDir, "font/sf_pro_display_regular.otf").readBytes()))!!
+        val fonts = DesktopReplayPoster.Fonts(heavy, bold, regular)
+
+        val summary = DesktopListeningStats.summarise(history, DesktopReplayPeriod.ALL_TIME, today)
+        val rendered = DesktopReplayPoster.renderOnSkia(
+            summary = summary,
+            holder = "Efzyn",
+            memberSince = "11/26",
+            fonts = fonts,
+            logoSvgBytes = svgBytes,
+        )
+        val image = javax.imageio.ImageIO.read(java.io.ByteArrayInputStream(rendered.pngBytes))
+        // Find horizontal columns in header band that contain bright logo/text pixels,
+        // and isolate the first contiguous cluster (the wave logo before LOGO_GAP + "BitChord").
+        val colHasBright = BooleanArray(image.width)
+        val colMinY = IntArray(image.width) { Int.MAX_VALUE }
+        val colMaxY = IntArray(image.width) { Int.MIN_VALUE }
+        for (x in 600 until 1030) {
+            for (y in 70 until 160) {
+                val rgb = image.getRGB(x, y)
+                val r = (rgb ushr 16) and 0xFF
+                val g = (rgb ushr 8) and 0xFF
+                val b = rgb and 0xFF
+                if (r > 180 && g > 180 && b > 180) {
+                    colHasBright[x] = true
+                    if (y < colMinY[x]) colMinY[x] = y
+                    if (y > colMaxY[x]) colMaxY[x] = y
+                }
+            }
+        }
+        var x = 600
+        while (x < 1030 && !colHasBright[x]) x++
+        val startX = x
+        var blankRun = 0
+        var endX = startX
+        var minY = Int.MAX_VALUE
+        var maxY = Int.MIN_VALUE
+        while (x < 1030) {
+            if (colHasBright[x]) {
+                blankRun = 0
+                endX = x
+                if (colMinY[x] < minY) minY = colMinY[x]
+                if (colMaxY[x] > maxY) maxY = colMaxY[x]
+            } else {
+                blankRun++
+                if (blankRun >= 10) break
+            }
+            x++
+        }
+        val logoPixelWidth = endX - startX + 1
+        val logoPixelHeight = maxY - minY + 1
+        assertTrue(logoPixelWidth >= 50, "Expected scaled poster logo width >= 50px, got $logoPixelWidth ($startX..$endX)")
+        assertTrue(logoPixelHeight >= 30, "Expected scaled poster logo height >= 30px, got $logoPixelHeight ($minY..$maxY)")
+    }
+
+    @Test
+    fun `story poster renderer exports identical 1080x1920 PNG across every year slide via ImageComposeScene`() {
+        com.music.bitchord.ui.player.PlayerPlatform.install(DesktopPlayerHost)
+        val yearData = DesktopListeningStats.yearFromBuckets(history, 2026)
+        val replayYear = DesktopReplayYear.build(yearData)
+        assertTrue(replayYear.slides.isNotEmpty())
+        val palette = com.music.bitchord.ui.player.MeshPalette(
+            listOf(
+                androidx.compose.ui.graphics.Color(0xFF3A1C71),
+                androidx.compose.ui.graphics.Color(0xFFD76D77),
+                androidx.compose.ui.graphics.Color(0xFF2B5876),
+                androidx.compose.ui.graphics.Color(0xFFFFAF7B),
+            ),
+        )
+        replayYear.slides.forEach { slide ->
+            val rendered = DesktopReplayStoryPoster.renderViaScene(
+                year = replayYear,
+                slide = slide,
+                preloadedArtwork = emptyMap(),
+                palette = palette,
+            )
+            assertTrue(rendered.pngBytes.size > 5_000, "Expected non-empty PNG for slide $slide")
+            assertEquals(1080, rendered.preview.width)
+            assertEquals(1920, rendered.preview.height)
+        }
+    }
 }

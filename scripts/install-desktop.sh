@@ -31,6 +31,10 @@ echo "1. Memasang file aplikasi ke $APP_DIR..."
 rm -rf "$APP_DIR"
 mkdir -p "$APP_DIR"
 cp -a "$APP_SOURCE/." "$APP_DIR/"
+if [ -f "$APP_DIR/lib/app/BitChord.cfg" ]; then
+    grep -Ev '^java-options=(-Xms|-Xmx|-XX:\+UseG1GC|-XX:G1PeriodicGC)' "$APP_DIR/lib/app/BitChord.cfg" > "$APP_DIR/lib/app/BitChord.cfg.tmp"
+    mv "$APP_DIR/lib/app/BitChord.cfg.tmp" "$APP_DIR/lib/app/BitChord.cfg"
+fi
 if [ -f "$ROOT_DIR/backend/party-server" ]; then
     echo "   Menyertakan party-server untuk Listen Together..."
     cp "$ROOT_DIR/backend/party-server" "$APP_DIR/bin/party-server"
@@ -40,6 +44,19 @@ fi
 echo "2. Memasang wrapper executable di $BIN_DIR/bitchord..."
 cat > "$BIN_DIR/bitchord" <<'EOF'
 #!/bin/sh
+PROFILE_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/bitchord/jvm-profile.flags"
+DEFAULT_JVM_FLAGS="-Xms64m -Xmx512m -XX:+UseG1GC -XX:MaxGCPauseMillis=25 -Xshare:auto"
+JVM_PROFILE_FLAGS="$DEFAULT_JVM_FLAGS"
+if [ -f "$PROFILE_FILE" ]; then
+    CUSTOM_FLAGS="$(cat "$PROFILE_FILE" 2>/dev/null || true)"
+    if [ -n "$CUSTOM_FLAGS" ]; then
+        JVM_PROFILE_FLAGS="$CUSTOM_FLAGS"
+    fi
+fi
+export JAVA_TOOL_OPTIONS="$JVM_PROFILE_FLAGS ${JAVA_TOOL_OPTIONS:-}"
+if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
+    export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
+fi
 exec "$HOME/.local/share/bitchord/bin/BitChord" "$@"
 EOF
 chmod +x "$BIN_DIR/bitchord"

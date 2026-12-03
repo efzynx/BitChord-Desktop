@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - 'feat/**'
+      - 'fix/**'
   pull_request:
     branches:
       - main
@@ -16,8 +17,18 @@ concurrency:
 
 jobs:
   desktop-test:
-    name: Desktop Compile & Test
-    runs-on: ubuntu-latest
+    name: Desktop (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: Linux
+            run_shared: true
+          - os: windows-latest
+            label: Windows
+            run_shared: false
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -30,7 +41,12 @@ jobs:
           cache: gradle
 
       - name: Grant Execute Permission for Gradle
+        if: runner.os != 'Windows'
         run: chmod +x gradlew
+
+      - name: Run Shared Module Tests & UI Compile
+        if: matrix.run_shared
+        run: ./gradlew :shared:jvmTest :sharedUi:compileKotlinJvm --no-daemon
 
       - name: Compile Kotlin Desktop
         run: ./gradlew :desktopApp:compileKotlin --no-daemon
@@ -42,5 +58,22 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: desktop-test-reports
+          name: desktop-test-reports-${{ matrix.os }}
           path: desktopApp/build/reports/tests/
+
+  backend-test:
+    name: Party Backend (Go)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Run Go Test Suite
+        working-directory: backend
+        run: go test ./...

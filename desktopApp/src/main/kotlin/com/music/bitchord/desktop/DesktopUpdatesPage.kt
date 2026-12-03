@@ -34,10 +34,13 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +54,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 /**
@@ -61,15 +65,33 @@ import kotlinx.coroutines.launch
 internal fun DesktopUpdatesPage(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var updateChannel by remember { mutableStateOf(DesktopUpdateSettings.channel()) }
+    var pendingPrereleaseConfirm by remember { mutableStateOf(false) }
+    var autoDownload by remember { mutableStateOf(DesktopUpdateSettings.autoDownload()) }
     var updateStatus by remember {
         mutableStateOf<DesktopUpdateChecker.UpdateCheckStatus>(DesktopUpdateChecker.UpdateCheckStatus.Idle)
     }
+    val autoUpdateState by DesktopAutoUpdater.state.collectAsState()
 
     fun triggerCheck(channel: DesktopUpdateChannel = updateChannel) {
         scope.launch {
             updateStatus = DesktopUpdateChecker.UpdateCheckStatus.Checking
-            updateStatus = DesktopUpdateChecker.checkManual(channel)
+            val result = DesktopUpdateChecker.checkManual(channel)
+            updateStatus = result
+            if (result is DesktopUpdateChecker.UpdateCheckStatus.UpdateAvailable &&
+                autoDownload &&
+                DesktopAutoUpdater.isSelfUpdateSupported &&
+                DesktopAutoUpdater.state.value is DesktopAutoUpdateState.Idle
+            ) {
+                DesktopAutoUpdater.startBackgroundDownload(result.update, channel = channel)
+            }
         }
+    }
+
+    fun applyChannelSwitch(newChannel: DesktopUpdateChannel) {
+        DesktopAutoUpdater.resetForChannelSwitch()
+        updateChannel = newChannel
+        DesktopUpdateSettings.setChannel(newChannel)
+        triggerCheck(newChannel)
     }
 
     // Run check on first open
@@ -89,23 +111,39 @@ internal fun DesktopUpdatesPage(onDismiss: () -> Unit) {
             contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            // Section 1: Update Channel Selector
+            // Section 1: Update Channel & Auto-Download Selector
             item {
                 UpdateChannelCard(
                     channel = updateChannel,
                     onChannelChange = { newChannel ->
-                        updateChannel = newChannel
-                        DesktopUpdateSettings.setChannel(newChannel)
-                        triggerCheck(newChannel)
+                        if (newChannel == updateChannel) return@UpdateChannelCard
+                        if (updateChannel == DesktopUpdateChannel.STABLE && newChannel == DesktopUpdateChannel.PRERELEASE) {
+                            pendingPrereleaseConfirm = true
+                        } else {
+                            applyChannelSwitch(newChannel)
+                        }
+                    },
+                    autoDownload = autoDownload,
+                    onAutoDownloadChange = { enabled ->
+                        autoDownload = enabled
+                        DesktopUpdateSettings.setAutoDownload(enabled)
+                        val avail = updateStatus as? DesktopUpdateChecker.UpdateCheckStatus.UpdateAvailable
+                        if (enabled && avail != null && DesktopAutoUpdater.isSelfUpdateSupported) {
+                            DesktopAutoUpdater.startBackgroundDownload(avail.update, channel = updateChannel)
+                        }
                     },
                 )
             }
 
-            // Section 2: Update Checker
+            // Section 2: Update Checker & In-App Auto-Updater
             item {
                 UpdateStatusCard(
                     status = updateStatus,
+                    autoUpdateState = autoUpdateState,
                     onCheckAgain = { triggerCheck(updateChannel) },
+                    onStartDownload = { DesktopAutoUpdater.startBackgroundDownload(it, channel = updateChannel) },
+                    onCancelDownload = { DesktopAutoUpdater.cancelDownload() },
+                    onApplyRestart = { scope.launch { DesktopAutoUpdater.applyAndRestart(channel = updateChannel) } },
                 )
             }
 
@@ -120,12 +158,58 @@ internal fun DesktopUpdatesPage(onDismiss: () -> Unit) {
             }
         }
     }
+
+    if (pendingPrereleaseConfirm) {
+        DesktopDialogPanel(
+            onDismiss = { pendingPrereleaseConfirm = false },
+            maxWidth = 440,
+            popup = true,
+        ) {
+            Column(Modifier.fillMaxWidth().padding(22.dp)) {
+                Text(
+                    text = DesktopStrings["d_prerelease_confirm_title", "Switch to Beta / Pre-release?"],
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = DesktopInk,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = DesktopStrings[
+                        "d_prerelease_confirm_message",
+                        "Pre-release builds contain early features that may be unstable or contain bugs. You will only receive pre-release update notifications until you switch back to Stable.",
+                    ],
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DesktopSecondary,
+                )
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                ) {
+                    DesktopGlassPillButton(
+                        text = DesktopStrings["cancel", "Cancel"],
+                        onClick = { pendingPrereleaseConfirm = false },
+                    )
+                    DesktopGlassPillButton(
+                        text = DesktopStrings["d_switch_to_prerelease", "Switch to Pre-release"],
+                        accent = true,
+                        onClick = {
+                            pendingPrereleaseConfirm = false
+                            applyChannelSwitch(DesktopUpdateChannel.PRERELEASE)
+                        },
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
 private fun UpdateChannelCard(
     channel: DesktopUpdateChannel,
     onChannelChange: (DesktopUpdateChannel) -> Unit,
+    autoDownload: Boolean,
+    onAutoDownloadChange: (Boolean) -> Unit,
 ) {
     val shape = RoundedCornerShape(14.dp)
     Box(Modifier.fillMaxWidth().desktopSettingsCardSurface(shape)) {
@@ -219,6 +303,40 @@ private fun UpdateChannelCard(
                     }
                 }
             }
+
+            Spacer(Modifier.height(14.dp))
+            HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 14.dp)) {
+                    Text(
+                        text = DesktopStrings["d_auto_download_updates", "Auto-download updates"],
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = DesktopInk,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = DesktopStrings[
+                            "d_auto_download_updates_desc",
+                            "Download and verify updates in the background on supported packages",
+                        ],
+                        style = MaterialTheme.typography.bodySmall,
+                        fontSize = 11.5.sp,
+                        color = DesktopSecondary,
+                    )
+                }
+                Switch(
+                    checked = autoDownload,
+                    onCheckedChange = onAutoDownloadChange,
+                    colors = desktopSwitchColors(),
+                )
+            }
         }
     }
 }
@@ -226,7 +344,11 @@ private fun UpdateChannelCard(
 @Composable
 private fun UpdateStatusCard(
     status: DesktopUpdateChecker.UpdateCheckStatus,
+    autoUpdateState: DesktopAutoUpdateState,
     onCheckAgain: () -> Unit,
+    onStartDownload: (DesktopUpdateChecker.UpdateInfo) -> Unit,
+    onCancelDownload: () -> Unit,
+    onApplyRestart: () -> Unit,
 ) {
     val shape = RoundedCornerShape(14.dp)
     Box(Modifier.fillMaxWidth().desktopSettingsCardSurface(shape)) {
@@ -302,6 +424,11 @@ private fun UpdateStatusCard(
                 }
 
                 is DesktopUpdateChecker.UpdateCheckStatus.UpToDate -> {
+                    val channelLabel = if (status.channel == DesktopUpdateChannel.PRERELEASE) {
+                        DesktopStrings["d_channel_badge_prerelease", "Pre-release"]
+                    } else {
+                        DesktopStrings["d_channel_badge_stable", "Stable"]
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -323,7 +450,11 @@ private fun UpdateStatusCard(
                                 color = DesktopInk,
                             )
                             Text(
-                                text = DesktopStrings["d_up_to_date_subtitle", "No new releases available at this time."],
+                                text = DesktopStrings.format(
+                                    "d_up_to_date_channel_subtitle",
+                                    channelLabel,
+                                    fallback = "No new releases available in the %s channel at this time.",
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = DesktopSecondary,
                             )
@@ -333,6 +464,12 @@ private fun UpdateStatusCard(
 
                 is DesktopUpdateChecker.UpdateCheckStatus.UpdateAvailable -> {
                     val update = status.update
+                    val badgeColor = if (update.isPrerelease) Color(0xFFF59E0B) else DesktopAccent
+                    val badgeLabel = if (update.isPrerelease) {
+                        DesktopStrings["d_channel_badge_prerelease", "Pre-release"]
+                    } else {
+                        DesktopStrings["d_channel_badge_stable", "Stable"]
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -354,7 +491,23 @@ private fun UpdateStatusCard(
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = DesktopAccent,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
+                            Spacer(Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(badgeColor.copy(alpha = 0.16f))
+                                    .border(0.5.dp, badgeColor.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = badgeLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = badgeColor,
+                                )
+                            }
                         }
 
                         if (!update.notes.isNullOrBlank()) {
@@ -377,36 +530,36 @@ private fun UpdateStatusCard(
                         Spacer(Modifier.height(14.dp))
 
                         DesktopSystemInfo.installType.upgradeHint?.let { hint ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(DesktopInk.copy(alpha = 0.05f))
-                                    .border(0.5.dp, DesktopCardEdge, RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                            ) {
-                                Text(
-                                    text = hint,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = DesktopInk.copy(alpha = 0.90f),
-                                )
-                            }
+                            DesktopUpgradeHintBox(
+                                hint = hint,
+                                upgradeCommand = DesktopSystemInfo.installType.upgradeCommand,
+                            )
                             Spacer(Modifier.height(10.dp))
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (!update.downloadUrl.isNullOrBlank()) {
+                        if (DesktopAutoUpdater.isSelfUpdateSupported) {
+                            SelfUpdateControls(
+                                update = update,
+                                autoUpdateState = autoUpdateState,
+                                onStartDownload = { onStartDownload(update) },
+                                onCancelDownload = onCancelDownload,
+                                onApplyRestart = onApplyRestart,
+                            )
+                        } else {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (!update.downloadUrl.isNullOrBlank()) {
+                                    DesktopGlassPillButton(
+                                        text = DesktopStrings["d_download_installer", "Download Installer"],
+                                        accent = true,
+                                        onClick = { DesktopExternalLinks.open(update.downloadUrl) },
+                                    )
+                                }
+
                                 DesktopGlassPillButton(
-                                    text = DesktopStrings["d_download_installer", "Download Installer"],
-                                    accent = true,
-                                    onClick = { DesktopExternalLinks.open(update.downloadUrl) },
+                                    text = DesktopStrings["d_open_github_release", "Open GitHub Release"],
+                                    onClick = { DesktopExternalLinks.open(update.releaseUrl) },
                                 )
                             }
-
-                            DesktopGlassPillButton(
-                                text = DesktopStrings["d_open_github_release", "Open GitHub Release"],
-                                onClick = { DesktopExternalLinks.open(update.releaseUrl) },
-                            )
                         }
                     }
                 }
@@ -435,6 +588,158 @@ private fun UpdateStatusCard(
             }
         }
     }
+}
+
+@Composable
+private fun SelfUpdateControls(
+    update: DesktopUpdateChecker.UpdateInfo,
+    autoUpdateState: DesktopAutoUpdateState,
+    onStartDownload: () -> Unit,
+    onCancelDownload: () -> Unit,
+    onApplyRestart: () -> Unit,
+) {
+    when {
+        autoUpdateState is DesktopAutoUpdateState.Downloading && autoUpdateState.version == update.version -> {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val total = autoUpdateState.totalBytes
+                val downloaded = autoUpdateState.bytesDownloaded
+                val progressText = if (total != null && total > 0L) {
+                    DesktopStrings.format(
+                        "d_downloading_progress",
+                        formatMegabytes(downloaded),
+                        formatMegabytes(total),
+                        fallback = "Downloading %1\$s / %2\$s",
+                    )
+                } else {
+                    DesktopStrings["d_downloading_update", "Downloading update…"]
+                }
+                Text(
+                    text = progressText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DesktopInk,
+                )
+                if (total != null && total > 0L) {
+                    val fraction = (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                        color = DesktopAccent,
+                        trackColor = DesktopInk.copy(alpha = 0.12f),
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                        color = DesktopAccent,
+                        trackColor = DesktopInk.copy(alpha = 0.12f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DesktopGlassPillButton(
+                        text = DesktopStrings["d_cancel_download", "Cancel"],
+                        onClick = onCancelDownload,
+                    )
+                    DesktopGlassPillButton(
+                        text = DesktopStrings["d_open_github_release", "Open GitHub Release"],
+                        onClick = { DesktopExternalLinks.open(update.releaseUrl) },
+                    )
+                }
+            }
+        }
+
+        autoUpdateState is DesktopAutoUpdateState.Verifying && autoUpdateState.version == update.version -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = DesktopAccent,
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = DesktopStrings["d_verifying_checksum", "Verifying SHA-256 checksum…"],
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DesktopInk,
+                )
+            }
+        }
+
+        autoUpdateState is DesktopAutoUpdateState.Applying -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = DesktopAccent,
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = DesktopStrings["d_applying_update", "Applying update and restarting…"],
+                    style = MaterialTheme.typography.bodySmall,
+                    color = DesktopInk,
+                )
+            }
+        }
+
+        autoUpdateState is DesktopAutoUpdateState.ReadyToApply && autoUpdateState.version == update.version -> {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = Color(0xFF4CAF50),
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = DesktopStrings.format(
+                            "d_checksum_verified",
+                            "${autoUpdateState.sha256Hex.take(12)}…",
+                            fallback = "SHA-256 verified (%s)",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopInk.copy(alpha = 0.90f),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DesktopGlassPillButton(
+                        text = DesktopStrings["d_apply_restart", "Apply Update & Restart"],
+                        accent = true,
+                        onClick = onApplyRestart,
+                    )
+                    DesktopGlassPillButton(
+                        text = DesktopStrings["d_open_github_release", "Open GitHub Release"],
+                        onClick = { DesktopExternalLinks.open(update.releaseUrl) },
+                    )
+                }
+            }
+        }
+
+        else -> {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (autoUpdateState is DesktopAutoUpdateState.Error && autoUpdateState.version == update.version) {
+                    Text(
+                        text = autoUpdateState.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopDestructive,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DesktopGlassPillButton(
+                        text = DesktopStrings["d_download_verify_update", "Download & Verify Update"],
+                        accent = true,
+                        onClick = onStartDownload,
+                    )
+                    DesktopGlassPillButton(
+                        text = DesktopStrings["d_open_github_release", "Open GitHub Release"],
+                        onClick = { DesktopExternalLinks.open(update.releaseUrl) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun formatMegabytes(bytes: Long): String {
+    val mb = bytes.toDouble() / (1024.0 * 1024.0)
+    return String.format(Locale.US, "%.1f MB", mb)
 }
 
 @Composable

@@ -2,6 +2,7 @@ package com.music.bitchord.desktop
 
 import com.music.bitchord.playback.smart.AnalysisLog
 import com.music.bitchord.playback.smart.NativeAnalysisLibrary
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -14,9 +15,13 @@ internal object DesktopAnalysisRuntime {
 
     /** Where unpacked resources live, alongside the desktop log. */
     private val home: Path by lazy {
-        val base = System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() }
-            ?: "${System.getProperty("user.home")}/.local/share"
-        Path.of(base, "bitchord", "analysis")
+        if (DesktopPlatform.isWindows) {
+            DesktopSingleInstance.defaultStateDirectory().resolve("analysis")
+        } else {
+            val base = System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() }
+                ?: "${System.getProperty("user.home")}/.local/share"
+            Path.of(base, "bitchord", "analysis")
+        }
     }
 
     /** Where unpacked resources and cached analyses live. */
@@ -74,40 +79,48 @@ internal object DesktopAnalysisRuntime {
 
     /**
      * Copies a classpath resource to [name] under [home], skipping the copy when the file already
-     * there is the same size and no older than the resource.
-     *
-     * Size alone is not enough: a rebuilt library can come out byte-for-byte the same length as the
-     * one it replaces, and the stale copy was then loaded forever — a native fix that never ran.
+     * matches the expected size and stamp/timestamp without re-reading the binary on every boot.
      */
     private fun unpack(resource: String, name: String): Path {
         Files.createDirectories(home)
         val target = home.resolve(name)
+        val stampFile = home.resolve("$name.stamp")
+        val connection = javaClass.getResource(resource)?.openConnection()
+        val expected = connection?.contentLengthLong ?: -1L
+        val builtAt = connection?.lastModified ?: 0L
+        val appVer = System.getProperty("bitchord.version").orEmpty()
+        val expectedStamp = "$expected:$builtAt:$appVer"
+        val existingSize = if (Files.exists(target)) Files.size(target) else -1L
+        val existingModified = if (Files.exists(target)) Files.getLastModifiedTime(target).toMillis() else 0L
+        val storedStamp = runCatching {
+            if (Files.isRegularFile(stampFile)) Files.readString(stampFile, StandardCharsets.UTF_8).trim() else null
+        }.getOrNull()
+
+        if (shouldReuseUnpackedFile(existingSize, expected, existingModified, builtAt, storedStamp, expectedStamp)) {
+            return target
+        }
+
         val stream = javaClass.getResourceAsStream(resource)
             ?: error("$resource is missing from this build")
         stream.use { input ->
-            val connection = javaClass.getResource(resource)?.openConnection()
-            val expected = connection?.contentLengthLong ?: -1L
-            val builtAt = connection?.lastModified ?: 0L
-            if (Files.exists(target) && expected > 0 && Files.size(target) == expected) {
-                if (expected <= SMALL_NATIVE_VERIFY_BYTES) {
-                    val resourceBytes = input.readAllBytes()
-                    if (Files.readAllBytes(target).contentEquals(resourceBytes)) {
-                        return target
-                    }
-                    val partial = home.resolve("$name.partial")
-                    Files.write(partial, resourceBytes)
-                    Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING)
-                    return target
-                } else if (Files.getLastModifiedTime(target).toMillis() >= builtAt) {
-                    return target
-                }
-            }
             val partial = home.resolve("$name.partial")
             Files.copy(input, partial, StandardCopyOption.REPLACE_EXISTING)
             Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING)
+            runCatching { Files.writeString(stampFile, expectedStamp, StandardCharsets.UTF_8) }
         }
         return target
     }
 
-    private const val SMALL_NATIVE_VERIFY_BYTES = 2L * 1024L * 1024L
+    internal fun shouldReuseUnpackedFile(
+        targetSize: Long,
+        expectedSize: Long,
+        targetModifiedMs: Long,
+        builtAtMs: Long,
+        storedStamp: String?,
+        expectedStamp: String,
+    ): Boolean {
+        if (targetSize <= 0L || expectedSize <= 0L || targetSize != expectedSize) return false
+        if (storedStamp == expectedStamp && builtAtMs > 0L && targetModifiedMs >= builtAtMs) return true
+        return storedStamp == expectedStamp && storedStamp.isNotBlank() && builtAtMs <= 0L
+    }
 }

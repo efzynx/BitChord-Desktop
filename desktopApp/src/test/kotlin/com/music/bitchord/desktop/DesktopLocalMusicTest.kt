@@ -463,4 +463,37 @@ class DesktopLocalMusicTest {
         repeat(40) { out.write(mp3Frame) }
         return out.toByteArray()
     }
+
+    @Test
+    fun `probePaths scans batches in parallel and shares sidecar artwork per directory`() {
+        val albumDir = scratch.resolve("ParallelAlbum")
+        Files.createDirectories(albumDir)
+        val coverFile = albumDir.resolve("cover.jpg")
+        Files.write(coverFile, createSampleJpeg(12, 12))
+
+        val paths = (1..12).map { index ->
+            val file = albumDir.resolve("Artist $index - Track $index.mp3")
+            Files.write(
+                file,
+                buildTaggedMp3(
+                    title = "Track $index",
+                    artist = "Artist $index",
+                    album = "Parallel Album",
+                    track = "$index/12",
+                    coverJpeg = ByteArray(0),
+                ),
+            )
+            file
+        }
+
+        val songs = DesktopLocalMusic.probePaths(paths, unknownArtist = "Unknown artist")
+        assertEquals(12, songs.size)
+        val expectedCoverUri = coverFile.toAbsolutePath().normalize().toUri().toString()
+        songs.forEachIndexed { idx, song ->
+            assertEquals("Track ${idx + 1}", song.title)
+            assertEquals("Artist ${idx + 1}", song.artist)
+            assertEquals("Parallel Album", song.albumName)
+            assertEquals(expectedCoverUri, song.thumbnailUrl)
+        }
+    }
 }

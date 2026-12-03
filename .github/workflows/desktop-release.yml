@@ -21,9 +21,9 @@ on:
         type: boolean
         default: false
       publish_aur:
-        description: 'Force push AUR package update even for pre-release builds'
+        description: 'Publish package update to AUR (uncheck to skip)'
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: write
@@ -333,49 +333,38 @@ jobs:
           if [ "$IS_PRERELEASE" != "true" ]; then
             cat << 'EOF' >> release-notes.md
           <p align="center">
-            <img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/banners/banner-v1.10.1-bd.webp" alt="BitChord Desktop Release Banner" width="100%" />
+            <img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/banners/banner-v1.10.2-bd.webp" alt="BitChord Desktop Release Banner" width="100%" />
           </p>
+
+          EOF
+          else
+            cat << 'EOF' >> release-notes.md
+          > **Pre-release Testing Notice:** This Release Candidate / Beta build is intended for testing upcoming features, playback reliability fixes, and the SHA-256 verified in-app auto-updater before the final stable release.
 
           EOF
           fi
           cat << 'EOF' >> release-notes.md
           # ${{ env.RELEASE_TITLE }}
 
-          BitChord Desktop v1.10.1 is now fully synced with upstream BitChord v1.10.1 and introduces over 20 new features, visual enhancements, audio tools, and reliability fixes — including Apple-style Liquid Glass and Light Mode, Music Video mode, Bit-Perfect audio, an Audio Spectrum Checker, Radio stations, Google Drive backups, official Linux package repositories, and an improved Windows installer.
+          BitChord Desktop ${{ env.VERSION }} introduces interactive **Replay '26** stories, a redesigned **Mini Compact Player** with selectable layouts, **Lite Automix** transitions, **Mobile Backup & Restore**, a refreshed **Local Music** page, built-in auto-updates, steadier volume for local songs, and major playback reliability fixes across Windows and Linux.
 
           ---
 
           #### What's New
-          - **Liquid Glass Visuals:** Added Apple-inspired frosted Liquid Glass effects with a quick on/off toggle in Settings.
-          - **Light Mode & Theme Options:** Added full Light Mode alongside Dark Mode and automatic System theme matching.
-          - **Flat Ambient Glow:** Added an adaptive background glow colored smoothly to match your current album artwork.
-          - **Music Video Mode:** Switch directly between audio playback and music videos, with smart quality adjustment and auto-hidden lyrics while watching.
-          - **Bit-Perfect Audio:** Added Bit-Perfect playback mode so supported external audio devices receive clean, untouched sound.
-          - **Audio Spectrum Checker & Lossless Compare:** Visually inspect audio frequencies and compare Lossless vs. Hi-Res playback right inside the app.
-          - **Smart Audio Alignment:** Enjoy smoother beat matching and seamless transitions between songs.
-          - **Radio Stations:** Browse and listen to live Radio stations directly from BitChord Desktop.
-          - **Google Drive Backup & Restore:** Back up your library and settings manually or automatically to Google Drive with snapshot history and multi-device sync support.
-          - **Share Replay:** Create and share stylized Replay listening recap cards.
-          - **Performance Mode:** Added a High Performance mode for smoother scrolling and steadier pacing on high-refresh-rate displays.
-          - **Animation & Blend Controls:** Added dedicated toggles to reduce animations and turn off color blending effects.
-          - **Hide Player Lyrics Preview:** Added a button in the main player to quickly hide or show lyrics while listening.
-          - **Two-Finger Back Gesture Toggle:** Added a toggle in Settings to enable or disable the two-finger swipe-right back gesture.
-          - **Official Linux Repositories & Arch Package:** Install and auto-update BitChord through `APT` (Debian/Ubuntu), `DNF` (Fedora/RHEL), `AUR` (`paru`/`yay`), or standalone Arch packages.
+          - **Replay '26 Stories & Poster Share:** Explore your listening recap from the `REPLAY'26` badge in the sidebar and save or share clean full-size recap posters.
+          - **Redesigned Mini Compact Player & Layout Styles:** Floating Mini Player with a **Default** or **Style 1** layout selector in Appearance settings, circular artwork, synced lyrics, quick actions, and one-click Play to resume your last song when idle.
+          - **Lite Automix & Consistent Local Volume:** Lighter Automix transitions alongside automatic loudness balancing across local songs and albums whenever Bit-Perfect mode is off.
+          - **Mobile Backup & Restore:** Transfer your library, playlists, listening history, and settings smoothly between BitChord Mobile and Desktop.
+          - **Built-In App Updates & Clear Channels:** Download and verify updates safely with one-click **Apply Update & Restart** (AppImage & Windows), copy commands for `APT`, `DNF`, and `Arch`, and strict Stable vs. Beta channel separation.
+          - **Memory Profiles & Bit-Perfect Volume Mode:** Choose memory presets (**Compact 384 MB**, **Balanced 512 MB**, **Low latency 768 MB ZGC**, **High capacity 1024 MB**) and switch between **Fixed 100%** and **Hardware** volume control on supported DACs.
 
-          #### Improvements & Optimizations
-          - **Redesigned Settings Menu:** Reorganized Settings into clean, mobile-inspired categories so options are faster to find.
-          - **Refreshed Local Music Experience:** Cleaner Local Music layout with dedicated local playlists and folder browsing.
-          - **Smoother Motion & Animations:** Polished transition curves and reduced visual stutter across playback, navigation, and popups.
-          - **Flexible Windows Setup Installer:** Added support for choosing a custom installation folder and cleanly replacing older versions during updates.
-          - **Synced with Upstream BitChord v1.10.1:** Fully synchronized with upstream BitChord v1.10.1, updating core playback stability, in-app base sync version info, and lyrics sources (LRCLIB, BetterLyrics, KuGou, YouTube Captions).
-          - **Refreshed Web Portal:** Added automatic latest stable changelog display, Linux distro install guides, and a new browser tab icon on the website.
-
-          #### Bug Fixes
-          - **Single Window Launch:** Fixed a bug where launching the app again could open multiple duplicate windows instead of bringing back the active window.
-          - **Clean App Updates:** Fixed issues where updating BitChord on Windows and Linux failed to cleanly overwrite the previous installation.
-          - **Local Music Cover Art:** Fixed missing album cover artwork when playing tracks from your local music folder.
-          - **Local Artist & Album Detection:** Fixed inconsistent artist and album grouping in the Local Music library.
-          - **Listen Together & Privacy Reliability:** Fixed reconnection reliability in Listen Together rooms and ensured personal tokens are never written to app logs.
+          #### Improvements & Fixes
+          - **Replay '26 Audio & Windows Playback Recovery:** Fixed silent story previews on Windows and prevented songs from skipping continuously after closing Replay '26.
+          - **Next-Track Audio & Stream Recovery:** Fixed next-track playback stalls on Linux/DAC audio outputs and enabled automatic recovery when an online stream fails or expires after sitting idle.
+          - **Cleaner Local Music & Navigation:** Refreshed Local Music layout with format filters, streamlined sidebar navigation, and faster startup with lighter idle resource usage.
+          - **Synced Media Widgets & Tray Controls:** Kept Linux/Windows media widgets, scrobbling, and system tray info in sync when controlling playback from the Mini Player while minimized or closed to tray.
+          - **Windows Updates & Memory Preset Persistence:** Fixed Windows installers closing the open app during updates and ensured chosen Memory & GC presets stick reliably across restarts on Windows and Arch Linux.
+          - **Linux Wayland Window Sizing:** Fixed an issue on tiling Wayland desktops (`niri`, `sway`, `hyprland`) where the app window rendered only in the top-left corner (`#12`, `#13`, thanks to `@everyoneexe`).
 
           ---
 
@@ -383,26 +372,25 @@ jobs:
 
           | Platform | Package Type | Filename Pattern | Description |
           | :--- | :--- | :--- | :--- |
-          | **Linux** | AppImage | `BitChord-*-x86_64.AppImage` | Universal Linux standalone executable (chmod +x & run) |
+          | **Linux** | AppImage | `BitChord-*-x86_64.AppImage` | Portable Linux app (supports built-in auto-update) |
           | **Linux** | DEB | `bitchord_*.deb` | Debian, Ubuntu, Linux Mint, Pop!_OS package |
           | **Linux** | RPM | `bitchord-*.rpm` | Fedora, RHEL, openSUSE package |
           | **Linux** | Arch | `bitchord-*-x86_64.pkg.tar.zst` | Arch Linux, EndeavourOS, CachyOS, Manjaro native package |
-          | **Linux** | Tar.gz | `BitChord-*-linux-x64.tar.gz` | Portable archive, extract and execute `./BitChord/bin/BitChord` |
-          | **Windows** | Setup EXE | `BitChord-*.exe` | Modern per-user installer |
-          | **Windows** | MSI | `BitChord-*.msi` | Windows Installer package |
-          | **Windows** | Portable ZIP | `BitChord-*-windows-portable.zip` | Standalone portable bundle, no installation needed |
+          | **Linux** | Tar.gz | `BitChord-*-linux-x64.tar.gz` | Portable archive, extract and run `./BitChord/bin/BitChord` |
+          | **Windows** | Setup EXE | `BitChord-*.exe` | Standard Windows installer (supports built-in auto-update) |
+          | **Windows** | MSI | `BitChord-*.msi` | Windows Installer package (supports built-in auto-update) |
+          | **Windows** | Portable ZIP | `BitChord-*-windows-portable.zip` | Portable ZIP bundle, no install needed (supports built-in auto-update) |
 
           ---
 
           ### Key Desktop Features
 
-          - **Native Media Control Integration**: Linux MPRIS D-Bus player controls (Playerctl, GNOME/KDE media widgets) and Windows SMTC (System Media Transport Controls).
-          - **Unthrottled Audio Streaming**: Built-in headless JavaFX WebEngine PoToken generation to bypass YouTube playback limits with HTTP Range audio chunking.
-          - **Studio Audio Fidelity**: Full lossless FLAC & Hi-Res Opus streaming via native FFmpeg 7.1 audio decoders and crossfade transitions.
-          - **Synchronized Lyrics**: Word-by-word and line-by-line real-time lyrics renderer with smooth scrolling.
-          - **Discord Rich Presence**: Native IPC Rich Presence integration displaying current track title, artist, playback state, and timestamp.
-          - **Offline Storage & Local Library**: Background audio caching and local disk audio library scanner.
-          - **In-App Updater**: Direct release notification and version check against GitHub releases.
+          - **Native Media Control Integration**: Works with Linux desktop media widgets (GNOME, KDE, Playerctl) and Windows media keys/flyouts.
+          - **High-Quality Audio Streaming**: Smooth streaming playback, lossless audio support, ReplayGain volume balancing, and Automix crossfade transitions.
+          - **Synchronized Lyrics**: Real-time word-by-word and line-by-line lyrics in both the full window and Compact Mini Player.
+          - **Discord Rich Presence**: Displays your current track, artist, and playback status on Discord.
+          - **Offline Downloads & Local Library**: Save songs offline and browse your local music folders with embedded cover art.
+          - **Built-In Updater**: Automatic background update checks with clear separation between Stable and Beta channels.
 
           ---
 
@@ -589,7 +577,7 @@ jobs:
   publish-aur:
     name: Publish AUR Package (bitchord-desktop-bin)
     needs: [prepare-release, build-linux, publish-release]
-    if: needs.prepare-release.outputs.should_release == 'true' && inputs.draft != true && github.event.inputs.draft != 'true' && (needs.prepare-release.outputs.is_prerelease == 'false' || inputs.publish_aur == true || github.event.inputs.publish_aur == 'true')
+    if: needs.prepare-release.outputs.should_release == 'true' && inputs.draft != true && github.event.inputs.draft != 'true' && inputs.publish_aur != false && github.event.inputs.publish_aur != 'false'
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.prepare-release.outputs.version }}

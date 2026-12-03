@@ -1,6 +1,8 @@
 package com.music.bitchord.desktop
 
 import com.music.bitchord.ui.replay.ReplayCreditCard
+import com.music.bitchord.ui.screens.ReplayYearBadge
+import com.music.bitchord.ui.screens.ReplayYearButton
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -93,6 +95,8 @@ internal fun DesktopReplayPage(
     summary: DesktopReplaySummary,
     period: DesktopReplayPeriod,
     holder: String,
+    yearData: DesktopReplayYearData? = null,
+    onOpenYearStory: ((Int) -> Unit)? = null,
     onPeriodChange: (DesktopReplayPeriod) -> Unit,
     onPlaySong: (Song) -> Unit,
     onOpenArtist: (String) -> Unit,
@@ -128,8 +132,30 @@ internal fun DesktopReplayPage(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             PeriodPicker(period, onPeriodChange)
-                            if (!summary.isEmpty) {
-                                ShareReplayChip(onClick = { showShareDialog = true })
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (yearData != null && !yearData.summary.isEmpty && onOpenYearStory != null) {
+                                    val artwork = yearData.summary.songs.firstOrNull()?.song?.thumbnailUrl
+                                        ?: yearData.summary.artists.firstOrNull()?.artworkUrl
+                                    ReplayYearButton(
+                                        badge = ReplayYearBadge(
+                                            year = yearData.year,
+                                            artworkUrl = artwork,
+                                            contentDescription = DesktopStrings.format(
+                                                "d_replay_year_open",
+                                                yearData.year.toString(),
+                                                fallback = "Open your Replay %s",
+                                            ),
+                                            onOpen = { onOpenYearStory(yearData.year) },
+                                        ),
+                                        height = 32.dp,
+                                    )
+                                }
+                                if (!summary.isEmpty) {
+                                    ShareReplayChip(onClick = { showShareDialog = true })
+                                }
                             }
                         }
                         Spacer(Modifier.height(18.dp))

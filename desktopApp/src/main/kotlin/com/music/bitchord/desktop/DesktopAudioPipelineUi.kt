@@ -112,6 +112,7 @@ internal fun DesktopAudioPipelineDialog(
         }
     }
     val bp by DesktopBitPerfect.status.collectAsState()
+    val bpVolumeMode by DesktopBitPerfect.volumeMode.collectAsState()
     val dacVolume by DesktopDacVolume.snapshot.collectAsState()
     val playerVolume by DesktopPlayerHost.volume.level.collectAsState()
     val eqPreset by DesktopEqualizerSettings.preset.collectAsState()
@@ -381,6 +382,8 @@ internal fun DesktopAudioPipelineDialog(
                     val activeRate = if (bp.active && bp.sampleRateHz > 0) bp.sampleRateHz else effective.outputSampleRateHz
                     val activeRateText = activeRate?.let(::pipelineRateText) ?: "—"
                     val volumeText = when {
+                        bp.active && bpVolumeMode == DesktopBitPerfectVolumeMode.FIXED_FULL ->
+                            DesktopStrings["pipeline_fixed_full", "Fixed 100% (0 dB)"]
                         bp.active -> dacVolume?.takeIf { it.available }?.let {
                             "${it.controlName} (${String.format(Locale.ROOT, "%.1f", it.currentDb)} dB)"
                         } ?: DesktopStrings["pipeline_bypassed", "Bypassed"]

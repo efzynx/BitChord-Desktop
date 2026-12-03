@@ -277,20 +277,27 @@ int score_mixer_element(snd_mixer_elem_t* elem, const std::string& lower_name, b
     return score + (unmuted ? 25 : 0);
 }
 
-void open_mixer_for_device(const std::string& hw_dev) {
-    close_mixer_locked();
-    if (!g_alsa.mixer_ready) return;
-    const std::string card = mixer_card_from_hw(hw_dev);
-    if (card.empty()) return;
-
-    std::lock_guard<std::mutex> mix_guard(g_mixer_mutex);
+struct SelectedMixer {
     snd_mixer_t* mixer = nullptr;
-    if (g_alsa.mixer_open(&mixer, 0) < 0 || mixer == nullptr) return;
+    snd_mixer_elem_t* elem = nullptr;
+    std::string name;
+    double min_db = 0.0;
+    double max_db = 0.0;
+    bool has_switch = false;
+};
+
+bool open_best_mixer_elem(const std::string& hw_dev, SelectedMixer* out) {
+    if (!g_alsa.mixer_ready || out == nullptr) return false;
+    const std::string card = mixer_card_from_hw(hw_dev);
+    if (card.empty()) return false;
+
+    snd_mixer_t* mixer = nullptr;
+    if (g_alsa.mixer_open(&mixer, 0) < 0 || mixer == nullptr) return false;
     if (g_alsa.mixer_attach(mixer, card.c_str()) < 0 ||
         g_alsa.mixer_selem_register(mixer, nullptr, nullptr) < 0 ||
         g_alsa.mixer_load(mixer) < 0) {
         g_alsa.mixer_close(mixer);
-        return;
+        return false;
     }
 
     snd_mixer_elem_t* best = nullptr;
@@ -325,15 +332,55 @@ void open_mixer_for_device(const std::string& hw_dev) {
 
     if (best == nullptr) {
         g_alsa.mixer_close(mixer);
-        return;
+        return false;
     }
 
-    g_mixer = mixer;
-    g_mixer_elem = best;
-    g_mixer_name = best_name;
-    g_mixer_min_db = best_min_db;
-    g_mixer_max_db = best_max_db;
-    g_mixer_has_switch = best_has_sw;
+    out->mixer = mixer;
+    out->elem = best;
+    out->name = best_name;
+    out->min_db = best_min_db;
+    out->max_db = best_max_db;
+    out->has_switch = best_has_sw;
+    return true;
+}
+
+double apply_mixer_db(
+    snd_mixer_elem_t* elem,
+    double min_db,
+    double max_db,
+    bool has_switch,
+    double db,
+    bool mute) {
+    if (elem == nullptr) return std::numeric_limits<double>::quiet_NaN();
+    if (has_switch) {
+        g_alsa.mixer_selem_set_playback_switch_all(elem, mute ? 0 : 1);
+    }
+    if (!mute) {
+        const double clamped = std::clamp(db, min_db, max_db);
+        const long target_hdb = static_cast<long>(std::llround(clamped * 100.0));
+        if (g_alsa.mixer_selem_set_playback_dB_all(elem, target_hdb, -1) < 0) {
+            return std::numeric_limits<double>::quiet_NaN();
+        }
+    }
+    long actual_hdb = 0;
+    if (g_alsa.mixer_selem_get_playback_dB(elem, 0, &actual_hdb) != 0) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    return static_cast<double>(actual_hdb) / 100.0;
+}
+
+void open_mixer_for_device(const std::string& hw_dev) {
+    close_mixer_locked();
+    SelectedMixer selected;
+    std::lock_guard<std::mutex> mix_guard(g_mixer_mutex);
+    if (!open_best_mixer_elem(hw_dev, &selected)) return;
+
+    g_mixer = selected.mixer;
+    g_mixer_elem = selected.elem;
+    g_mixer_name = selected.name;
+    g_mixer_min_db = selected.min_db;
+    g_mixer_max_db = selected.max_db;
+    g_mixer_has_switch = selected.has_switch;
 }
 
 void close_locked() {
@@ -757,21 +804,42 @@ Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeSetHardwareVolumeDb(
     if (!g_alsa.mixer_ready || g_mixer_elem == nullptr) {
         return std::numeric_limits<double>::quiet_NaN();
     }
-    if (g_mixer_has_switch) {
-        g_alsa.mixer_selem_set_playback_switch_all(g_mixer_elem, mute == JNI_TRUE ? 0 : 1);
-    }
-    if (mute != JNI_TRUE) {
-        const double clamped = std::clamp(static_cast<double>(db), g_mixer_min_db, g_mixer_max_db);
-        const long target_hdb = static_cast<long>(std::llround(clamped * 100.0));
-        if (g_alsa.mixer_selem_set_playback_dB_all(g_mixer_elem, target_hdb, -1) < 0) {
-            return std::numeric_limits<double>::quiet_NaN();
-        }
-    }
-    long actual_hdb = 0;
-    if (g_alsa.mixer_selem_get_playback_dB(g_mixer_elem, 0, &actual_hdb) != 0) {
+    return static_cast<jdouble>(apply_mixer_db(
+        g_mixer_elem,
+        g_mixer_min_db,
+        g_mixer_max_db,
+        g_mixer_has_switch,
+        static_cast<double>(db),
+        mute == JNI_TRUE));
+}
+
+JNIEXPORT jdouble JNICALL
+Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeEnsureHardwareUnityDb(
+    JNIEnv* env,
+    jclass,
+    jstring hw_device) {
+    if (!g_alsa.init()) {
         return std::numeric_limits<double>::quiet_NaN();
     }
-    return static_cast<jdouble>(static_cast<double>(actual_hdb) / 100.0);
+    const char* raw_dev = env->GetStringUTFChars(hw_device, nullptr);
+    std::string dev_id = raw_dev ? raw_dev : "";
+    if (raw_dev) env->ReleaseStringUTFChars(hw_device, raw_dev);
+
+    std::lock_guard<std::mutex> mix_guard(g_mixer_mutex);
+    SelectedMixer selected;
+    if (!open_best_mixer_elem(dev_id, &selected)) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    const double unity_db = std::clamp(0.0, selected.min_db, selected.max_db);
+    const double settled = apply_mixer_db(
+        selected.elem,
+        selected.min_db,
+        selected.max_db,
+        selected.has_switch,
+        unity_db,
+        false);
+    g_alsa.mixer_close(selected.mixer);
+    return static_cast<jdouble>(settled);
 }
 
 }  // extern "C"

@@ -32,6 +32,11 @@ mkdir -p \
     "$STAGE/usr/share/icons/hicolor/512x512/apps"
 
 cp -a "$APP_DIR_SRC/." "$STAGE/opt/bitchord/"
+CFG_FILE="$STAGE/opt/bitchord/lib/app/BitChord.cfg"
+if [ -f "$CFG_FILE" ]; then
+    grep -Ev '^java-options=(-Xms|-Xmx|-XX:\+UseG1GC|-XX:\+UseStringDeduplication|-XX:G1PeriodicGC|-XX:MaxGCPauseMillis|-XX:SoftRefLRUPolicyMSPerMB|-Xshare:)' "$CFG_FILE" > "${CFG_FILE}.tmp"
+    mv "${CFG_FILE}.tmp" "$CFG_FILE"
+fi
 if [ -f "$ROOT/backend/party-server" ]; then
     cp "$ROOT/backend/party-server" "$STAGE/opt/bitchord/bin/party-server"
     chmod 755 "$STAGE/opt/bitchord/bin/party-server"
@@ -40,13 +45,30 @@ fi
 # Normalize directory permissions cleanly before adding executable bits and .MTREE.
 find "$STAGE" -type d -exec chmod 755 {} +
 chmod 755 "$STAGE/opt/bitchord/bin/BitChord"
-find "$STAGE/opt/bitchord" -type f -name "*.so*" -exec chmod 755 {} +
+find "$STAGE" -type f -name "*.so*" -exec chmod 755 {} +
 if [ -d "$STAGE/opt/bitchord/lib/runtime" ]; then
     find "$STAGE/opt/bitchord/lib/runtime" -type f \( -path "*/bin/*" -o -name "jspawnhelper" -o -name "*.so*" \) -exec chmod 755 {} +
 fi
 
-# Absolute symlink inside target package so pacman deploys /usr/bin/bitchord cleanly.
-ln -s /opt/bitchord/bin/BitChord "$STAGE/usr/bin/bitchord"
+# Install /usr/bin/bitchord wrapper honoring ~/.local/share/bitchord/jvm-profile.flags and Wayland AWT sizing.
+cat > "$STAGE/usr/bin/bitchord" <<'WRAPPER'
+#!/bin/sh
+PROFILE_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/bitchord/jvm-profile.flags"
+DEFAULT_JVM_FLAGS="-Xms64m -Xmx512m -XX:+UseG1GC -XX:MaxGCPauseMillis=25 -Xshare:auto"
+JVM_PROFILE_FLAGS="$DEFAULT_JVM_FLAGS"
+if [ -f "$PROFILE_FILE" ]; then
+    CUSTOM_FLAGS="$(cat "$PROFILE_FILE" 2>/dev/null || true)"
+    if [ -n "$CUSTOM_FLAGS" ]; then
+        JVM_PROFILE_FLAGS="$CUSTOM_FLAGS"
+    fi
+fi
+export JAVA_TOOL_OPTIONS="$JVM_PROFILE_FLAGS ${JAVA_TOOL_OPTIONS:-}"
+if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
+    export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
+fi
+exec /opt/bitchord/bin/BitChord "$@"
+WRAPPER
+chmod 755 "$STAGE/usr/bin/bitchord"
 
 cp "$ROOT/desktopApp/packaging/linux/bitchord.desktop" "$STAGE/usr/share/applications/bitchord.desktop"
 chmod 644 "$STAGE/usr/share/applications/bitchord.desktop"

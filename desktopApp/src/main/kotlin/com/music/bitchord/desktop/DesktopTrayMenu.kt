@@ -24,6 +24,7 @@ internal object DesktopTrayMenu {
     private const val ID_PREVIOUS = 5
     private const val ID_SEPARATOR_MIDDLE = 6
     private const val ID_OPEN_PLAYER = 7
+    private const val ID_MINI_PLAYER = 11
     private const val ID_SETTINGS = 8
     private const val ID_SEPARATOR_BOTTOM = 9
     private const val ID_QUIT = 10
@@ -38,6 +39,7 @@ internal object DesktopTrayMenu {
     private var next: () -> Unit = {}
     private var previous: () -> Unit = {}
     private var openPlayer: () -> Unit = {}
+    private var toggleMiniPlayer: () -> Unit = {}
     private var openSettings: () -> Unit = {}
     private var quit: () -> Unit = {}
 
@@ -49,6 +51,7 @@ internal object DesktopTrayMenu {
         onNext: () -> Unit,
         onPrevious: () -> Unit,
         onOpenPlayer: () -> Unit,
+        onToggleMiniPlayer: () -> Unit = {},
         onOpenSettings: () -> Unit,
         onQuit: () -> Unit,
     ) = synchronized(lock) {
@@ -56,6 +59,7 @@ internal object DesktopTrayMenu {
         next = onNext
         previous = onPrevious
         openPlayer = onOpenPlayer
+        toggleMiniPlayer = onToggleMiniPlayer
         openSettings = onOpenSettings
         quit = onQuit
     }
@@ -94,6 +98,7 @@ internal object DesktopTrayMenu {
             add(Entry(ID_PREVIOUS, label = DesktopStrings["widget_previous", "Previous"], icon = null, action = previous))
             add(Entry(ID_SEPARATOR_MIDDLE, separator = true))
             add(Entry(ID_OPEN_PLAYER, label = DesktopStrings["d_open_bitchord_desktop", "Open BitChord Desktop"], icon = null, action = openPlayer))
+            add(Entry(ID_MINI_PLAYER, label = DesktopStrings["d_mini_player", "Mini Player"], icon = null, action = toggleMiniPlayer))
             add(Entry(ID_SETTINGS, label = DesktopStrings["settings", "Settings"], icon = null, action = openSettings))
             add(Entry(ID_SEPARATOR_BOTTOM, separator = true))
             add(Entry(ID_QUIT, label = DesktopStrings["d_quit_bitchord", "Quit BitChord Desktop"], icon = null, action = quit))

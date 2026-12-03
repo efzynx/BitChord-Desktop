@@ -1,5 +1,7 @@
 package com.music.bitchord.desktop
 
+import java.util.concurrent.atomic.AtomicLong
+
 /**
  * Windows' shared-mode WASAPI output.
  *
@@ -10,6 +12,9 @@ package com.music.bitchord.desktop
  */
 internal object DesktopWindowsAudio {
 
+    private val generation = AtomicLong(0L)
+    private val lifecycleLock = Any()
+
     private val available: Boolean by lazy {
         DesktopPlatform.isWindows &&
             runCatching { DesktopAnalysisRuntime.loadNative(LIBRARY) }
@@ -17,17 +22,31 @@ internal object DesktopWindowsAudio {
                 .isSuccess
     }
 
-    fun open(device: String, format: DesktopPcmFormat): Result<Int> = runCatching {
+    fun currentGeneration(): Long = generation.get()
+
+    fun isOwner(ownerGeneration: Long): Boolean =
+        ownerGeneration > 0L && generation.get() == ownerGeneration
+
+    fun open(device: String, format: DesktopPcmFormat): Result<Int> =
+        openOwned(device, format).map { it.first }
+
+    fun openOwned(device: String, format: DesktopPcmFormat): Result<Pair<Int, Long>> = runCatching {
         check(available) { "native Windows audio is unavailable" }
-        val bytes = nativeOpen(
-            device,
-            format.sampleRate,
-            format.channels,
-            format.bytesPerSample,
-            format.isFloat,
-        )
-        check(bytes > 0) { nativeLastError().ifBlank { "WASAPI could not open the audio endpoint" } }
-        bytes
+        synchronized(lifecycleLock) {
+            val nextGen = generation.incrementAndGet()
+            val bytes = nativeOpen(
+                device,
+                format.sampleRate,
+                format.channels,
+                format.bytesPerSample,
+                format.isFloat,
+            )
+            if (bytes <= 0) {
+                generation.incrementAndGet()
+                error(nativeLastError().ifBlank { "WASAPI could not open the audio endpoint" })
+            }
+            bytes to nextGen
+        }
     }
 
     fun probeExclusiveRates(
@@ -49,45 +68,77 @@ internal object DesktopWindowsAudio {
         channels: Int,
         validBits: Int,
         containerBits: Int,
-    ): Result<Int> = runCatching {
+    ): Result<Int> =
+        openExclusiveOwned(device, sampleRate, channels, validBits, containerBits).map { it.first }
+
+    fun openExclusiveOwned(
+        device: String,
+        sampleRate: Int,
+        channels: Int,
+        validBits: Int,
+        containerBits: Int,
+    ): Result<Pair<Int, Long>> = runCatching {
         check(available) { "native Windows audio is unavailable" }
-        val bytes = nativeOpenExclusive(device, sampleRate, channels, validBits, containerBits)
-        check(bytes > 0) {
-            nativeLastError().ifBlank { "WASAPI exclusive could not open the audio endpoint" }
+        synchronized(lifecycleLock) {
+            val nextGen = generation.incrementAndGet()
+            val bytes = nativeOpenExclusive(device, sampleRate, channels, validBits, containerBits)
+            if (bytes <= 0) {
+                generation.incrementAndGet()
+                error(nativeLastError().ifBlank { "WASAPI exclusive could not open the audio endpoint" })
+            }
+            bytes to nextGen
         }
-        bytes
     }
 
-    fun write(samples: FloatArray, count: Int, gain: Float): Int =
-        if (available) nativeWrite(samples, count, gain) else 0
-
-    fun writePcm(bytes: ByteArray, length: Int): Int =
-        if (available) nativeWritePcm(bytes, length) else -1
-
-    fun framesPlayed(): Long = if (available) nativeFramesPlayed() else 0L
-
-    fun pause() {
-        if (available) nativePause()
+    fun write(samples: FloatArray, count: Int, gain: Float, ownerGeneration: Long = currentGeneration()): Int {
+        if (!available || !isOwner(ownerGeneration)) return 0
+        return nativeWrite(samples, count, gain)
     }
 
-    fun resume() {
-        if (available) nativeResume()
+    fun writePcm(bytes: ByteArray, length: Int, ownerGeneration: Long = currentGeneration()): Int {
+        if (!available || !isOwner(ownerGeneration)) return -1
+        return nativeWritePcm(bytes, length)
     }
 
-    fun flush() {
-        if (available) nativeFlush()
+    fun framesPlayed(ownerGeneration: Long = currentGeneration()): Long =
+        if (available && isOwner(ownerGeneration)) nativeFramesPlayed() else 0L
+
+    fun pause(ownerGeneration: Long = currentGeneration()) {
+        if (!available || !isOwner(ownerGeneration)) return
+        synchronized(lifecycleLock) {
+            if (isOwner(ownerGeneration)) nativePause()
+        }
     }
 
-    fun drain() {
-        if (available) nativeDrain()
+    fun resume(ownerGeneration: Long = currentGeneration()) {
+        if (!available || !isOwner(ownerGeneration)) return
+        synchronized(lifecycleLock) {
+            if (isOwner(ownerGeneration)) nativeResume()
+        }
     }
 
-    fun close() {
-        if (available) nativeClose()
+    fun flush(ownerGeneration: Long = currentGeneration()) {
+        if (!available || !isOwner(ownerGeneration)) return
+        synchronized(lifecycleLock) {
+            if (isOwner(ownerGeneration)) nativeFlush()
+        }
     }
 
-    fun deviceName(): String? =
-        if (available) nativeDeviceName().takeIf(String::isNotBlank) else null
+    fun drain(ownerGeneration: Long = currentGeneration()) {
+        if (available && isOwner(ownerGeneration)) nativeDrain()
+    }
+
+    fun close(ownerGeneration: Long = currentGeneration()) {
+        if (!available) return
+        synchronized(lifecycleLock) {
+            if (!isOwner(ownerGeneration)) return
+            generation.incrementAndGet()
+            nativeClose()
+        }
+    }
+
+    fun deviceName(ownerGeneration: Long = currentGeneration()): String? =
+        if (available && isOwner(ownerGeneration)) nativeDeviceName().takeIf(String::isNotBlank) else null
 
     fun hardwareVolumeInfo(): DesktopHardwareVolumeSnapshot? {
         if (!available) return null

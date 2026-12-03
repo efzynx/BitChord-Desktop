@@ -10,6 +10,8 @@ import kotlinx.serialization.json.Json
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.UUID
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.prefs.Preferences
 
 /** Small OS-backed store for desktop state; no Android Context is required. */
@@ -25,10 +27,14 @@ class DesktopPersistence(
 
     fun saveLikedIds(ids: Set<String>) = writeLines(KEY_LIKED_IDS, ids.toList())
 
+    fun saveLikedIdsAsync(ids: Set<String>) = enqueueWrite(KEY_LIKED_IDS) { saveLikedIds(ids) }
+
     /** Thumbed-down tracks. */
     fun dislikedIds(): Set<String> = readLines(KEY_DISLIKED_IDS).toSet()
 
     fun saveDislikedIds(ids: Set<String>) = writeLines(KEY_DISLIKED_IDS, ids.toList())
+
+    fun saveDislikedIdsAsync(ids: Set<String>) = enqueueWrite(KEY_DISLIKED_IDS) { saveDislikedIds(ids) }
 
     /** Every lyric database, in the order they are asked. */
     fun lyricsSourceOrder(): List<String> =
@@ -72,9 +78,16 @@ class DesktopPersistence(
 
     fun saveHistory(songs: List<Song>) = writeSongs(KEY_HISTORY, songs.take(MAX_HISTORY))
 
+    fun saveHistoryAsync(songs: List<Song>) = enqueueWrite(KEY_HISTORY) { saveHistory(songs) }
+
     fun queue(): List<Song> = readSongs(KEY_QUEUE)
 
     fun saveQueue(songs: List<Song>) = writeSongs(KEY_QUEUE, songs.take(MAX_QUEUE))
+
+    fun saveQueueAsync(songs: List<Song>, index: Int? = null) = enqueueWrite(KEY_QUEUE) {
+        saveQueue(songs)
+        if (index != null) saveString("queue_index", index.toString())
+    }
 
     /** Tracks pinned to YouTube's own upload — see [DesktopOriginalVersion]. */
     internal fun originalVersionIds(): Set<String> = readLines(KEY_ORIGINAL_VERSIONS).toSet()
@@ -85,6 +98,8 @@ class DesktopPersistence(
 
     fun saveDownloads(songs: List<Song>) = writeSongs(KEY_DOWNLOADS, songs)
 
+    fun saveDownloadsAsync(songs: List<Song>) = enqueueWrite(KEY_DOWNLOADS) { saveDownloads(songs) }
+
     fun autoDownloadLiked(): Boolean = boolean(KEY_AUTO_DOWNLOAD_LIKED, false)
 
     fun saveAutoDownloadLiked(value: Boolean) = saveBoolean(KEY_AUTO_DOWNLOAD_LIKED, value)
@@ -92,6 +107,10 @@ class DesktopPersistence(
     fun playlists(): List<DesktopPlaylist> = readLines(KEY_PLAYLISTS).mapNotNull(::decodePlaylist)
 
     fun savePlaylists(playlists: List<DesktopPlaylist>) = writeLines(KEY_PLAYLISTS, playlists.map(DesktopPlaylist::toPreferenceLine))
+
+    fun savePlaylistsAsync(playlists: List<DesktopPlaylist>) = enqueueWrite(KEY_PLAYLISTS) { savePlaylists(playlists) }
+
+    private fun enqueueWrite(key: String, block: () -> Unit) = enqueueWrite(preferences, key, block)
 
     fun boolean(key: String, default: Boolean): Boolean = preferences.getBoolean(key, default)
 
@@ -252,6 +271,51 @@ class DesktopPersistence(
     }
 
     internal companion object {
+        private val asyncQueueLock = Any()
+        private val asyncWriteLock = Any()
+        private val pendingWrites = LinkedHashMap<Pair<Preferences, String>, () -> Unit>()
+        private val ioExecutor = Executors.newSingleThreadExecutor { r ->
+            Thread(r, "BitChord-persistence-io").apply { isDaemon = true }
+        }
+
+        init {
+            runCatching {
+                Runtime.getRuntime().addShutdownHook(Thread({ flushPending() }, "BitChord-persistence-shutdown"))
+            }
+        }
+
+        fun enqueueWrite(preferences: Preferences, key: String, block: () -> Unit) {
+            synchronized(asyncQueueLock) {
+                pendingWrites[preferences to key] = block
+            }
+            runCatching { ioExecutor.execute(::drainPending) }
+        }
+
+        fun flushPending() {
+            drainPending()
+            runCatching {
+                ioExecutor.submit(::drainPending).get(3, TimeUnit.SECONDS)
+            }
+        }
+
+        private fun drainPending() {
+            synchronized(asyncWriteLock) {
+                while (true) {
+                    val next = synchronized(asyncQueueLock) {
+                        val iter = pendingWrites.entries.iterator()
+                        if (!iter.hasNext()) {
+                            null
+                        } else {
+                            val entry = iter.next().value
+                            iter.remove()
+                            entry
+                        }
+                    } ?: break
+                    runCatching { next() }
+                }
+            }
+        }
+
         fun encode(value: String): String =
             Base64.getUrlEncoder().withoutPadding().encodeToString(value.toByteArray(StandardCharsets.UTF_8))
 
