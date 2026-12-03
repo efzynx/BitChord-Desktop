@@ -58,6 +58,9 @@ if [ -f "$PROFILE_FILE" ]; then
     fi
 fi
 export JAVA_TOOL_OPTIONS="$JVM_PROFILE_FLAGS ${JAVA_TOOL_OPTIONS:-}"
+if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
+    export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
+fi
 exec /opt/bitchord/bin/BitChord "$@"
 WRAPPER
 chmod 755 "$WORK/STAGE/usr/bin/bitchord"

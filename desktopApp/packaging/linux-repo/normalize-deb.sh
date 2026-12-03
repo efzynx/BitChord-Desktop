@@ -97,7 +97,7 @@ if [ -f "$CFG_FILE" ]; then
     mv "${CFG_FILE}.tmp" "$CFG_FILE"
 fi
 
-# Install /usr/bin/bitchord launcher wrapper honoring ~/.local/share/bitchord/jvm-profile.flags.
+# Install /usr/bin/bitchord launcher wrapper honoring ~/.local/share/bitchord/jvm-profile.flags and Wayland AWT sizing.
 mkdir -p "$WORK/pkg/usr/bin"
 if [ -e "$WORK/pkg/opt/bitchord/bin/BitChord" ]; then
     rm -f "$WORK/pkg/usr/bin/bitchord"
@@ -113,6 +113,9 @@ if [ -f "$PROFILE_FILE" ]; then
     fi
 fi
 export JAVA_TOOL_OPTIONS="$JVM_PROFILE_FLAGS ${JAVA_TOOL_OPTIONS:-}"
+if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
+    export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
+fi
 exec /opt/bitchord/bin/BitChord "$@"
 WRAPPER
     chmod 755 "$WORK/pkg/usr/bin/bitchord"

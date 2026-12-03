@@ -50,7 +50,7 @@ if [ -d "$STAGE/opt/bitchord/lib/runtime" ]; then
     find "$STAGE/opt/bitchord/lib/runtime" -type f \( -path "*/bin/*" -o -name "jspawnhelper" -o -name "*.so*" \) -exec chmod 755 {} +
 fi
 
-# Install /usr/bin/bitchord wrapper honoring ~/.local/share/bitchord/jvm-profile.flags.
+# Install /usr/bin/bitchord wrapper honoring ~/.local/share/bitchord/jvm-profile.flags and Wayland AWT sizing.
 cat > "$STAGE/usr/bin/bitchord" <<'WRAPPER'
 #!/bin/sh
 PROFILE_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/bitchord/jvm-profile.flags"
@@ -63,6 +63,9 @@ if [ -f "$PROFILE_FILE" ]; then
     fi
 fi
 export JAVA_TOOL_OPTIONS="$JVM_PROFILE_FLAGS ${JAVA_TOOL_OPTIONS:-}"
+if [ -n "${WAYLAND_DISPLAY:-}" ] || [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then
+    export _JAVA_AWT_WM_NONREPARENTING="${_JAVA_AWT_WM_NONREPARENTING:-1}"
+fi
 exec /opt/bitchord/bin/BitChord "$@"
 WRAPPER
 chmod 755 "$STAGE/usr/bin/bitchord"
