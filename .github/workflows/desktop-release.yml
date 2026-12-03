@@ -330,16 +330,23 @@ jobs:
       - name: Generate Release Notes Body
         run: |
           : > release-notes.md
-          if [ "$IS_PRERELEASE" = "true" ]; then
+          if [ "$IS_PRERELEASE" != "true" ]; then
             cat << 'EOF' >> release-notes.md
-          > **Pre-release Testing Notice:** This Release Candidate / Beta build is intended for testing upcoming v1.10.2 features, playback reliability fixes, and the SHA-256 verified in-app auto-updater before the final stable release.
+          <p align="center">
+            <img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/banners/banner-v1.10.2-bd.webp" alt="BitChord Desktop Release Banner" width="100%" />
+          </p>
+
+          EOF
+          else
+            cat << 'EOF' >> release-notes.md
+          > **Pre-release Testing Notice:** This Release Candidate / Beta build is intended for testing upcoming features, playback reliability fixes, and the SHA-256 verified in-app auto-updater before the final stable release.
 
           EOF
           fi
           cat << 'EOF' >> release-notes.md
           # ${{ env.RELEASE_TITLE }}
 
-          BitChord Desktop ${{ env.VERSION }} introduces interactive **Replay '26** stories, a redesigned capsule-style **Mini Compact Player**, **Lite Automix** transitions, **Mobile Backup & Restore**, built-in auto-updates, steadier volume for local songs, and major playback reliability improvements.
+          BitChord Desktop ${{ env.VERSION }} introduces interactive **Replay '26** stories, a redesigned **Mini Compact Player** with selectable layouts, **Lite Automix** transitions, **Mobile Backup & Restore**, a refreshed **Local Music** page, built-in auto-updates, steadier volume for local songs, and major playback reliability fixes across Windows and Linux.
 
           ---
 
@@ -349,13 +356,14 @@ jobs:
           - **Lite Automix & Consistent Local Volume:** Lighter Automix transitions alongside automatic loudness balancing across local songs and albums whenever Bit-Perfect mode is off.
           - **Mobile Backup & Restore:** Transfer your library, playlists, listening history, and settings smoothly between BitChord Mobile and Desktop.
           - **Built-In App Updates & Clear Channels:** Download and verify updates safely with one-click **Apply Update & Restart** (AppImage & Windows), copy commands for `APT`, `DNF`, and `Arch`, and strict Stable vs. Beta channel separation.
-          - **Memory Profiles & Bit-Perfect Volume Mode:** Choose memory presets (`Compact`, `Balanced`, `High Capacity`, `Low Latency`) and switch between **Fixed 100%** and **Hardware** volume control on supported DACs.
+          - **Memory Profiles & Bit-Perfect Volume Mode:** Choose memory presets (**Compact 384 MB**, **Balanced 512 MB**, **Low latency 768 MB ZGC**, **High capacity 1024 MB**) and switch between **Fixed 100%** and **Hardware** volume control on supported DACs.
 
           #### Improvements & Fixes
-          - **Next-Track Audio & Stream Recovery:** Fixed next-track playback stalls on Linux/DAC audio outputs and enabled automatic recovery when an online stream fails to open.
+          - **Replay '26 Audio & Windows Playback Recovery:** Fixed silent story previews on Windows and prevented songs from skipping continuously after closing Replay '26.
+          - **Next-Track Audio & Stream Recovery:** Fixed next-track playback stalls on Linux/DAC audio outputs and enabled automatic recovery when an online stream fails or expires after sitting idle.
           - **Cleaner Local Music & Navigation:** Refreshed Local Music layout with format filters, streamlined sidebar navigation, and faster startup with lighter idle resource usage.
           - **Synced Media Widgets & Tray Controls:** Kept Linux/Windows media widgets, scrobbling, and system tray info in sync when controlling playback from the Mini Player while minimized or closed to tray.
-          - **Windows Updates, Memory Presets & Idle Playback:** Fixed Windows installers closing the open app during updates, preserved chosen Memory & GC presets across restarts on Windows, and resolved silent or skipping playback after leaving the app idle on Home.
+          - **Windows Updates & Memory Preset Persistence:** Fixed Windows installers closing the open app during updates and ensured chosen Memory & GC presets stick reliably across restarts on Windows and Arch Linux.
           - **Linux Wayland Window Sizing:** Fixed an issue on tiling Wayland desktops (`niri`, `sway`, `hyprland`) where the app window rendered only in the top-left corner (`#12`, `#13`, thanks to `@everyoneexe`).
 
           ---
