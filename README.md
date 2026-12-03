@@ -231,22 +231,16 @@ Contributions are warmly welcomed! Please read our [Contributing Guide](CONTRIBU
 
 ### Contributors
 
-Thanks to everyone contributing code, bug reports, and ideas to **BitChord Desktop**. This section updates automatically whenever pull requests or issues are created or updated.
+Thanks to everyone contributing code, bug reports, and ideas to **BitChord Desktop**. The top 20 contributors are shown below and update automatically whenever pull requests or issues are created or updated.
 
 <!-- CONTRIBUTORS:START -->
-<table>
-  <tr>
-    <td align="center" valign="top" width="120px">
-      <a href="https://github.com/efzynx"><img src="https://avatars.githubusercontent.com/u/79327979?v=4&s=96" width="64" alt="efzynx" /><br /><sub><b>efzynx</b></sub></a><br /><sub>Maintainer</sub>
-    </td>
-    <td align="center" valign="top" width="120px">
-      <a href="https://github.com/everyoneexe"><img src="https://avatars.githubusercontent.com/u/198324830?v=4&s=96" width="64" alt="everyoneexe" /><br /><sub><b>everyoneexe</b></sub></a><br /><sub>Code, Issues</sub>
-    </td>
-    <td align="center" valign="top" width="120px">
-      <a href="https://github.com/MeNavel"><img src="https://avatars.githubusercontent.com/u/72872337?v=4&s=96" width="64" alt="MeNavel" /><br /><sub><b>MeNavel</b></sub></a><br /><sub>Issues</sub>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <a href="https://github.com/efzynx"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/contributors/efzynx.svg?v=a5fd673f" alt="efzynx - Maintainer" height="52" /></a>
+  &nbsp;
+  <a href="https://github.com/everyoneexe"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/contributors/everyoneexe.svg?v=56b931fa" alt="everyoneexe - Code · Issues" height="52" /></a>
+  &nbsp;
+  <a href="https://github.com/MeNavel"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/contributors/MeNavel.svg?v=6608b4de" alt="MeNavel - Issues" height="52" /></a>
+</p>
 <!-- CONTRIBUTORS:END -->
 
 ### Credits & Acknowledgements

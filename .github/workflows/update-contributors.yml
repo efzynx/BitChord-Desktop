@@ -44,23 +44,47 @@ jobs:
           fetch-depth: 1
           token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Checkout Assets Branch
+        uses: actions/checkout@v4
+        with:
+          ref: assets
+          path: _assets
+          fetch-depth: 1
+          token: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Set Up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Generate Contributors Table
+      - name: Generate Contributor Cards & README Section
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           BITCHORD_MAINTAINER: ${{ github.repository_owner }}
           README_PATH: README.md
+          ASSETS_DIR: _assets
+          MAX_CONTRIBUTORS: '20'
         run: python3 .github/scripts/update_contributors.py
+
+      - name: Push Updated SVG Cards to Assets Branch
+        run: |
+          if [ -z "$(git -C _assets status --porcelain)" ]; then
+            echo "Contributor SVG cards on assets branch are already up to date."
+            exit 0
+          fi
+
+          git -C _assets config user.name "github-actions[bot]"
+          git -C _assets config user.email "github-actions[bot]@users.noreply.github.com"
+          git -C _assets add -A contributors
+          git -C _assets commit -m "chore(assets): update contributor cards [skip ci]"
+          git -C _assets pull --rebase origin assets
+          git -C _assets push origin assets
 
       - name: Commit and Push README Updates
         run: |
           if git diff --quiet README.md; then
-            echo "Contributors list is already up to date."
+            echo "README contributors section is already up to date."
             exit 0
           fi
 
