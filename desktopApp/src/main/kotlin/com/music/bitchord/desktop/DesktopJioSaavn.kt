@@ -199,6 +199,15 @@ internal object DesktopMusicSources {
         forDownload: Boolean = false,
     ): Result<DesktopStream> = DesktopSourceRegistry.resolve(song, qualityOverride, excludedSourceId, forDownload)
 
+    suspend fun probeDownloadOptions(song: Song): List<DesktopDownloadPlatformOption> =
+        DesktopSourceRegistry.probeDownloadOptions(song)
+
+    suspend fun resolveForSource(
+        song: Song,
+        sourceId: String,
+        qualityOverride: String? = null,
+    ): Result<DesktopStream> = DesktopSourceRegistry.resolveForSource(song, sourceId, qualityOverride)
+
     /** As [resolve], but for playback: races the sources and reports what is still running. */
     suspend fun resolveLive(
         song: Song,

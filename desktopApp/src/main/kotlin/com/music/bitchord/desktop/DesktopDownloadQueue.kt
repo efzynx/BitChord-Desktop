@@ -31,6 +31,9 @@ data class DesktopDownloadItem(
     val state: DesktopDownloadState,
     /** The order it was asked for in, which is the order the queue reaches it in. */
     val sequence: Long,
+    val quality: String? = null,
+    val preferredSourceId: String? = null,
+    val matchedSong: Song? = null,
 )
 
 /**
@@ -76,13 +79,24 @@ object DesktopDownloadQueue {
      * A second tap on a track already queued or running is a no-op rather than a second transfer:
      * the row it would produce is the same row.
      */
-    fun enqueue(song: Song) {
+    fun enqueue(
+        song: Song,
+        quality: String? = null,
+        preferredSourceId: String? = null,
+        matchedSong: Song? = null,
+    ) {
         val id = song.videoId
         if (id.isBlank()) return
         val item = synchronized(lock) {
             if (id in pending || id in running) return
-            DesktopDownloadItem(song, DesktopDownloadState.Queued, sequence.incrementAndGet())
-                .also { pending[id] = it }
+            DesktopDownloadItem(
+                song = song,
+                state = DesktopDownloadState.Queued,
+                sequence = sequence.incrementAndGet(),
+                quality = quality,
+                preferredSourceId = preferredSourceId,
+                matchedSong = matchedSong,
+            ).also { pending[id] = it }
         }
         _active.update { it + (id to item) }
         ensureWorkers()
@@ -121,9 +135,9 @@ object DesktopDownloadQueue {
 
     /** Puts a failed track back at the end of the queue. */
     fun retry(videoId: String) {
-        val song = _active.value[videoId]?.song ?: return
+        val item = _active.value[videoId] ?: return
         _active.update { it - videoId }
-        enqueue(song)
+        enqueue(item.song, item.quality, item.preferredSourceId, item.matchedSong)
     }
 
     private fun ensureWorkers() {
@@ -144,7 +158,12 @@ object DesktopDownloadQueue {
                 onRunning(id, currentJob())
                 _active.update { it + (id to item.copy(state = DesktopDownloadState.Running(0f))) }
                 val result = runCatching {
-                    DesktopDownloadManager.download(item.song) { downloaded, total ->
+                    DesktopDownloadManager.download(
+                        song = item.song,
+                        quality = item.quality ?: DesktopPersistence().string("download_quality", "LOSSLESS"),
+                        preferredSourceId = item.preferredSourceId,
+                        resolvedSong = item.matchedSong,
+                    ) { downloaded, total ->
                         val fraction = if (total != null && total > 0L) {
                             (downloaded.toDouble() / total).toFloat().coerceIn(0f, 1f)
                         } else {

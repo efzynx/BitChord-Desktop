@@ -24,6 +24,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.ui.components.PillSegmentedControl
@@ -88,8 +91,32 @@ internal fun LazyListScope.desktopSettingsSourcesSection(
                     },
                 )
             }
+            val streamPrimaryTitle = DesktopStrings["d_stream_primary_youtube", "YouTube Music primary stream"]
+            row(streamPrimaryTitle, "stream", "youtube", "primary") {
+                val persistence = remember { DesktopPersistence() }
+                var primaryYouTube by remember { mutableStateOf(persistence.streamPrimaryYouTube()) }
+                DesktopSettingsRow(
+                    icon = Icons.Rounded.PlayCircle,
+                    title = streamPrimaryTitle,
+                    subtitle = DesktopStrings[
+                        "d_stream_primary_youtube_subtitle",
+                        "Stream directly from YouTube Music; choose installed platforms and formats when downloading",
+                    ],
+                    trailing = {
+                        Switch(
+                            checked = primaryYouTube,
+                            onCheckedChange = { checked ->
+                                primaryYouTube = checked
+                                persistence.setStreamPrimaryYouTube(checked)
+                            },
+                            colors = desktopSwitchColors(),
+                        )
+                    },
+                )
+            }
         }
     }
+    desktopSettingsByoExtensionsSection(search)
 }
 
 internal fun LazyListScope.desktopSettingsDownloadsSection(
@@ -128,6 +155,7 @@ internal fun LazyListScope.desktopSettingsDownloadsSection(
             }
         }
     }
+    desktopSettingsByoExtensionsSection(search)
 }
 
 internal fun LazyListScope.desktopSettingsPlaybackSection(
@@ -519,6 +547,7 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
             }
         }
     }
+    desktopSettingsByoExtensionsSection(search)
 }
 
 internal fun LazyListScope.desktopSettingsChoiceSubPage(

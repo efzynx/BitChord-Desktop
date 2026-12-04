@@ -153,6 +153,23 @@ class DesktopAddonTest {
     }
 
     @Test
+    fun anExtensionRegistryIsIdentifiedAndEmptyRegistryIsRejected() {
+        val body = """
+            {"version":1,"extensions":[
+              {"id":"demo","name":"demo","display_name":"Demo","version":"1.0.0","download_url":"https://example.com/demo.sflx"}
+            ]}
+        """.trimIndent()
+
+        val found = DesktopSourceFormats.detect(body, "https://registry.example/registry.json")
+        assertTrue(found is DesktopDetectedFormat.ExtensionRegistry)
+        assertEquals(1, found.registry.extensions.size)
+        assertEquals("demo", found.registry.extensions.first().id)
+
+        val empty = DesktopSourceFormats.detect("""{"version":1,"extensions":[]}""")
+        assertTrue(empty is DesktopDetectedFormat.Unsupported)
+    }
+
+    @Test
     fun aRefusalSaysWhatWasFoundRatherThanWhatWasWanted() {
         val notJson = DesktopSourceFormats.detect("<html>nope</html>")
         assertTrue(notJson is DesktopDetectedFormat.Unsupported)

@@ -681,4 +681,15 @@
     <string name="d_mini_player_style_default_desc">Klasik kompakt kart</string>
     <string name="d_mini_player_style_1">Stil 1</string>
     <string name="d_mini_player_style_1_desc">Kapsül ve hızlı çekmece</string>
+    <string name="d_byo_extensions">BYO Uzantıları</string>
+    <string name="d_byo_extensions_footer">Varsayılan olarak boştur. Kendi uyumlu depo URL adresinizi ekleyin veya yerel Rust çalışma zamanı ile çalışan bir .sflx paketi yükleyin.</string>
+    <string name="d_add_extension_repo">Uzantı deposu ekle</string>
+    <string name="d_install_local_sflx">.sflx paketi yükle</string>
+    <string name="d_verify_session">Oturumu doğrula</string>
+    <string name="d_clear_session">Oturumu temizle</string>
+    <string name="d_stream_primary_youtube">YouTube Music birincil akış</string>
+    <string name="d_stream_primary_youtube_subtitle">Doğrudan YouTube Music üzerinden çalın; indirirken yüklü platformu ve biçimi seçin</string>
+    <string name="d_download_choose_source">Platform ve biçim seçin</string>
+    <string name="d_download_scanning_sources">Kullanılabilir platformlar denetleniyor…</string>
+    <string name="d_download_no_other_sources">Bu parça için uygun platform bulunamadı</string>
 </resources>

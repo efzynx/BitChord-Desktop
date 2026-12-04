@@ -36,6 +36,24 @@ internal data class DesktopSourceDescriptor(
     val skippedByQuality: Boolean = false,
 )
 
+internal data class DesktopDownloadFormatOption(
+    val qualityKey: String,
+    val label: String,
+    val detail: String,
+)
+
+internal data class DesktopDownloadPlatformOption(
+    val sourceId: String,
+    val platformName: String,
+    val detail: String,
+    val matchedSong: Song,
+    val formats: List<DesktopDownloadFormatOption>,
+    val needsVerification: Boolean = false,
+    val extId: String? = null,
+    val extDirPath: String? = null,
+    val errorMessage: String? = null,
+)
+
 /** Desktop counterpart of Android's SourceRegistry. */
 internal object DesktopSourceRegistry {
     private interface SourceAdapter {
@@ -84,6 +102,41 @@ internal object DesktopSourceRegistry {
             DesktopModuleSource.stream(config, song, quality)
 
         override suspend fun matches(song: Song): List<Song> = DesktopModuleSource.matches(config, song)
+    }
+
+    private class ExtensionAdapter(
+        val ext: DesktopInstalledExtension,
+    ) : SourceAdapter {
+        override val config = DesktopSourceConfig(
+            id = DesktopExtensionSource.sourceId(ext.id),
+            kind = DesktopSourceKind.CUSTOM_MODULE,
+            label = ext.displayName.ifBlank { ext.id },
+            baseUrl = ext.installPath,
+            enabled = true,
+        )
+
+        override val descriptor: DesktopSourceDescriptor
+            get() = DesktopSourceDescriptor(
+                id = config.id,
+                name = config.label,
+                detail = ext.description.ifBlank { "BYO Extension (${ext.version})" },
+                kind = DesktopSourceKind.CUSTOM_MODULE,
+                configured = true,
+                enabled = true,
+                supportsLossless = true,
+            )
+
+        override fun owns(song: Song): Boolean =
+            DesktopExtensionSource.parseTrack(song.videoId)?.extId == ext.id
+
+        override suspend fun resolve(song: Song, quality: String?): Result<DesktopStream?> =
+            DesktopExtensionSource.stream(ext, song, quality, interactiveVerify = false)
+
+        override suspend fun resolveOwned(song: Song, quality: String?): Result<DesktopStream?> =
+            DesktopExtensionSource.stream(ext, song, quality, interactiveVerify = true)
+
+        override suspend fun matches(song: Song): List<Song> =
+            DesktopExtensionSource.matches(ext, song)
     }
 
     private class JioAdapter(
@@ -147,9 +200,12 @@ internal object DesktopSourceRegistry {
      * `worthPrefetching`.
      */
     fun mayServeFromAddon(song: Song): Boolean {
-        val addons = playbackAdapters(null).filterIsInstance<AddonAdapter>()
+        if (DesktopPersistence().streamPrimaryYouTube() && hasYouTubeOriginal(song)) return false
+        val addons = playbackAdapters(null).filter { it is AddonAdapter || it is ExtensionAdapter }
         if (addons.isEmpty()) return false
-        if (DesktopAddonSource.parseTrack(song.videoId) != null) return true
+        if (DesktopAddonSource.parseTrack(song.videoId) != null || DesktopExtensionSource.parseTrack(song.videoId) != null) {
+            return true
+        }
         return hasYouTubeOriginal(song) && !song.isVideo && !DesktopOriginalVersion.isPinned(song.videoId)
     }
 
@@ -179,8 +235,8 @@ internal object DesktopSourceRegistry {
      * For a download, minus any addon whose manifest says `allowDownloads: 0`, so the next source
      * in line serves the file.
      */
-    private fun adapters(forDownload: Boolean = false): List<SourceAdapter> =
-        configs()
+    private fun adapters(forDownload: Boolean = false): List<SourceAdapter> {
+        val configuredAdapters = configs()
             .inSourceOrder()
             .filter { it.enabled && it.isComplete }
             .filterNot { forDownload && it.kind == DesktopSourceKind.ADDON && !DesktopAddonSource.allowsDownloads(it) }
@@ -194,6 +250,10 @@ internal object DesktopSourceRegistry {
                     DesktopSourceKind.YOUTUBE -> YouTubeAdapter(config)
                 }
             }
+        val extensionAdapters = DesktopExtensionSource.enabledExtensions()
+            .map(::ExtensionAdapter)
+        return extensionAdapters + configuredAdapters
+    }
 
     fun descriptors(): List<DesktopSourceDescriptor> = configs()
         .inSourceOrder()
@@ -214,8 +274,12 @@ internal object DesktopSourceRegistry {
     ): Result<DesktopStream> = runCatching {
         val available = playbackAdapters(quality, forDownload)
         val moduleReference = DesktopModuleSource.parseTrack(song.videoId)
+        val extensionReference = DesktopExtensionSource.parseTrack(song.videoId)
         val addonReference = DesktopAddonSource.parseTrack(song.videoId)
         val owned = when {
+            extensionReference != null -> available.firstOrNull {
+                it.config.id == DesktopExtensionSource.sourceId(extensionReference.extId)
+            }
             addonReference != null -> available.firstOrNull { it.config.id == addonReference.sourceId }
             moduleReference?.sourceId != null -> available.firstOrNull { it.config.id == moduleReference.sourceId }
             moduleReference != null -> available.firstOrNull {
@@ -230,7 +294,7 @@ internal object DesktopSourceRegistry {
         // than refused the way a disabled source's row is.
         val heldBack = addonReference != null && owned == null &&
             configs().any { it.id == addonReference.sourceId && it.enabled && it.isComplete }
-        if (!heldBack && (addonReference != null || moduleReference != null || song.videoId.startsWith("jiosaavn:"))) {
+        if (!heldBack && (extensionReference != null || addonReference != null || moduleReference != null || song.videoId.startsWith("jiosaavn:"))) {
             if (owned == null) error("The source for this track is disabled or no longer configured")
             // This path has nothing to race.
             DesktopTrackLog.log(
@@ -271,16 +335,19 @@ internal object DesktopSourceRegistry {
         }
 
         // A normal YouTube row is offered to every higher-priority source first so a configured
-        // FLAC/module or JioSaavn copy is used when available.
-        for (source in available.filter {
-            it.config.kind != DesktopSourceKind.YOUTUBE &&
-                it.config.id != excludedSourceId &&
-                !DesktopOriginalVersion.isPinned(song.videoId)
-        }) {
-            val matched = source.match(song) ?: continue
-            source.resolve(matched, quality).getOrNull()
-                ?.takeIf { playableHere(source, it) }
-                ?.let { return@runCatching it }
+        // FLAC/module or JioSaavn copy is used when available, unless YouTube primary streaming is kept on.
+        val preferYouTubeStream = !forDownload && DesktopPersistence().streamPrimaryYouTube()
+        if (!preferYouTubeStream) {
+            for (source in available.filter {
+                it.config.kind != DesktopSourceKind.YOUTUBE &&
+                    it.config.id != excludedSourceId &&
+                    !DesktopOriginalVersion.isPinned(song.videoId)
+            }) {
+                val matched = source.match(song) ?: continue
+                source.resolve(matched, quality).getOrNull()
+                    ?.takeIf { playableHere(source, it) }
+                    ?.let { return@runCatching it }
+            }
         }
         val youtube = available.firstOrNull {
             it.config.kind == DesktopSourceKind.YOUTUBE && it.config.id != excludedSourceId
@@ -312,6 +379,7 @@ internal object DesktopSourceRegistry {
     ): Result<DesktopLiveResolution> = runCatching {
         val available = playbackAdapters(quality)
         val owned = available.any { it.owns(song) } ||
+            DesktopExtensionSource.parseTrack(song.videoId) != null ||
             DesktopModuleSource.parseTrack(song.videoId) != null ||
             song.videoId.startsWith("jiosaavn:")
         if (owned) {
@@ -321,7 +389,9 @@ internal object DesktopSourceRegistry {
         val youtube = available.firstOrNull {
             it.config.kind == DesktopSourceKind.YOUTUBE && it.config.id != excludedSourceId
         }
-        val higher = if (DesktopOriginalVersion.isPinned(song.videoId)) {
+        val higher = if (DesktopPersistence().streamPrimaryYouTube()) {
+            emptyList()
+        } else if (DesktopOriginalVersion.isPinned(song.videoId)) {
             // Sent back to YouTube's own upload by hand.
             DesktopTrackLog.log("'${song.title}' is pinned to YouTube's original by the listener")
             emptyList()
@@ -549,13 +619,18 @@ internal object DesktopSourceRegistry {
     /** Whether this row has a YouTube upload behind it to go back to. */
     fun hasYouTubeOriginal(song: Song): Boolean =
         DesktopAddonSource.parseTrack(song.videoId) == null &&
+            DesktopExtensionSource.parseTrack(song.videoId) == null &&
             DesktopModuleSource.parseTrack(song.videoId) == null &&
             !song.videoId.startsWith("jiosaavn:") &&
             song.videoId.isNotBlank()
 
     /** The configured source a stream came from, for a log line. */
     internal fun sourceNameFor(stream: DesktopStream): String =
-        configs().firstOrNull { it.id == stream.sourceId }?.displayName ?: "a configured source"
+        configs().firstOrNull { it.id == stream.sourceId }?.displayName
+            ?: DesktopExtensionSource.installedExtensions()
+                .firstOrNull { DesktopExtensionSource.sourceId(it.id) == stream.sourceId }
+                ?.displayName
+            ?: "a configured source"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -584,4 +659,142 @@ internal object DesktopSourceRegistry {
         } ?: DesktopPersistence().audioQuality()
 
     private fun youtubeCeiling(qualityOverride: String?): Int = ceiling(qualityOverride).maxKbps
+
+    /**
+     * Probes every enabled downloadable platform in parallel to see which ones have a matching
+     * copy of [song], together with the download formats each platform offers.
+     */
+    suspend fun probeDownloadOptions(song: Song): List<DesktopDownloadPlatformOption> = coroutineScope {
+        val sources = adapters(forDownload = true)
+        sources.map { source ->
+            async {
+                val timedResult = withTimeoutOrNull(DOWNLOAD_PROBE_TIMEOUT_MS) {
+                    probeSingleSource(source, song)
+                }
+                if (timedResult == null && source is ExtensionAdapter) {
+                    DesktopTrackLog.log("${source.descriptor.name}: timed out searching for '${song.title}'")
+                }
+                timedResult
+            }
+        }.mapNotNull { it.await() }
+    }
+
+    private suspend fun probeSingleSource(
+        source: SourceAdapter,
+        song: Song,
+    ): DesktopDownloadPlatformOption? {
+        if (source is ExtensionAdapter) {
+            val extDir = java.io.File(source.ext.installPath)
+            val authed = !source.ext.hasSignedSession ||
+                DesktopExtensionBridge.sessionStatus(extDir).getOrNull()?.authenticated == true
+            if (!authed) {
+                DesktopTrackLog.log("${source.descriptor.name}: verification required before searching/downloading")
+                return DesktopDownloadPlatformOption(
+                    sourceId = source.config.id,
+                    platformName = source.descriptor.name,
+                    detail = "Verification required",
+                    matchedSong = song,
+                    formats = emptyList(),
+                    needsVerification = true,
+                    extId = source.ext.id,
+                    extDirPath = source.ext.installPath,
+                )
+            }
+
+            val probe = if (source.owns(song)) {
+                DesktopExtensionSource.ExtensionDownloadProbe(matchedSong = song, needsVerification = false)
+            } else {
+                DesktopExtensionSource.probeDownload(source.ext, song)
+            }
+            if (probe.needsVerification) {
+                return DesktopDownloadPlatformOption(
+                    sourceId = source.config.id,
+                    platformName = source.descriptor.name,
+                    detail = "Verification required",
+                    matchedSong = song,
+                    formats = emptyList(),
+                    needsVerification = true,
+                    extId = source.ext.id,
+                    extDirPath = source.ext.installPath,
+                )
+            }
+            val matched = probe.matchedSong ?: return null
+            val matchedLabel = listOfNotNull(
+                matched.title.takeIf(String::isNotBlank),
+                matched.artist.takeIf(String::isNotBlank),
+            ).joinToString(" — ")
+            return DesktopDownloadPlatformOption(
+                sourceId = source.config.id,
+                platformName = source.descriptor.name,
+                detail = matchedLabel.ifBlank { source.descriptor.detail },
+                matchedSong = matched,
+                formats = downloadFormatsFor(source, matched),
+                needsVerification = false,
+                extId = source.ext.id,
+                extDirPath = source.ext.installPath,
+            )
+        }
+
+        val matched = when {
+            source.owns(song) -> song
+            source.config.kind == DesktopSourceKind.YOUTUBE && hasYouTubeOriginal(song) -> song
+            else -> runCatching { source.match(song) }.getOrNull()
+        } ?: return null
+
+        val formats = downloadFormatsFor(source, matched)
+        val matchedLabel = listOfNotNull(
+            matched.title.takeIf(String::isNotBlank),
+            matched.artist.takeIf(String::isNotBlank),
+        ).joinToString(" — ")
+        return DesktopDownloadPlatformOption(
+            sourceId = source.config.id,
+            platformName = source.descriptor.name,
+            detail = matchedLabel.ifBlank { source.descriptor.detail },
+            matchedSong = matched,
+            formats = formats,
+        )
+    }
+
+    /** Resolves [song] specifically through the chosen [sourceId] for downloading. */
+    suspend fun resolveForSource(
+        song: Song,
+        sourceId: String,
+        quality: String?,
+    ): Result<DesktopStream> = runCatching {
+        val adapter = adapters(forDownload = true).firstOrNull { it.config.id == sourceId }
+            ?: error("Selected download source ($sourceId) is unavailable")
+        val target = if (adapter.owns(song) || (adapter.config.kind == DesktopSourceKind.YOUTUBE && hasYouTubeOriginal(song))) {
+            song
+        } else {
+            adapter.match(song) ?: error("${adapter.descriptor.name} has no matching copy of '${song.title}'")
+        }
+        val stream = adapter.resolveOwned(target, quality).getOrThrow()
+            ?: error("${adapter.descriptor.name} returned no audio stream")
+        check(playableHere(adapter, stream)) {
+            "${adapter.descriptor.name} offered a stream that cannot be decoded here"
+        }
+        stream
+    }
+
+    private fun downloadFormatsFor(source: SourceAdapter, matched: Song): List<DesktopDownloadFormatOption> = when {
+        source is ExtensionAdapter -> buildList {
+            add(DesktopDownloadFormatOption("HI_RES_LOSSLESS", "FLAC 24-Bit Max", "Highest available Hi-Res FLAC"))
+            add(DesktopDownloadFormatOption("HI_RES", "FLAC 24-Bit", "Up to 24-bit / 96 kHz FLAC"))
+            add(DesktopDownloadFormatOption("LOSSLESS", "FLAC 16-Bit", "CD quality 16-bit / 44.1 kHz"))
+        }
+        source.config.kind == DesktopSourceKind.ADDON || source.config.kind == DesktopSourceKind.CUSTOM_MODULE || source.config.kind == DesktopSourceKind.MODULE -> listOf(
+            DesktopDownloadFormatOption("LOSSLESS", "FLAC / Lossless", "Bit-exact lossless where offered"),
+            DesktopDownloadFormatOption("HIGH", "High Quality", "Standard compressed stream"),
+        )
+        source.config.kind == DesktopSourceKind.JIOSAAVN -> listOf(
+            DesktopDownloadFormatOption("HIGH", "AAC / M4A", "320 kbps"),
+        )
+        else -> listOf(
+            DesktopDownloadFormatOption("HIGH", "Best Audio", "Opus / M4A highest available"),
+            DesktopDownloadFormatOption("MEDIUM", "Medium", "~171 kbps Opus"),
+            DesktopDownloadFormatOption("LOW", "Low", "~64 kbps smallest download"),
+        )
+    }
+
+    private const val DOWNLOAD_PROBE_TIMEOUT_MS = 25_000L
 }

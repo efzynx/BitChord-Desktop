@@ -914,15 +914,29 @@ fun BitChordDesktopApp() {
             return
         }
         if (song.videoId in downloads.map(Song::videoId) || song.localPath != null) return
-        DesktopDownloadQueue.enqueue(song)
+        overlays.downloadPickerSong = song
     }
 
     /** Deletes the file a download saved and forgets the record. */
     fun removeDownload(song: Song) {
+        val matchingRecords = downloads.filter {
+            it.videoId == song.videoId ||
+                (song.localPath != null && it.localPath == song.localPath)
+        }
+        val deleteTargets = (matchingRecords + song).distinctBy {
+            it.localPath ?: it.localUri ?: it.videoId
+        }
+        val removedIds = matchingRecords.mapTo(mutableSetOf()) { it.videoId } + song.videoId
+        downloads = downloads.filterNot {
+            it.videoId in removedIds ||
+                (song.localPath != null && it.localPath == song.localPath)
+        }
+        persistence.saveDownloadsAsync(downloads)
         scope.launch {
-            withContext(Dispatchers.IO) { DesktopDownloadManager.delete(song) }
-            downloads = downloads.filterNot { it.videoId == song.videoId }
-            persistence.saveDownloadsAsync(downloads)
+            withContext(Dispatchers.IO) {
+                deleteTargets.forEach { DesktopDownloadManager.delete(it) }
+            }
+            localMusicRevision++
         }
     }
 
@@ -2115,7 +2129,9 @@ fun BitChordDesktopApp() {
     fun songActionsFor(song: Song) = DesktopSongActions(
         signedIn = youtubeSignedIn,
         disliked = song.videoId in dislikedIds,
-        downloaded = downloads.any { it.videoId == song.videoId },
+        downloaded = downloads.any {
+            it.videoId == song.videoId || (song.localPath != null && it.localPath == song.localPath)
+        },
         downloadInProgress = song.videoId in downloadInProgress,
         sleepTimerMinutes = sleepTimerMinutes,
         sleepAfterTrack = sleepAfterTrack,
@@ -4620,6 +4636,21 @@ fun BitChordDesktopApp() {
                     }
                     if (overlays.downloadManager) {
                         DesktopDownloadManagerDialog(onDismiss = { overlays.downloadManager = false })
+                    }
+                    overlays.downloadPickerSong?.let { target ->
+                        DesktopDownloadPickerDialog(
+                            song = target,
+                            onDismiss = { overlays.downloadPickerSong = null },
+                            onSelect = { sourceId, matchedSong, qualityKey ->
+                                overlays.downloadPickerSong = null
+                                DesktopDownloadQueue.enqueue(
+                                    song = target,
+                                    quality = qualityKey,
+                                    preferredSourceId = sourceId,
+                                    matchedSong = matchedSong,
+                                )
+                            },
+                        )
                     }
                     if (overlays.lastfmLogin) {
                         DesktopLastfmLoginDialog(onDismiss = { overlays.lastfmLogin = false })

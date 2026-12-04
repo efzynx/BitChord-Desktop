@@ -676,6 +676,14 @@ internal fun DesktopSourceEditorDialog(
                             message = "Module index · ${detected.moduleCount} modules"
                             if (thenSave) onSave(asIndex)
                         }
+                        is DesktopDetectedFormat.ExtensionRegistry -> {
+                            val repoUrl = detected.url.ifBlank { candidate.baseUrl }
+                            val added = if (thenSave) DesktopPersistence().addExtensionRepoUrl(repoUrl) else false
+                            message = "Extension registry · ${detected.registry.extensions.size} extensions"
+                            if (thenSave) {
+                                if (added) onDismiss() else message = "Extension registry already saved"
+                            }
+                        }
                         is DesktopDetectedFormat.Unsupported -> message = detected.reason
                     }
                 },

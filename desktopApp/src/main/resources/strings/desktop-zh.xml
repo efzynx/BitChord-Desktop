@@ -681,4 +681,15 @@
     <string name="d_mini_player_style_default_desc">经典紧凑卡片</string>
     <string name="d_mini_player_style_1">样式 1</string>
     <string name="d_mini_player_style_1_desc">胶囊与快捷抽屉</string>
+    <string name="d_byo_extensions">BYO 扩展</string>
+    <string name="d_byo_extensions_footer">默认为空。添加你自己的兼容仓库 URL，或安装由原生 Rust 运行时驱动的本地 .sflx 扩展包。</string>
+    <string name="d_add_extension_repo">添加扩展仓库</string>
+    <string name="d_install_local_sflx">安装 .sflx 扩展包</string>
+    <string name="d_verify_session">验证会话</string>
+    <string name="d_clear_session">清除会话</string>
+    <string name="d_stream_primary_youtube">以 YouTube Music 为主播放源</string>
+    <string name="d_stream_primary_youtube_subtitle">直接通过 YouTube Music 播放；下载时可选择已安装的平台和音频格式</string>
+    <string name="d_download_choose_source">选择平台和格式</string>
+    <string name="d_download_scanning_sources">正在检查可用平台…</string>
+    <string name="d_download_no_other_sources">没有找到适用于此曲目的可用平台</string>
 </resources>

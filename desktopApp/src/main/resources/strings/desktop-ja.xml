@@ -681,4 +681,15 @@
     <string name="d_mini_player_style_default_desc">クラシックコンパクトカード</string>
     <string name="d_mini_player_style_1">スタイル 1</string>
     <string name="d_mini_player_style_1_desc">カプセル＆クイックドロワー</string>
+    <string name="d_byo_extensions">BYO 拡張機能</string>
+    <string name="d_byo_extensions_footer">既定では空です。互換性のあるリポジトリ URL を追加するか、ネイティブ Rust ランタイムで動作するローカルの .sflx パッケージをインストールします。</string>
+    <string name="d_add_extension_repo">拡張機能リポジトリを追加</string>
+    <string name="d_install_local_sflx">.sflx パッケージをインストール</string>
+    <string name="d_verify_session">セッションを確認</string>
+    <string name="d_clear_session">セッションを消去</string>
+    <string name="d_stream_primary_youtube">YouTube Music をメインストリームにする</string>
+    <string name="d_stream_primary_youtube_subtitle">再生は YouTube Music を優先し、ダウンロード時にインストール済みプラットフォームと形式を選択します</string>
+    <string name="d_download_choose_source">プラットフォームと形式を選択</string>
+    <string name="d_download_scanning_sources">利用可能なプラットフォームを確認中…</string>
+    <string name="d_download_no_other_sources">この曲に一致するプラットフォームが見つかりません</string>
 </resources>

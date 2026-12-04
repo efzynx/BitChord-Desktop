@@ -681,4 +681,15 @@
     <string name="d_mini_player_style_default_desc">Scheda compatta classica</string>
     <string name="d_mini_player_style_1">Stile 1</string>
     <string name="d_mini_player_style_1_desc">Capsula e barra rapida</string>
+    <string name="d_byo_extensions">Estensioni BYO</string>
+    <string name="d_byo_extensions_footer">Vuoto per impostazione predefinita. Aggiungi un URL di repository compatibile o installa un pacchetto .sflx locale basato sul runtime nativo Rust.</string>
+    <string name="d_add_extension_repo">Aggiungi repository estensioni</string>
+    <string name="d_install_local_sflx">Installa pacchetto .sflx</string>
+    <string name="d_verify_session">Verifica sessione</string>
+    <string name="d_clear_session">Cancella sessione</string>
+    <string name="d_stream_primary_youtube">YouTube Music come stream principale</string>
+    <string name="d_stream_primary_youtube_subtitle">Riproduci direttamente da YouTube Music; scegli piattaforma installata e formato al download</string>
+    <string name="d_download_choose_source">Scegli piattaforma e formato</string>
+    <string name="d_download_scanning_sources">Verifica delle piattaforme disponibili…</string>
+    <string name="d_download_no_other_sources">Nessuna piattaforma corrispondente disponibile per questo brano</string>
 </resources>

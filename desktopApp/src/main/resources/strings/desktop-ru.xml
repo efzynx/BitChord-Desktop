@@ -681,4 +681,15 @@
     <string name="d_mini_player_style_default_desc">Классическая компактная карточка</string>
     <string name="d_mini_player_style_1">Стиль 1</string>
     <string name="d_mini_player_style_1_desc">Капсула и быстрая панель</string>
+    <string name="d_byo_extensions">Расширения BYO</string>
+    <string name="d_byo_extensions_footer">Пусто по умолчанию. Добавьте собственный совместимый URL репозитория или установите локальный пакет .sflx на базе нативной среды Rust.</string>
+    <string name="d_add_extension_repo">Добавить репозиторий расширений</string>
+    <string name="d_install_local_sflx">Установить пакет .sflx</string>
+    <string name="d_verify_session">Подтвердить сеанс</string>
+    <string name="d_clear_session">Очистить сеанс</string>
+    <string name="d_stream_primary_youtube">YouTube Music как основной поток</string>
+    <string name="d_stream_primary_youtube_subtitle">Воспроизводить напрямую с YouTube Music; при скачивании выбирать платформу и формат</string>
+    <string name="d_download_choose_source">Выберите платформу и формат</string>
+    <string name="d_download_scanning_sources">Поиск доступных платформ…</string>
+    <string name="d_download_no_other_sources">Нет подходящих платформ для этого трека</string>
 </resources>

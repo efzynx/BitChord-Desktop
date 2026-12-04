@@ -74,6 +74,12 @@ internal object DesktopAnalysisRuntime {
         System.load(unpack("/native/$fileName", fileName).toString())
     }
 
+    /** Unpacks a native shared library from jar resources and returns its filesystem path, if bundled. */
+    internal fun unpackNative(name: String): Path? = runCatching {
+        val fileName = System.mapLibraryName(name)
+        unpack("/native/$fileName", fileName)
+    }.getOrNull()
+
     /** The absolute path of a model, unpacked on first use. */
     fun modelPath(asset: String): String = unpack("/models/$asset", asset).toString()
 

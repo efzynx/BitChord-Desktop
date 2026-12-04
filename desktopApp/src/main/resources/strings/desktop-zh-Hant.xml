@@ -681,4 +681,15 @@
     <string name="d_mini_player_style_default_desc">經典精簡卡片</string>
     <string name="d_mini_player_style_1">樣式 1</string>
     <string name="d_mini_player_style_1_desc">膠囊與快捷抽屜</string>
+    <string name="d_byo_extensions">BYO 擴充功能</string>
+    <string name="d_byo_extensions_footer">預設為空。新增你自己的相容儲存庫 URL，或安裝由原生 Rust 執行時期驅動的本機 .sflx 套件。</string>
+    <string name="d_add_extension_repo">新增擴充功能儲存庫</string>
+    <string name="d_install_local_sflx">安裝 .sflx 套件</string>
+    <string name="d_verify_session">驗證工作階段</string>
+    <string name="d_clear_session">清除工作階段</string>
+    <string name="d_stream_primary_youtube">以 YouTube Music 為主播放來源</string>
+    <string name="d_stream_primary_youtube_subtitle">直接透過 YouTube Music 串流播放；下載時可選擇已安裝的平台與音訊格式</string>
+    <string name="d_download_choose_source">選擇平台與格式</string>
+    <string name="d_download_scanning_sources">正在檢查可用平台…</string>
+    <string name="d_download_no_other_sources">找不到適用於此曲目的可用平台</string>
 </resources>

@@ -681,4 +681,15 @@
     <string name="d_mini_player_style_default_desc">כרטיס קומפקטי קלאסי</string>
     <string name="d_mini_player_style_1">סגנון 1</string>
     <string name="d_mini_player_style_1_desc">קפסולה ומגירה מהירה</string>
+    <string name="d_byo_extensions">הרחבות BYO</string>
+    <string name="d_byo_extensions_footer">ריק כברירת מחדל. הוסף כתובת מאגר תואמת משלך או התקן חבילת .sflx מקומית המופעלת על ידי סביבת Rust המקומית.</string>
+    <string name="d_add_extension_repo">הוסף מאגר הרחבות</string>
+    <string name="d_install_local_sflx">התקן חבילת .sflx</string>
+    <string name="d_verify_session">אמת הפעלה</string>
+    <string name="d_clear_session">נקה הפעלה</string>
+    <string name="d_stream_primary_youtube">YouTube Music כמקור הזרמה ראשי</string>
+    <string name="d_stream_primary_youtube_subtitle">הזרם ישירות מ-YouTube Music; בחר פלטפורמה מותקנת ופורמט בעת ההורדה</string>
+    <string name="d_download_choose_source">בחר פלטפורמה ופורמט</string>
+    <string name="d_download_scanning_sources">בודק פלטפורמות זמינות…</string>
+    <string name="d_download_no_other_sources">אין פלטפורמות תואמות זמינות לרצועה זו</string>
 </resources>

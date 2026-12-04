@@ -40,16 +40,19 @@ When interacting with the repository maintainer (`efzyn`):
 * Media files must be compressed (e.g., WebP or optimized PNG) before uploading to the `assets` branch.
 
 ### 3.2. Branching & PR Workflows
-* **Target Remote:** Pull Requests must always target `efzynx/BitChord-Desktop` (`main`). Never submit or redirect pull requests to the upstream repository (`kushagrasinghx/BitChord`).
+* **Target Remote:** All Pull Requests and workflows target `efzynx/BitChord-Desktop`. Never submit or redirect pull requests to the upstream repository (`kushagrasinghx/BitChord`).
 * **Branch Strategy:**
-  * `main`: Protected production branch.
-  * `feat/**` or `fix/**`: Feature or update branches (e.g., `feat/desktop-v1.9.2`).
+  * `main`: Protected production branch. Merging or pushing tagged commits here triggers `desktop-release.yml` and publishes **stable public releases** to GitHub Releases.
+  * `rc`: Release-candidate staging branch used exclusively for **GitHub Pre-releases** (`v*-rc.*` via `desktop-release.yml`) before promoting to `main`.
+  * `beta`: Internal/community beta staging branch. Used with `desktop-preview.yml` (`Desktop Beta Preview Build`) to generate downloadable workflow artifacts (e.g., `1.10.3-beta.1`) **without publishing to GitHub Releases**.
+  * `feat/**` or `fix/**`: Feature or bugfix branches (e.g., `fix/download-platform-picker`). Merged first to `beta` for preview testing (or directly to `main` for hotfixes) before promoting to `rc` and `main`.
   * `assets`: Dedicated orphan branch for media assets.
-* **Commit Messages:** Follow Conventional Commits (`feat(desktop): ...`, `fix(desktop): ...`, `docs: ...`, `chore: ...`).
+* **Commit Messages:** Follow Conventional Commits (`feat(desktop): ...`, `fix(desktop): ...`, `docs: ...`, `chore: ...`, `ci: ...`).
 
 ### 3.3. Phased Execution & Verification
 * Do not skip phases or prematurely bump versions without user testing and approval.
-* Confirm features locally before tagging or opening releases.
+* Never publish beta preview builds from `beta` into GitHub Releases; only `rc` (pre-releases) and `main` (stable releases) may publish to GitHub Releases.
+* Confirm features locally and on `beta` preview builds before promoting to `rc` or `main`.
 
 ---
 

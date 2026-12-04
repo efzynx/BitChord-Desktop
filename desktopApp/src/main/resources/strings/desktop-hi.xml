@@ -681,4 +681,15 @@
     <string name="d_mini_player_style_default_desc">क्लासिक कॉम्पैक्ट कार्ड</string>
     <string name="d_mini_player_style_1">शैली 1</string>
     <string name="d_mini_player_style_1_desc">कैप्सूल और त्वरित पैनल</string>
+    <string name="d_byo_extensions">BYO एक्सटेंशन</string>
+    <string name="d_byo_extensions_footer">डिफ़ॉल्ट रूप से खाली। अपना संगत रिपॉज़िटरी URL जोड़ें या नेटिव Rust रनटाइम द्वारा संचालित स्थानीय .sflx पैकेज इंस्टॉल करें।</string>
+    <string name="d_add_extension_repo">एक्सटेंशन रिपॉज़िटरी जोड़ें</string>
+    <string name="d_install_local_sflx">.sflx पैकेज इंस्टॉल करें</string>
+    <string name="d_verify_session">सत्र सत्यापित करें</string>
+    <string name="d_clear_session">सत्र साफ़ करें</string>
+    <string name="d_stream_primary_youtube">YouTube Music मुख्य स्ट्रीम</string>
+    <string name="d_stream_primary_youtube_subtitle">सीधे YouTube Music से स्ट्रीम करें; डाउनलोड करते समय इंस्टॉल किए गए प्लेटफ़ॉर्म और फ़ॉर्मेट चुनें</string>
+    <string name="d_download_choose_source">प्लेटफ़ॉर्म और फ़ॉर्मेट चुनें</string>
+    <string name="d_download_scanning_sources">उपलब्ध प्लेटफ़ॉर्म जाँचे जा रहे हैं…</string>
+    <string name="d_download_no_other_sources">इस ट्रैक के लिए कोई मेल खाने वाला प्लेटफ़ॉर्म उपलब्ध नहीं है</string>
 </resources>
