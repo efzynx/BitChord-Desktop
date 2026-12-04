@@ -1,0 +1,231 @@
+name: Desktop macOS Release Assets
+
+on:
+  workflow_run:
+    workflows:
+      - Desktop Multi-Platform Release
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing release tag (e.g. v1.10.2 or v1.10.3-rc.1; blank uses v<bitchordVersionName>)'
+        required: false
+        default: ''
+      arch:
+        description: 'Target macOS architecture'
+        type: choice
+        required: true
+        default: 'all'
+        options:
+          - all
+          - macos-arm64
+          - macos-x86_64
+      macos_package:
+        description: 'macOS package format'
+        type: choice
+        required: true
+        default: 'all'
+        options:
+          - all
+          - dmg
+          - pkg
+
+permissions:
+  contents: write
+
+jobs:
+  prepare-macos:
+    name: Resolve Target Release & macOS Matrix
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{ steps.resolve.outputs.should_run }}
+      tag_name: ${{ steps.resolve.outputs.tag_name }}
+      version: ${{ steps.resolve.outputs.version }}
+      checkout_ref: ${{ steps.resolve.outputs.checkout_ref }}
+      macos_matrix: ${{ steps.resolve.outputs.macos_matrix }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Resolve Release Tag & Architecture Matrix
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            RUN_ID="${{ github.event.workflow_run.id }}"
+            HEAD_SHA="${{ github.event.workflow_run.head_sha }}"
+            HEAD_BRANCH="${{ github.event.workflow_run.head_branch }}"
+
+            PUBLISH_CONCLUSION="$(gh api "repos/${{ github.repository }}/actions/runs/${RUN_ID}/jobs" \
+              --jq '.jobs[] | select(.name == "Publish GitHub Release") | .conclusion' | head -n1 || true)"
+
+            if [ "$PUBLISH_CONCLUSION" != "success" ]; then
+              echo "Publish GitHub Release did not run or succeed (conclusion: ${PUBLISH_CONCLUSION:-unknown}); skipping macOS asset build."
+              echo "should_run=false" >> $GITHUB_OUTPUT
+              echo 'macos_matrix=[{"arch":"arm64","runner":"macos-15"}]' >> $GITHUB_OUTPUT
+              exit 0
+            fi
+
+            TAG_NAME="$(gh api "repos/${{ github.repository }}/releases?per_page=15" \
+              --jq ".[] | select(.target_commitish == \"$HEAD_SHA\") | .tag_name" | head -n1 || true)"
+
+            if [ -z "$TAG_NAME" ]; then
+              if [[ "$HEAD_BRANCH" == v* ]]; then
+                CANDIDATE="$HEAD_BRANCH"
+              else
+                BASE_VERSION="$(sed -n 's/.*extra\["bitchordVersionName"\] = "\(.*\)".*/\1/p' build.gradle.kts)"
+                CANDIDATE="v${BASE_VERSION}"
+              fi
+              if gh release view "$CANDIDATE" >/dev/null 2>&1; then
+                TAG_NAME="$CANDIDATE"
+              fi
+            fi
+
+            if [ -z "$TAG_NAME" ] || ! gh release view "$TAG_NAME" >/dev/null 2>&1; then
+              echo "No matching GitHub Release found for ${HEAD_SHA}; skipping macOS asset build."
+              echo "should_run=false" >> $GITHUB_OUTPUT
+              echo 'macos_matrix=[{"arch":"arm64","runner":"macos-15"}]' >> $GITHUB_OUTPUT
+              exit 0
+            fi
+
+            CHECKOUT_REF="$HEAD_SHA"
+            ARCH_CHOICE="all"
+          else
+            INPUT_TAG="${{ github.event.inputs.tag }}"
+            if [ -n "$INPUT_TAG" ]; then
+              if [[ "$INPUT_TAG" == v* ]]; then
+                TAG_NAME="$INPUT_TAG"
+              else
+                TAG_NAME="v$INPUT_TAG"
+              fi
+            else
+              BASE_VERSION="$(sed -n 's/.*extra\["bitchordVersionName"\] = "\(.*\)".*/\1/p' build.gradle.kts)"
+              TAG_NAME="v${BASE_VERSION}"
+            fi
+
+            if ! gh release view "$TAG_NAME" >/dev/null 2>&1; then
+              echo "Error: Release $TAG_NAME does not exist. Run Desktop Multi-Platform Release first."
+              exit 1
+            fi
+
+            CHECKOUT_REF="${{ github.sha }}"
+            ARCH_CHOICE="${{ github.event.inputs.arch || 'all' }}"
+          fi
+
+          VERSION="${TAG_NAME#v}"
+          case "$ARCH_CHOICE" in
+            macos-arm64)
+              MACOS_MATRIX='[{"arch":"arm64","runner":"macos-15"}]'
+              ;;
+            macos-x86_64)
+              MACOS_MATRIX='[{"arch":"x86_64","runner":"macos-15-intel"}]'
+              ;;
+            *)
+              MACOS_MATRIX='[{"arch":"arm64","runner":"macos-15"},{"arch":"x86_64","runner":"macos-15-intel"}]'
+              ;;
+          esac
+
+          echo "Target Release Tag: $TAG_NAME"
+          echo "Target Version: $VERSION"
+          echo "Checkout Ref: $CHECKOUT_REF"
+          echo "macOS Matrix: $MACOS_MATRIX"
+          echo "should_run=true" >> $GITHUB_OUTPUT
+          echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "checkout_ref=$CHECKOUT_REF" >> $GITHUB_OUTPUT
+          echo "macos_matrix=$MACOS_MATRIX" >> $GITHUB_OUTPUT
+
+  build-and-upload-macos:
+    name: Build & Upload macOS Assets (${{ matrix.arch }})
+    needs: prepare-macos
+    if: needs.prepare-macos.outputs.should_run == 'true'
+    # Only builds macOS packages and attaches them to the already-published release.
+    # Tag creation, release notes, README updates, APT/DNF, and AUR stay owned by
+    # Desktop Multi-Platform Release (Windows & Linux).
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.prepare-macos.outputs.macos_matrix) }}
+    runs-on: ${{ matrix.runner }}
+    env:
+      TAG_NAME: ${{ needs.prepare-macos.outputs.tag_name }}
+      VERSION: ${{ needs.prepare-macos.outputs.version }}
+      PKG: ${{ github.event.inputs.macos_package || 'all' }}
+      GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+      GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare-macos.outputs.checkout_ref }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Set up Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktopApp/native/extensions
+
+      - name: Grant Execute Permission for Gradle
+        run: chmod +x gradlew
+
+      - name: Build macOS Packages
+        run: |
+          TASKS=""
+          case "${{ env.PKG }}" in
+            dmg)  TASKS=":desktopApp:packageDmg" ;;
+            pkg)  TASKS=":desktopApp:packagePkg" ;;
+            all)  TASKS=":desktopApp:packageDmg :desktopApp:packagePkg" ;;
+            *)    echo "Unsupported macos_package: ${{ env.PKG }}"; exit 1 ;;
+          esac
+          ./gradlew $TASKS -Pbitchord.target=macos -Pbitchord.version="${{ env.VERSION }}" --no-daemon
+
+      - name: Collect macOS Packages & Checksums
+        run: |
+          ARCH=$(uname -m)
+          mkdir -p dist/macos
+          if [ "${{ env.PKG }}" = "dmg" ] || [ "${{ env.PKG }}" = "all" ]; then
+            for f in $(find desktopApp/build/compose/binaries/main/dmg -name "*.dmg"); do
+              cp "$f" "dist/macos/BitChord-${{ env.VERSION }}-macos-${ARCH}.dmg"
+            done
+          fi
+          if [ "${{ env.PKG }}" = "pkg" ] || [ "${{ env.PKG }}" = "all" ]; then
+            for f in $(find desktopApp/build/compose/binaries/main/pkg -name "*.pkg"); do
+              cp "$f" "dist/macos/BitChord-${{ env.VERSION }}-macos-${ARCH}.pkg"
+            done
+          fi
+          (
+            cd dist/macos
+            shasum -a 256 BitChord-${{ env.VERSION }}-macos-${ARCH}.* > "SHA256SUMS-macos-${ARCH}.txt"
+            cat "SHA256SUMS-macos-${ARCH}.txt"
+          )
+          ls -lh dist/macos/
+
+      - name: Upload macOS Assets to Existing Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for attempt in 1 2 3; do
+            if gh release upload "$TAG_NAME" dist/macos/* --clobber; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            sleep 5
+          done
