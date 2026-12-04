@@ -1,6 +1,6 @@
-# BitChord Desktop Guide (Linux & Windows)
+# BitChord Desktop Guide (Linux, Windows & macOS)
 
-BitChord Desktop is a native, high-performance YouTube Music client for desktop platforms (**Linux & Windows**), built using **Compose Multiplatform** (Jetpack Compose on Desktop JVM) with an aesthetic *frosted-glass* interface, low-latency audio processing, and deep operating system integrations.
+BitChord Desktop is a native, high-performance YouTube Music client for desktop platforms (**Linux, Windows & macOS**), built using **Compose Multiplatform** (Jetpack Compose on Desktop JVM) with an aesthetic *frosted-glass* interface, low-latency audio processing, and deep operating system integrations.
 
 ---
 
@@ -157,4 +157,24 @@ If downloading the tarball or building from source, use the provided installatio
 
 # Build Windows MSI / EXE (on Windows):
 gradlew.bat :desktopApp:packageMsi :desktopApp:packageExe
+```
+
+### macOS Build Commands (Trial)
+
+> macOS support is experimental. Builds must run on a Mac: DMG and PKG packages cannot be cross-built from Linux or Windows. Intel Macs produce an `x86_64` build and Apple Silicon Macs produce an `arm64` build; there is no universal binary yet. Packages are currently unsigned, so Gatekeeper shows a warning on first launch (right-click the app and choose Open).
+
+```bash
+# 1. Run the desktop application locally:
+./gradlew :desktopApp:run
+
+# 2. Package a DMG disk image:
+./gradlew :desktopApp:packageDmg
+# Output package: desktopApp/build/compose/binaries/main/dmg/BitChord-*.dmg
+
+# 3. Package a PKG installer:
+./gradlew :desktopApp:packagePkg
+# Output package: desktopApp/build/compose/binaries/main/pkg/BitChord-*.pkg
+
+# 4. Execute desktop unit test suite:
+./gradlew :desktopApp:test
 ```
