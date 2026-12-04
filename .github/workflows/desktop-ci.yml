@@ -14,31 +14,79 @@ on:
       - rc
       - beta
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'Target platform to test manually'
+        type: choice
+        required: true
+        default: 'all'
+        options:
+          - all
+          - linux
+          - windows
+          - macos
+          - macos-arm64
+          - macos-x86_64
+          - backend
 
 concurrency:
   group: desktop-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  prepare-ci:
+    name: Resolve CI Targets
+    runs-on: ubuntu-latest
+    outputs:
+      run_desktop: ${{ steps.resolve.outputs.run_desktop }}
+      run_backend: ${{ steps.resolve.outputs.run_backend }}
+      desktop_matrix: ${{ steps.resolve.outputs.desktop_matrix }}
+    steps:
+      - name: Select Matrix
+        id: resolve
+        run: |
+          TARGET="${{ github.event.inputs.target || 'all' }}"
+          RUN_DESKTOP="true"
+          RUN_BACKEND="false"
+          case "$TARGET" in
+            linux)
+              MATRIX='[{"os":"ubuntu-latest","label":"Linux","run_shared":true}]'
+              ;;
+            windows)
+              MATRIX='[{"os":"windows-latest","label":"Windows","run_shared":false}]'
+              ;;
+            macos)
+              MATRIX='[{"os":"macos-15","label":"macOS arm64","run_shared":false},{"os":"macos-15-intel","label":"macOS x86_64","run_shared":false}]'
+              ;;
+            macos-arm64)
+              MATRIX='[{"os":"macos-15","label":"macOS arm64","run_shared":false}]'
+              ;;
+            macos-x86_64)
+              MATRIX='[{"os":"macos-15-intel","label":"macOS x86_64","run_shared":false}]'
+              ;;
+            backend)
+              RUN_DESKTOP="false"
+              RUN_BACKEND="true"
+              MATRIX='[{"os":"ubuntu-latest","label":"Linux","run_shared":true}]'
+              ;;
+            *)
+              RUN_BACKEND="true"
+              MATRIX='[{"os":"ubuntu-latest","label":"Linux","run_shared":true},{"os":"windows-latest","label":"Windows","run_shared":false},{"os":"macos-15","label":"macOS arm64","run_shared":false},{"os":"macos-15-intel","label":"macOS x86_64","run_shared":false}]'
+              ;;
+          esac
+          echo "run_desktop=$RUN_DESKTOP" >> $GITHUB_OUTPUT
+          echo "run_backend=$RUN_BACKEND" >> $GITHUB_OUTPUT
+          echo "desktop_matrix=$MATRIX" >> $GITHUB_OUTPUT
+
   desktop-test:
     name: Desktop (${{ matrix.label }})
+    needs: prepare-ci
+    if: needs.prepare-ci.outputs.run_desktop == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            label: Linux
-            run_shared: true
-          - os: windows-latest
-            label: Windows
-            run_shared: false
-          - os: macos-15
-            label: macOS arm64
-            run_shared: false
-          - os: macos-15-intel
-            label: macOS x86_64
-            run_shared: false
+        include: ${{ fromJSON(needs.prepare-ci.outputs.desktop_matrix) }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -90,6 +138,8 @@ jobs:
 
   backend-test:
     name: Party Backend (Go)
+    needs: prepare-ci
+    if: needs.prepare-ci.outputs.run_backend == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository

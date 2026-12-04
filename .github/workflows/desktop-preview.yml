@@ -17,6 +17,8 @@ on:
           - linux
           - windows
           - macos
+          - macos-arm64
+          - macos-x86_64
       linux_package:
         description: 'Linux package format (ignored if platform=windows)'
         type: choice
@@ -58,11 +60,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.resolve.outputs.version }}
+      macos_matrix: ${{ steps.resolve.outputs.macos_matrix }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Determine Version
+      - name: Determine Version & macOS Matrix
         id: resolve
         run: |
           if [ -n "${{ github.event.inputs.version }}" ]; then
@@ -77,8 +80,22 @@ jobs:
             exit 1
           fi
 
+          case "${{ github.event.inputs.platform || 'all' }}" in
+            macos-arm64)
+              MACOS_MATRIX='[{"arch":"arm64","runner":"macos-15"}]'
+              ;;
+            macos-x86_64)
+              MACOS_MATRIX='[{"arch":"x86_64","runner":"macos-15-intel"}]'
+              ;;
+            *)
+              MACOS_MATRIX='[{"arch":"arm64","runner":"macos-15"},{"arch":"x86_64","runner":"macos-15-intel"}]'
+              ;;
+          esac
+
           echo "Preview Version: $VERSION"
+          echo "macOS Matrix: $MACOS_MATRIX"
           echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "macos_matrix=$MACOS_MATRIX" >> $GITHUB_OUTPUT
 
   build-linux:
     name: Build Linux Preview (${{ github.event.inputs.linux_package || 'appimage' }})
@@ -340,7 +357,7 @@ jobs:
   build-macos:
     name: Build macOS Preview (${{ github.event.inputs.macos_package || 'dmg' }} / ${{ matrix.arch }})
     needs: prepare-preview
-    if: github.event.inputs.platform == 'all' || github.event.inputs.platform == 'macos'
+    if: github.event.inputs.platform == 'all' || startsWith(github.event.inputs.platform, 'macos')
     # Trial: DMG/PKG are unsigned, no signing or notarization yet.
     # No universal binary: each architecture builds on its own runner.
     # macos-15 is Apple Silicon (arm64). Pinned because macos-latest currently
@@ -349,11 +366,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: arm64
-            runner: macos-15
-          - arch: x86_64
-            runner: macos-15-intel
+        include: ${{ fromJSON(needs.prepare-preview.outputs.macos_matrix) }}
     runs-on: ${{ matrix.runner }}
     env:
       VERSION: ${{ needs.prepare-preview.outputs.version }}
