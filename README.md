@@ -76,50 +76,6 @@ The architectural reconstruction, desktop porting, C++/FFmpeg optimizations, bug
 
 ---
 
-## Key Features
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-
-### Aesthetic Interface & Experience
-- **Apple Music-Style Aesthetic Player**: Liquid blur and frosted-glass chrome with an interactive blurred progress scrub on hover.
-- **Dynamic Color Palette**: Real-time Material color extraction directly from album artwork.
-- **Smart Overflow Marquee**: Auto-scrolling horizontal marquee for song titles, artist credits, and albums when the window is compact.
-- **Multi-Artist & Album Navigation**: Clickable multi-artist credits and direct album jump buttons from the player bar.
-- **Synchronized Syllable Lyrics**: Frame-rate accurate word-by-word animated lyrics (powered by LRCLIB, BetterLyrics, YouTube Captions, KuGou, and local embedded tags).
-- **Animated Album Canvas**: Spotify Canvas and visual motion artwork support.
-- **Responsive Layout**: Seamless transition between wide-screen desktop mode and compact floating navigation.
-
-### Social & Collaborative Listening
-<a id="listen-together-party-mode"></a>
-- **Listen Together (Party Mode)**: Real-time room synchronization to listen with friends simultaneously.
-- **Cloudflare Quick Tunnel**: One-click public tunneling via `trycloudflare.com` to host party rooms without opening router ports or configuring static IPs.
-- **Multi-Language Support**: Fully dynamic localization system supporting English and Indonesian.
-
-    </td>
-    <td width="50%" valign="top">
-
-### High-Fidelity Audio Engine
-- **Native FFmpeg 7.1 Pipeline**: JavaCPP hardware-accelerated audio decoding supporting Lossless Hi-Res (FLAC, ALAC, WAV) and standard web formats (Opus, AAC, MP3, WebM).
-- **Windowed Range Streaming**: Eliminates Google Video HTTP 403 Forbidden throttling using chunked byte-range requests.
-- **Headless PoToken Minter**: Built-in headless WebKit WebEngine to process Google BotGuard scripts and mint integrity tokens without user intervention.
-- **Bit-Perfect DAC Output**: Exclusive USB DAC audio stream passthrough.
-- **Gapless & Crossfade**: Smooth 0–12 second transitions between tracks.
-- **DJ Automix Transition**: Dynamic beat and tempo-matched song transitions.
-
-### System & Connectivity
-- **Native Discord RPC**: Local IPC via Unix Domain Sockets (Linux) and Named Pipes (Windows)—no bot tokens or account logins required.
-- **Audio Scrobbling**: Built-in Last.fm and ListenBrainz tracking.
-- **Local Library & File Watching**: Real-time directory monitoring (`~/Music`, `~/Downloads`) via Java NIO `WatchService`.
-- **In-App Updater & Diagnostics**: System information dashboard detecting OS, CPU architecture, Java runtime, and package format with GitHub release check.
-
-    </td>
-  </tr>
-</table>
-
----
-
 ## Desktop Architecture & Native Integrations
 
 ### Linux Platform Integration
