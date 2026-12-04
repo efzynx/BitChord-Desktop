@@ -691,4 +691,15 @@
     <string name="d_mini_player_style_default_desc">Kartu ringkas klasik</string>
     <string name="d_mini_player_style_1">Gaya 1</string>
     <string name="d_mini_player_style_1_desc">Kapsul &amp; laci cepat</string>
+    <string name="d_byo_extensions">Ekstensi BYO</string>
+    <string name="d_byo_extensions_footer">Kosong secara bawaan. Tambahkan URL repositori yang kompatibel atau pasang paket .sflx lokal melalui runtime Rust native.</string>
+    <string name="d_add_extension_repo">Tambah repositori ekstensi</string>
+    <string name="d_install_local_sflx">Pasang paket .sflx</string>
+    <string name="d_verify_session">Verifikasi sesi</string>
+    <string name="d_clear_session">Hapus sesi</string>
+    <string name="d_stream_primary_youtube">YouTube Music stream utama</string>
+    <string name="d_stream_primary_youtube_subtitle">Putar stream langsung dari YouTube Music; pilih platform terpasang dan format saat mengunduh</string>
+    <string name="d_download_choose_source">Pilih platform dan format</string>
+    <string name="d_download_scanning_sources">Memeriksa platform yang tersedia…</string>
+    <string name="d_download_no_other_sources">Tidak ada platform yang cocok untuk lagu ini</string>
 </resources>

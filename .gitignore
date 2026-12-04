@@ -56,3 +56,6 @@ promo_assets/
 
 # Wrangler local cache
 .wrangler/
+
+# Rust native build artifacts
+desktopApp/native/extensions/target/

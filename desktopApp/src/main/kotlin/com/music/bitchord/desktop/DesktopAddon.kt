@@ -803,6 +803,9 @@ internal sealed interface DesktopDetectedFormat {
     /** A module index: JS plugins listed under `category:*` keys. */
     data class ModuleIndex(val moduleCount: Int, val url: String) : DesktopDetectedFormat
 
+    /** A BYO extension repository (`registry.json`) listing downloadable packages. */
+    data class ExtensionRegistry(val registry: DesktopExtensionRegistry, val url: String) : DesktopDetectedFormat
+
     data class Unsupported(val reason: String) : DesktopDetectedFormat
 }
 
@@ -870,6 +873,16 @@ internal object DesktopSourceFormats {
             }
         }
 
+        // BYO extension repository (`registry.json`) listing `.sflx` / `.spotiflac-ext` packages.
+        if (obj["extensions"] is JsonArray) {
+            val parsed = parseExtensionRegistry(body).getOrElse { err ->
+                return DesktopDetectedFormat.Unsupported(
+                    err.message ?: "That extension registry listed no valid extensions",
+                )
+            }
+            return DesktopDetectedFormat.ExtensionRegistry(parsed, url)
+        }
+
         val looksLikeManifest = obj["resources"] is JsonArray ||
             (obj.containsKey("id") && (obj.containsKey("name") || obj.containsKey("version")))
         if (looksLikeManifest) {
@@ -896,6 +909,32 @@ internal object DesktopSourceFormats {
         }
         val keys = obj.keys.take(4).joinToString(", ").ifBlank { "nothing" }
         return DesktopDetectedFormat.Unsupported("Unrecognised JSON — it holds $keys")
+    }
+
+    private fun parseExtensionRegistry(body: String): Result<DesktopExtensionRegistry> {
+        if (DesktopExtensionBridge.available) {
+            return DesktopExtensionBridge.parseRegistry(body)
+        }
+        return runCatching {
+            val parsed = DesktopExtensionBridge.json.decodeFromString<DesktopExtensionRegistry>(body)
+            val valid = parsed.extensions.mapNotNull { entry ->
+                val resolvedId = entry.id.trim().ifBlank { entry.name.trim() }
+                val resolvedUrl = entry.downloadUrl.trim()
+                if (resolvedId.isBlank() || resolvedUrl.isBlank()) {
+                    null
+                } else {
+                    entry.copy(
+                        id = resolvedId,
+                        name = entry.name.trim().ifBlank { resolvedId },
+                        displayName = entry.displayName.trim().ifBlank { entry.name.trim().ifBlank { resolvedId } },
+                        downloadUrl = resolvedUrl,
+                        sha256 = entry.sha256.trim().lowercase(),
+                    )
+                }
+            }
+            check(valid.isNotEmpty()) { "That extension registry listed no valid extensions" }
+            parsed.copy(extensions = valid)
+        }
     }
 
     /** Stand-in for an addon that works but published nothing describing itself. */

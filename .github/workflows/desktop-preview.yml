@@ -93,10 +93,18 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
+      - name: Set up Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktopApp/native/extensions
+
       - name: Install Packaging Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y fakeroot dpkg-dev rpm wget file libfuse2 zstd libarchive-tools
+          sudo apt-get install -y fakeroot dpkg-dev rpm wget file libfuse2 zstd libarchive-tools libclang-dev
 
       - name: Grant Execute Permission for Gradle & Scripts
         run: |
@@ -226,6 +234,14 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
           cache: gradle
+
+      - name: Set up Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktopApp/native/extensions
 
       - name: Ensure Inno Setup 6 is Available
         if: env.PKG == 'exe' || env.PKG == 'all'

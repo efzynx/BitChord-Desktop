@@ -75,4 +75,38 @@ class DesktopDownloadQueueTest {
     fun `four transfers run at once, matching Android`() {
         assertEquals(4, DesktopDownloadQueue.WORKERS)
     }
+
+    @Test
+    fun `deleting a download removes both explicit path and fallback file in local folder`() {
+        val dir = java.nio.file.Files.createTempDirectory("bitchord-dl-del-test")
+        try {
+            val explicitFile = dir.resolve("Artist - Explicit Track.flac").apply {
+                java.nio.file.Files.writeString(this, "audio")
+            }
+            val songWithPath = Song(
+                videoId = "v1",
+                title = "Explicit Track",
+                artist = "Artist",
+                thumbnailUrl = "",
+                localPath = explicitFile.toString(),
+                localUri = explicitFile.toUri().toString(),
+            )
+            assertTrue(DesktopDownloadManager.delete(songWithPath, dir))
+            assertFalse(java.nio.file.Files.exists(explicitFile))
+
+            val fallbackFile = dir.resolve("Raim Laode - Arti Hidup.flac").apply {
+                java.nio.file.Files.writeString(this, "audio")
+            }
+            val songWithoutPath = Song(
+                videoId = "v2",
+                title = "Arti Hidup",
+                artist = "Raim Laode",
+                thumbnailUrl = "",
+            )
+            assertTrue(DesktopDownloadManager.delete(songWithoutPath, dir))
+            assertFalse(java.nio.file.Files.exists(fallbackFile))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
 }

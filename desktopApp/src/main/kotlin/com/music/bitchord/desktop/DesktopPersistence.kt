@@ -230,6 +230,63 @@ class DesktopPersistence(
     fun moduleIndexUrl(): String =
         sourceConfigs().firstOrNull { it.kind == DesktopSourceKind.CUSTOM_MODULE }?.baseUrl.orEmpty()
 
+    /** BYO extension registry URLs added by the user (empty by default). */
+    fun extensionRepoUrls(): List<String> = readLines(KEY_EXTENSION_REPOS)
+
+    fun saveExtensionRepoUrls(urls: List<String>) {
+        writeLines(KEY_EXTENSION_REPOS, urls.map(String::trim).filter(String::isNotBlank).distinct())
+    }
+
+    fun addExtensionRepoUrl(url: String): Boolean {
+        val trimmed = url.trim()
+        if (trimmed.isBlank()) return false
+        val wanted = canonicalSourceUrl(trimmed)
+        val current = extensionRepoUrls()
+        if (current.any { canonicalSourceUrl(it) == wanted }) return false
+        saveExtensionRepoUrls(current + trimmed)
+        return true
+    }
+
+    fun removeExtensionRepoUrl(url: String) {
+        val wanted = canonicalSourceUrl(url.trim())
+        saveExtensionRepoUrls(extensionRepoUrls().filterNot { canonicalSourceUrl(it) == wanted })
+    }
+
+    fun extensionEnabled(extId: String): Boolean =
+        preferences.getBoolean("byo_ext_enabled_${extId.trim()}", true)
+
+    fun setExtensionEnabled(extId: String, enabled: Boolean) {
+        preferences.putBoolean("byo_ext_enabled_${extId.trim()}", enabled)
+        runCatching { preferences.flush() }
+    }
+
+    fun extensionCustomEndpoint(extId: String): String =
+        string("byo_ext_endpoint_${extId.trim()}")
+
+    fun extensionCustomEndpointApiKey(extId: String): String =
+        string("byo_ext_apikey_${extId.trim()}")
+
+    fun saveExtensionSettings(extId: String, customEndpoint: String, apiKey: String) {
+        val id = extId.trim()
+        saveString("byo_ext_endpoint_$id", customEndpoint.trim())
+        saveString("byo_ext_apikey_$id", apiKey.trim())
+    }
+
+    fun extensionSettingsJson(extId: String): String =
+        DesktopExtensionBridge.buildSettingsJson(
+            extensionCustomEndpoint(extId),
+            extensionCustomEndpointApiKey(extId),
+        )
+
+    /** Whether YouTube Music serves live streams directly instead of racing add-ons/extensions. */
+    fun streamPrimaryYouTube(): Boolean =
+        preferences.getBoolean(KEY_STREAM_PRIMARY_YOUTUBE, true)
+
+    fun setStreamPrimaryYouTube(enabled: Boolean) {
+        preferences.putBoolean(KEY_STREAM_PRIMARY_YOUTUBE, enabled)
+        runCatching { preferences.flush() }
+    }
+
     /** The single module URL older desktop builds stored, as a source entry. */
     private fun migrateLegacySources(): List<DesktopSourceConfig> {
         val legacyUrl = string(KEY_MODULE_INDEX_URL).trim()
@@ -401,6 +458,8 @@ class DesktopPersistence(
         private const val KEY_AUDIO_QUALITY_RUNGS = "audio_quality_rungs"
         const val KEY_SOURCE_CONFIGS = "source_configs"
         const val KEY_SOURCE_CONFIGS_PROTECTED = "source_configs_dpapi_v1"
+        const val KEY_EXTENSION_REPOS = "byo_extension_repos"
+        const val KEY_STREAM_PRIMARY_YOUTUBE = "stream_primary_youtube"
         const val MAX_HISTORY = 100
         const val MAX_QUEUE = 200
         const val DELIMITER = "|"

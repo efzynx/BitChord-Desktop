@@ -1,0 +1,39 @@
+[package]
+name = "bitchord_extensions"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Native BYO extension registry, package installer, and JS runtime core for BitChord Desktop."
+
+[lib]
+name = "bitchord_extensions"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+base64 = "0.22"
+getrandom = "0.2"
+hex = "0.4"
+hmac = "0.12"
+md-5 = "0.10"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha1 = "0.10"
+sha2 = "0.10"
+thiserror = "2.0"
+ureq = { version = "2.12", default-features = false, features = ["tls"] }
+url = "2.5"
+zeroize = "1.8"
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+
+[target.'cfg(not(windows))'.dependencies]
+rquickjs = { version = "=0.15.0", features = ["bindgen"] }
+
+[target.'cfg(windows)'.dependencies]
+rquickjs = "=0.15.0"
+
+[dev-dependencies]
+tempfile = "3.14"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"

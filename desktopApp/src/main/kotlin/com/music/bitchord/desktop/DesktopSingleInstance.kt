@@ -91,6 +91,15 @@ internal class DesktopSingleInstance private constructor(
         } else {
             payload.split('\u001F').filter(String::isNotBlank)
         }
+        val callbackUri = args.firstOrNull {
+            it.startsWith("mornye://", ignoreCase = true) ||
+                it.startsWith("spotiflac://", ignoreCase = true) ||
+                it.startsWith("bitchord://", ignoreCase = true)
+        }
+        if (callbackUri != null && DesktopExtensionAuth.submitManualGrant(callbackUri)) {
+            onShowHandler()
+            return
+        }
         val mediaAction = args.firstOrNull {
             it == "--play-pause" || it == "--next" || it == "--previous"
         }

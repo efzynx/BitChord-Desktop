@@ -681,4 +681,15 @@
     <string name="d_mini_player_style_default_desc">Carte compacte classique</string>
     <string name="d_mini_player_style_1">Style 1</string>
     <string name="d_mini_player_style_1_desc">Capsule et tiroir rapide</string>
+    <string name="d_byo_extensions">Extensions BYO</string>
+    <string name="d_byo_extensions_footer">Vide par défaut. Ajoutez votre propre URL de dépôt compatible ou installez un paquet .sflx local via le moteur Rust natif.</string>
+    <string name="d_add_extension_repo">Ajouter un dépôt d\'extensions</string>
+    <string name="d_install_local_sflx">Installer un paquet .sflx</string>
+    <string name="d_verify_session">Vérifier la session</string>
+    <string name="d_clear_session">Effacer la session</string>
+    <string name="d_stream_primary_youtube">YouTube Music en flux principal</string>
+    <string name="d_stream_primary_youtube_subtitle">Diffuser directement depuis YouTube Music ; choisir la plateforme et le format au téléchargement</string>
+    <string name="d_download_choose_source">Choisir la plateforme et le format</string>
+    <string name="d_download_scanning_sources">Vérification des plateformes disponibles…</string>
+    <string name="d_download_no_other_sources">Aucune plateforme correspondante disponible pour ce titre</string>
 </resources>
