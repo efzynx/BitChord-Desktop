@@ -342,8 +342,10 @@ jobs:
     needs: prepare-preview
     if: github.event.inputs.platform == 'all' || github.event.inputs.platform == 'macos'
     # Trial: DMG/PKG are unsigned, no signing or notarization yet.
-    # macos-latest is Apple Silicon (arm64); there is no universal binary yet.
-    runs-on: macos-latest
+    # macos-15 is Apple Silicon (arm64); there is no universal binary yet.
+    # Pinned to macos-15 because macos-latest currently maps to the macos-26
+    # arm64 pool, which is capacity-constrained and queues jobs for a long time.
+    runs-on: macos-15
     env:
       VERSION: ${{ needs.prepare-preview.outputs.version }}
       PKG: ${{ github.event.inputs.macos_package || 'dmg' }}

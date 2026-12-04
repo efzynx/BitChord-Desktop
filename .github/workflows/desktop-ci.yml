@@ -33,7 +33,7 @@ jobs:
           - os: windows-latest
             label: Windows
             run_shared: false
-          - os: macos-latest
+          - os: macos-15
             label: macOS
             run_shared: false
     steps:
