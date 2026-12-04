@@ -33,6 +33,9 @@ jobs:
           - os: windows-latest
             label: Windows
             run_shared: false
+          - os: macos-latest
+            label: macOS
+            run_shared: false
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4

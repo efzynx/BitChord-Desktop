@@ -16,6 +16,7 @@ on:
           - all
           - linux
           - windows
+          - macos
       linux_package:
         description: 'Linux package format (ignored if platform=windows)'
         type: choice
@@ -37,6 +38,15 @@ on:
           - exe
           - msi
           - portable-zip
+          - all
+      macos_package:
+        description: 'macOS package format (ignored if platform=linux or platform=windows)'
+        type: choice
+        required: true
+        default: 'dmg'
+        options:
+          - dmg
+          - pkg
           - all
 
 permissions:
@@ -325,4 +335,85 @@ jobs:
         with:
           name: bitchord-windows-portable
           path: dist/windows-portable/*
+          retention-days: 14
+
+  build-macos:
+    name: Build macOS Preview (${{ github.event.inputs.macos_package || 'dmg' }})
+    needs: prepare-preview
+    if: github.event.inputs.platform == 'all' || github.event.inputs.platform == 'macos'
+    # Trial: DMG/PKG are unsigned, no signing or notarization yet.
+    # macos-latest is Apple Silicon (arm64); there is no universal binary yet.
+    runs-on: macos-latest
+    env:
+      VERSION: ${{ needs.prepare-preview.outputs.version }}
+      PKG: ${{ github.event.inputs.macos_package || 'dmg' }}
+      GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+      GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Set up Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktopApp/native/extensions
+
+      - name: Grant Execute Permission for Gradle
+        run: chmod +x gradlew
+
+      - name: Build Selected macOS Gradle Tasks
+        run: |
+          TASKS=""
+          case "${{ env.PKG }}" in
+            dmg)  TASKS=":desktopApp:packageDmg" ;;
+            pkg)  TASKS=":desktopApp:packagePkg" ;;
+            all)  TASKS=":desktopApp:packageDmg :desktopApp:packagePkg" ;;
+            *)    echo "Unsupported macos_package: ${{ env.PKG }}"; exit 1 ;;
+          esac
+          ./gradlew $TASKS -Pbitchord.target=macos -Pbitchord.version="${{ env.VERSION }}" --no-daemon
+
+      - name: Collect Selected macOS Packages
+        run: |
+          ARCH=$(uname -m)
+          if [ "${{ env.PKG }}" = "dmg" ] || [ "${{ env.PKG }}" = "all" ]; then
+            mkdir -p dist/macos-dmg
+            for f in $(find desktopApp/build/compose/binaries/main/dmg -name "*.dmg"); do
+              cp "$f" "dist/macos-dmg/BitChord-${{ env.VERSION }}-macos-${ARCH}.dmg"
+            done
+            ls -lh dist/macos-dmg/
+          fi
+          if [ "${{ env.PKG }}" = "pkg" ] || [ "${{ env.PKG }}" = "all" ]; then
+            mkdir -p dist/macos-pkg
+            for f in $(find desktopApp/build/compose/binaries/main/pkg -name "*.pkg"); do
+              cp "$f" "dist/macos-pkg/BitChord-${{ env.VERSION }}-macos-${ARCH}.pkg"
+            done
+            ls -lh dist/macos-pkg/
+          fi
+
+      - name: Upload macOS DMG Artifact
+        if: env.PKG == 'dmg' || env.PKG == 'all'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bitchord-macos-dmg
+          path: dist/macos-dmg/*
+          retention-days: 14
+
+      - name: Upload macOS PKG Artifact
+        if: env.PKG == 'pkg' || env.PKG == 'all'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bitchord-macos-pkg
+          path: dist/macos-pkg/*
           retention-days: 14

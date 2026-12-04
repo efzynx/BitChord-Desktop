@@ -178,3 +178,5 @@ gradlew.bat :desktopApp:packageMsi :desktopApp:packageExe
 # 4. Execute desktop unit test suite:
 ./gradlew :desktopApp:test
 ```
+
+GitHub Actions preview builds are available from the `Desktop Beta Preview Build` workflow: dispatch it with platform `macos` (or `all`) and choose `dmg`, `pkg`, or `all` as the macOS package format. The workflow runs on `macos-latest` (Apple Silicon), so the artifact is an `arm64` build. Desktop CI also runs the desktop test suite on `macos-latest`.
