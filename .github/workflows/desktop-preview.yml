@@ -16,6 +16,9 @@ on:
           - all
           - linux
           - windows
+          - macos
+          - macos-arm64
+          - macos-x86_64
       linux_package:
         description: 'Linux package format (ignored if platform=windows)'
         type: choice
@@ -38,6 +41,15 @@ on:
           - msi
           - portable-zip
           - all
+      macos_package:
+        description: 'macOS package format (ignored if platform=linux or platform=windows)'
+        type: choice
+        required: true
+        default: 'dmg'
+        options:
+          - dmg
+          - pkg
+          - all
 
 permissions:
   contents: read
@@ -48,11 +60,12 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.resolve.outputs.version }}
+      macos_matrix: ${{ steps.resolve.outputs.macos_matrix }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Determine Version
+      - name: Determine Version & macOS Matrix
         id: resolve
         run: |
           if [ -n "${{ github.event.inputs.version }}" ]; then
@@ -67,8 +80,22 @@ jobs:
             exit 1
           fi
 
+          case "${{ github.event.inputs.platform || 'all' }}" in
+            macos-arm64)
+              MACOS_MATRIX='[{"arch":"arm64","runner":"macos-15"}]'
+              ;;
+            macos-x86_64)
+              MACOS_MATRIX='[{"arch":"x86_64","runner":"macos-15-intel"}]'
+              ;;
+            *)
+              MACOS_MATRIX='[{"arch":"arm64","runner":"macos-15"},{"arch":"x86_64","runner":"macos-15-intel"}]'
+              ;;
+          esac
+
           echo "Preview Version: $VERSION"
+          echo "macOS Matrix: $MACOS_MATRIX"
           echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "macos_matrix=$MACOS_MATRIX" >> $GITHUB_OUTPUT
 
   build-linux:
     name: Build Linux Preview (${{ github.event.inputs.linux_package || 'appimage' }})
@@ -325,4 +352,92 @@ jobs:
         with:
           name: bitchord-windows-portable
           path: dist/windows-portable/*
+          retention-days: 14
+
+  build-macos:
+    name: Build macOS Preview (${{ github.event.inputs.macos_package || 'dmg' }} / ${{ matrix.arch }})
+    needs: prepare-preview
+    if: github.event.inputs.platform == 'all' || startsWith(github.event.inputs.platform, 'macos')
+    # Trial: DMG/PKG are unsigned, no signing or notarization yet.
+    # No universal binary: each architecture builds on its own runner.
+    # macos-15 is Apple Silicon (arm64). Pinned because macos-latest currently
+    # maps to the macos-26 arm64 pool, which is capacity-constrained and queues
+    # jobs for a long time. macos-15-intel is the last Intel (x86_64) image.
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.prepare-preview.outputs.macos_matrix) }}
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.prepare-preview.outputs.version }}
+      PKG: ${{ github.event.inputs.macos_package || 'dmg' }}
+      GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+      GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Set up Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktopApp/native/extensions
+
+      - name: Grant Execute Permission for Gradle
+        run: chmod +x gradlew
+
+      - name: Build Selected macOS Gradle Tasks
+        run: |
+          TASKS=""
+          case "${{ env.PKG }}" in
+            dmg)  TASKS=":desktopApp:packageDmg" ;;
+            pkg)  TASKS=":desktopApp:packagePkg" ;;
+            all)  TASKS=":desktopApp:packageDmg :desktopApp:packagePkg" ;;
+            *)    echo "Unsupported macos_package: ${{ env.PKG }}"; exit 1 ;;
+          esac
+          ./gradlew $TASKS -Pbitchord.target=macos -Pbitchord.version="${{ env.VERSION }}" --no-daemon
+
+      - name: Collect Selected macOS Packages
+        run: |
+          ARCH=$(uname -m)
+          if [ "${{ env.PKG }}" = "dmg" ] || [ "${{ env.PKG }}" = "all" ]; then
+            mkdir -p dist/macos-dmg
+            for f in $(find desktopApp/build/compose/binaries/main/dmg -name "*.dmg"); do
+              cp "$f" "dist/macos-dmg/BitChord-${{ env.VERSION }}-macos-${ARCH}.dmg"
+            done
+            ls -lh dist/macos-dmg/
+          fi
+          if [ "${{ env.PKG }}" = "pkg" ] || [ "${{ env.PKG }}" = "all" ]; then
+            mkdir -p dist/macos-pkg
+            for f in $(find desktopApp/build/compose/binaries/main/pkg -name "*.pkg"); do
+              cp "$f" "dist/macos-pkg/BitChord-${{ env.VERSION }}-macos-${ARCH}.pkg"
+            done
+            ls -lh dist/macos-pkg/
+          fi
+
+      - name: Upload macOS DMG Artifact
+        if: env.PKG == 'dmg' || env.PKG == 'all'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bitchord-macos-${{ matrix.arch }}-dmg
+          path: dist/macos-dmg/*
+          retention-days: 14
+
+      - name: Upload macOS PKG Artifact
+        if: env.PKG == 'pkg' || env.PKG == 'all'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bitchord-macos-${{ matrix.arch }}-pkg
+          path: dist/macos-pkg/*
           retention-days: 14
