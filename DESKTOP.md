@@ -179,4 +179,4 @@ gradlew.bat :desktopApp:packageMsi :desktopApp:packageExe
 ./gradlew :desktopApp:test
 ```
 
-GitHub Actions preview builds are available from the `Desktop Beta Preview Build` workflow: dispatch it with platform `macos` (or `all`) and choose `dmg`, `pkg`, or `all` as the macOS package format. The workflow runs on `macos-15` (Apple Silicon), so the artifact is an `arm64` build. Desktop CI also runs the desktop test suite on `macos-15`.
+GitHub Actions preview builds are available from the `Desktop Beta Preview Build` workflow: dispatch it with platform `macos` (or `all`) and choose `dmg`, `pkg`, or `all` as the macOS package format. The preview builds both architectures: `arm64` on `macos-15` (Apple Silicon) and `x86_64` on `macos-15-intel` (the last Intel image; `macos-13` retired in December 2025). Desktop CI also runs the desktop test suite on both runners.

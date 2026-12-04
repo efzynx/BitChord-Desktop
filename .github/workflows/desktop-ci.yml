@@ -34,7 +34,10 @@ jobs:
             label: Windows
             run_shared: false
           - os: macos-15
-            label: macOS
+            label: macOS arm64
+            run_shared: false
+          - os: macos-15-intel
+            label: macOS x86_64
             run_shared: false
     steps:
       - name: Checkout Repository

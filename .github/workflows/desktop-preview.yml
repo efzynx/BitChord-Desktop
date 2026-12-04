@@ -338,14 +338,23 @@ jobs:
           retention-days: 14
 
   build-macos:
-    name: Build macOS Preview (${{ github.event.inputs.macos_package || 'dmg' }})
+    name: Build macOS Preview (${{ github.event.inputs.macos_package || 'dmg' }} / ${{ matrix.arch }})
     needs: prepare-preview
     if: github.event.inputs.platform == 'all' || github.event.inputs.platform == 'macos'
     # Trial: DMG/PKG are unsigned, no signing or notarization yet.
-    # macos-15 is Apple Silicon (arm64); there is no universal binary yet.
-    # Pinned to macos-15 because macos-latest currently maps to the macos-26
-    # arm64 pool, which is capacity-constrained and queues jobs for a long time.
-    runs-on: macos-15
+    # No universal binary: each architecture builds on its own runner.
+    # macos-15 is Apple Silicon (arm64). Pinned because macos-latest currently
+    # maps to the macos-26 arm64 pool, which is capacity-constrained and queues
+    # jobs for a long time. macos-15-intel is the last Intel (x86_64) image.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x86_64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
     env:
       VERSION: ${{ needs.prepare-preview.outputs.version }}
       PKG: ${{ github.event.inputs.macos_package || 'dmg' }}
@@ -408,7 +417,7 @@ jobs:
         if: env.PKG == 'dmg' || env.PKG == 'all'
         uses: actions/upload-artifact@v4
         with:
-          name: bitchord-macos-dmg
+          name: bitchord-macos-${{ matrix.arch }}-dmg
           path: dist/macos-dmg/*
           retention-days: 14
 
@@ -416,6 +425,6 @@ jobs:
         if: env.PKG == 'pkg' || env.PKG == 'all'
         uses: actions/upload-artifact@v4
         with:
-          name: bitchord-macos-pkg
+          name: bitchord-macos-${{ matrix.arch }}-pkg
           path: dist/macos-pkg/*
           retention-days: 14
