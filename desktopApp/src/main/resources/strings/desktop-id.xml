@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="d_a_slim_bar_above_the_toolbar">Bilah tipis di atas bilah alat, berisi tombol jendela itu sendiri. Jika mati, jendela sama sekali tidak punya bilah judul.</string>
     <string name="d_about_artist">Tentang artis</string>
@@ -141,11 +140,9 @@
     <string name="d_copy_cookie_step_1">1. Buka music.youtube.com di browser dan pastikan sudah login.</string>
     <string name="d_copy_cookie_step_2">2. Tekan F12 (Developer Tools) lalu pilih tab \"Network\".</string>
     <string name="d_copy_cookie_step_3">3. Muat ulang halaman (F5) dan klik salah satu request (misal \"browse\").</string>
-    <string name="d_copy_cookie_step_4">4. Di tab \"Headers\" > \"Request Headers\", cari \"cookie:\", klik kanan lalu \"Copy value\".</string>
+    <string name="d_copy_cookie_step_4">4. Di tab \"Headers\" &gt; \"Request Headers\", cari \"cookie:\", klik kanan lalu \"Copy value\".</string>
     <string name="d_copy_cookie_step_5">5. Tempel (paste) cookie tersebut ke kolom di bawah dan klik Masuk.</string>
     <string name="d_maximize_player">Perbesar pemutar</string>
-
-    <!-- Cloudflare Quick Tunnel -->
     <string name="d_tunnel_title">Cloudflare Quick Tunnel</string>
     <string name="d_tunnel_online">Online</string>
     <string name="d_tunnel_starting">Memulai…</string>
@@ -167,8 +164,6 @@
     <string name="d_copy_url">Salin URL</string>
     <string name="d_tunnel_share_hint">Bagikan tautan ini kepada teman agar mereka dapat bergabung</string>
     <string name="d_tunnel_use_local">Gunakan alamat lokal</string>
-
-    <!-- Updates Page & Status -->
     <string name="d_checking_github">Memeriksa rilis terbaru di repository efzynx/BitChord-Desktop…</string>
     <string name="d_up_to_date_title">BitChord Desktop sudah versi terbaru.</string>
     <string name="d_up_to_date_subtitle">Tidak ada pembaruan rilis baru saat ini.</string>
@@ -181,8 +176,6 @@
     <string name="d_update_error">Terjadi kesalahan saat memeriksa pembaruan.</string>
     <string name="d_update_github_error">Gagal menghubungi server GitHub (%d).</string>
     <string name="d_update_invalid_json">Respon rilis GitHub tidak valid.</string>
-
-    <!-- Party Server -->
     <string name="d_party_server">Server party</string>
     <string name="d_party_server_desc">Kosongkan untuk menggunakan server bawaan build ini.</string>
     <string name="d_use_builtin">Gunakan bawaan</string>
@@ -190,8 +183,6 @@
     <string name="d_party_offline">Server party offline</string>
     <string name="d_party_custom_offline">Server kustom offline · server bawaan online · %d ms</string>
     <string name="d_party_online">Server party online · %d ms</string>
-
-    <!-- Installation Types -->
     <string name="d_install_appimage_label">AppImage (Linux)</string>
     <string name="d_install_deb_label">Paket Debian (.deb)</string>
     <string name="d_install_rpm_label">Paket RedHat (.rpm)</string>
@@ -200,7 +191,6 @@
     <string name="d_install_win_portable_label">Windows Portabel (.zip)</string>
     <string name="d_install_standalone_label">Distribusi Mandiri</string>
     <string name="d_install_dev_label">Pengembangan / Gradle Run</string>
-
     <string name="d_install_appimage_desc">Paket portabel mandiri Linux (.AppImage)</string>
     <string name="d_install_deb_desc">Paket instalasi Debian / Ubuntu (.deb)</string>
     <string name="d_install_rpm_desc">Paket instalasi Fedora / RHEL / openSUSE (.rpm)</string>
@@ -209,7 +199,6 @@
     <string name="d_install_win_portable_desc">Arsip portabel mandiri Windows (diekstrak dari .zip)</string>
     <string name="d_install_standalone_desc">Distribusi mandiri jpackage (bin/BitChord)</string>
     <string name="d_install_dev_desc">Berjalan langsung dari kode sumber via Gradle</string>
-
     <string name="d_uninstall_appimage_hint">Cukup hapus berkas .AppImage dari sistem Anda.</string>
     <string name="d_uninstall_deb_hint">Jalankan \'sudo apt remove bitchord\' di terminal.</string>
     <string name="d_uninstall_rpm_hint">Jalankan \'sudo dnf remove bitchord\' di terminal.</string>
@@ -218,8 +207,6 @@
     <string name="d_uninstall_win_portable_hint">Cukup hapus folder BitChord ini. Tidak ada berkas tersisa di registri sistem Windows.</string>
     <string name="d_uninstall_standalone_hint">Hapus folder yang diekstrak.</string>
     <string name="d_uninstall_dev_hint">Lingkungan pengembangan; tidak memerlukan pencopotan pemasangan.</string>
-
-    <!-- Search -->
     <string name="d_clear_search">Hapus pencarian</string>
     <string name="d_tunnel_error_server_not_found">Biner server party lokal (party-server) tidak ditemukan. Harap periksa instalasi Anda.</string>
     <string name="d_tunnel_error_server_start_failed">Server party lokal gagal dimulai pada port %1$d.</string>
@@ -229,7 +216,6 @@
     <string name="d_refresh">Segarkan</string>
     <string name="d_auto_download_liked_title">Unduh otomatis lagu yang disukai</string>
     <string name="d_auto_download_liked_desc">Mengunduh lagu secara otomatis saat ditambahkan ke lagu yang disukai</string>
-
     <string name="d_automix_art_transition">Transisi sampul album</string>
     <string name="d_automix_art_transition_desc">Memadukan sampul album dengan mulus antar trek selama AutoMix</string>
     <string name="d_automix_mini_art_transition">Transisi sampul mini-player</string>
@@ -238,7 +224,6 @@
     <string name="d_show_best_part_desc">Tombol pada sampul album untuk melompat langsung ke bagian lagu yang paling sering diputar ulang</string>
     <string name="d_show_total_duration_title">Tampilkan total durasi</string>
     <string name="d_show_total_duration_desc">Menampilkan durasi penuh lagu menggantikan sisa waktu mundur</string>
-
     <string name="d_delete_local_playlist_desc">“%1$s” akan dihapus secara permanen dari komputer ini. Lagu di dalamnya tidak akan terhapus.</string>
     <string name="d_delete_account_playlist_desc">“%1$s” akan dihapus dari akun YouTube Music Anda di semua perangkat. Lagu di dalamnya tidak akan terhapus.</string>
     <string name="d_playlist_deleted">Playlist “%1$s” berhasil dihapus</string>
@@ -702,4 +687,92 @@
     <string name="d_download_choose_source">Pilih platform dan format</string>
     <string name="d_download_scanning_sources">Memeriksa platform yang tersedia…</string>
     <string name="d_download_no_other_sources">Tidak ada platform yang cocok untuk lagu ini</string>
+    <string name="d_sources_and_extensions">Sumber &amp; ekstensi</string>
+    <string name="d_downloads_section_footer">Unduhan disimpan ke folder musik BitChord untuk pemutaran offline. Pengalihan penyedia otomatis memungkinkan BitChord mengganti sumber atau memproses unduhan massal tanpa bertanya terlebih dahulu.</string>
+    <string name="d_download_quality_desc">Otomatis mencoba Lossless dulu lalu turun kualitas secara otomatis jika perlu. Pilihan lain tetap ketat pada tier kualitas tersebut.</string>
+    <string name="d_download_auto_switch_title">Alihkan otomatis penyedia unduhan</string>
+    <string name="d_download_auto_switch_desc">Otomatis beralih ke ekstensi atau sumber lain saat penyedia gagal, tidak tersedia, atau tidak memiliki lagu. Matikan untuk memilih satu penyedia sebelum Unduh Semua.</string>
+    <string name="d_download_quality_choice_footer">Otomatis mengunduh Lossless secara default dan turun kualitas hanya jika Lossless tidak tersedia di mana pun. Tier tetap akan meminta konfirmasi sebelum turun kualitas.</string>
+    <string name="d_add_extension_repo_desc">Tambahkan URL feed registry.json untuk menelusuri dan memasang paket penyedia yang kompatibel</string>
+    <string name="d_install_local_sflx_desc">Muat file paket .sflx atau .spotiflac-ext lokal dari komputer Anda</string>
+    <string name="d_extensions_mornye_credit_title">Ekosistem ekstensi oleh Mornye</string>
+    <string name="d_extensions_mornye_credit_desc">Runtime ekstensi dan paket penyedia diadaptasi dari Mornye oleh zarzet. Dukung pengelola utama Mornye melalui Ko-fi.</string>
+    <string name="d_support_on_kofi">Donasi di Ko-fi</string>
+    <string name="d_download_session_expired_title">Verifikasi %1$s diperlukan (%2$d tertunda)</string>
+    <string name="d_download_session_expired_desc">Sesi Anda habis saat mengunduh. Verifikasi untuk melanjutkan otomatis, atau ganti ke penyedia lain.</string>
+    <string name="d_switch_provider">Ganti penyedia</string>
+    <string name="d_download_quality_confirm_title">%1$s tidak tersedia untuk %2$s</string>
+    <string name="d_download_quality_confirm_desc">Auto-switch sedang mati. Tetap unduh dengan kualitas atau penyedia lain yang tersedia, atau hentikan.</string>
+    <string name="d_continue_other_quality">Lanjutkan saja</string>
+    <string name="d_continue_other_quality_all">Lanjutkan semua (%2$d)</string>
+    <string name="d_stop_download">Hentikan</string>
+    <string name="d_quality_auto">Otomatis</string>
+    <string name="d_quality_auto_detail">Lossless secara default; otomatis turun jika tidak tersedia</string>
+    <string name="d_verify_session_pending">Menunggu verifikasi</string>
+    <string name="d_download_all_choose_provider">Pilih penyedia untuk Unduh Semua</string>
+    <string name="d_download_all_choose_provider_desc">%1$d lagu · Pengalihan penyedia otomatis sedang mati. Pilih satu penyedia untuk unduhan ini atau verifikasi sesinya terlebih dahulu.</string>
+    <string name="d_download_all_quality_note">Target kualitas: %1$s</string>
+    <string name="d_show">Tampilkan</string>
+    <string name="d_hide">Sembunyikan</string>
+    <string name="d_ext_beta_badge">BETA</string>
+    <string name="d_not_supported_in_desktop">Tidak didukung di BitChord Desktop</string>
+    <string name="d_apple_alac_supporter_warning">Peringatan: Apple Music ALAC Lossless hanya untuk suporter ekstensi dan tidak didukung di BitChord Desktop.</string>
+    <string name="d_ext_lyrics_detail">Lirik tersinkronisasi melalui ekstensi %1$s</string>
+    <string name="d_installed_extensions">Ekstensi terpasang</string>
+    <string name="d_no_extensions_installed">Belum ada ekstensi terpasang</string>
+    <string name="d_no_extensions_installed_desc">Tambahkan tautan repositori di bawah lalu buka untuk memasang ekstensi, atau muat file .sflx lokal</string>
+    <string name="d_extension_sources_section">Repositori &amp; file lokal</string>
+    <string name="d_extensions_about_section">Tentang</string>
+    <string name="d_verify_ext_popup_title">Verifikasi %1$s</string>
+    <string name="d_verify_ext_popup_desc">Verifikasi browser telah dibuka otomatis. Jika tidak kembali ke BitChord secara otomatis, salin tautan atau kode grant dari Mornye lalu tempel di bawah ini.</string>
+    <string name="d_open_browser_again">Buka browser</string>
+    <string name="d_song_details">Detail lagu</string>
+    <string name="d_metadata_section">Metadata</string>
+    <string name="d_release_section">Rilis</string>
+    <string name="d_audio_section">Audio</string>
+    <string name="d_file_info_section">Info berkas</string>
+    <string name="d_meta_title">Judul lagu</string>
+    <string name="d_meta_artist">Artis</string>
+    <string name="d_meta_album">Album</string>
+    <string name="d_meta_album_artist">Artis album</string>
+    <string name="d_meta_track_number">Nomor trek</string>
+    <string name="d_meta_total_tracks">Total trek</string>
+    <string name="d_meta_disc_number">Nomor cakram</string>
+    <string name="d_meta_total_discs">Total cakram</string>
+    <string name="d_meta_release_date">Tanggal rilis</string>
+    <string name="d_meta_genre">Genre</string>
+    <string name="d_meta_composer">Komposer</string>
+    <string name="d_meta_views">Penayangan</string>
+    <string name="d_meta_likes">Suka</string>
+    <string name="d_meta_comments_count">Komentar</string>
+    <string name="d_meta_comment">Komentar</string>
+    <string name="d_meta_release_type">Jenis rilis</string>
+    <string name="d_meta_label">Label</string>
+    <string name="d_meta_copyright">Hak cipta</string>
+    <string name="d_track_id">ID Trek</string>
+    <string name="d_meta_external_url">Tautan</string>
+    <string name="d_meta_upc">UPC / Kode batang</string>
+    <string name="d_meta_duration">Durasi</string>
+    <string name="d_meta_audio_quality">Kualitas audio</string>
+    <string name="d_meta_sample_rate">Laju sampel</string>
+    <string name="d_meta_bit_depth">Kedalaman bit</string>
+    <string name="d_meta_channels">Kanal</string>
+    <string name="d_meta_cover_resolution">Resolusi sampul</string>
+    <string name="d_meta_service">Layanan</string>
+    <string name="d_meta_downloaded_at">Diunduh / diubah</string>
+    <string name="d_meta_file_path">Lokasi berkas</string>
+    <string name="d_meta_open_folder">Buka folder</string>
+    <string name="d_meta_lyrics_source">Sumber: %1$s</string>
+    <string name="d_meta_loading">Memuat metadata lengkap…</string>
+    <string name="d_embedded_lyrics">Tag tertanam</string>
+    <string name="d_discord_desktop_app">Aplikasi Desktop Discord</string>
+    <string name="d_discord_signing_in">Masuk ke Discord…</string>
+    <string name="d_discord_connected_local_and_account">Klien lokal aktif · @%1$s</string>
+    <string name="d_discord_local_subtitle">Berbagi melalui aplikasi Discord di komputer ini</string>
+    <string name="d_discord_signing_in_subtitle">Selesaikan proses masuk di jendela Discord. Klik untuk batal</string>
+    <string name="d_discord_sign_in_subtitle">Klik untuk masuk melalui Discord atau buka aplikasi desktop Discord</string>
+    <string name="d_connect">Hubungkan</string>
+    <string name="d_discord_sharing_as">Berbagi sebagai @%1$s</string>
+    <string name="d_discord_buttons_footer">{song_name}, {artist_name} dan {album_name} diganti dengan data lagu. Tombol pertama membuka tautan lagu jika tersedia dan tombol kedua membuka proyek ini.</string>
+    <string name="d_discord_sign_in_failed">Gagal menyelesaikan proses masuk Discord.</string>
 </resources>

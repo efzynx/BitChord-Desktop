@@ -53,6 +53,7 @@ promo_assets/
 
 # Claude Code session files (launch configs, worktrees)
 .claude/
+.agents/
 
 # Wrangler local cache
 .wrangler/

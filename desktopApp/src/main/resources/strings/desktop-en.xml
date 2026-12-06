@@ -1,6 +1,3 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Copy the desktop has and Android does not: its own window chrome, source editor,
-     output-precision controls and the rest. Android-shared copy lives in en.xml. -->
 <resources>
     <string name="d_a_slim_bar_above_the_toolbar">A slim bar above the toolbar with the window\'s own buttons. Off, the window has no title bar at all.</string>
     <string name="d_about_artist">About artist</string>
@@ -143,11 +140,9 @@
     <string name="d_copy_cookie_step_1">1. Open music.youtube.com in your browser and sign in.</string>
     <string name="d_copy_cookie_step_2">2. Press F12 (Developer Tools) and select the \"Network\" tab.</string>
     <string name="d_copy_cookie_step_3">3. Refresh the page (F5) and click any request (e.g. \"browse\").</string>
-    <string name="d_copy_cookie_step_4">4. Under \"Headers\" > \"Request Headers\", find \"cookie:\", right-click and choose \"Copy value\".</string>
+    <string name="d_copy_cookie_step_4">4. Under \"Headers\" &gt; \"Request Headers\", find \"cookie:\", right-click and choose \"Copy value\".</string>
     <string name="d_copy_cookie_step_5">5. Paste the cookie header into the box below and click Sign in.</string>
     <string name="d_maximize_player">Maximize player</string>
-
-    <!-- Cloudflare Quick Tunnel -->
     <string name="d_tunnel_title">Cloudflare Quick Tunnel</string>
     <string name="d_tunnel_online">Online</string>
     <string name="d_tunnel_starting">Starting…</string>
@@ -169,8 +164,6 @@
     <string name="d_copy_url">Copy URL</string>
     <string name="d_tunnel_share_hint">Share this link with friends so they can join your party</string>
     <string name="d_tunnel_use_local">Use local address</string>
-
-    <!-- Updates Page & Status -->
     <string name="d_checking_github">Checking for latest releases on efzynx/BitChord-Desktop…</string>
     <string name="d_up_to_date_title">BitChord Desktop is up to date.</string>
     <string name="d_up_to_date_subtitle">No new releases available at this time.</string>
@@ -183,8 +176,6 @@
     <string name="d_update_error">An error occurred while checking for updates.</string>
     <string name="d_update_github_error">Failed to connect to GitHub server (%d).</string>
     <string name="d_update_invalid_json">Invalid GitHub release response.</string>
-
-    <!-- Party Server -->
     <string name="d_party_server">Party server</string>
     <string name="d_party_server_desc">Leave blank to use the server included with this build.</string>
     <string name="d_use_builtin">Use built-in</string>
@@ -192,8 +183,6 @@
     <string name="d_party_offline">Party server is offline</string>
     <string name="d_party_custom_offline">Custom server is offline · built-in server online · %d ms</string>
     <string name="d_party_online">Party server online · %d ms</string>
-
-    <!-- Installation Types -->
     <string name="d_install_appimage_label">AppImage (Linux)</string>
     <string name="d_install_deb_label">Debian Package (.deb)</string>
     <string name="d_install_rpm_label">RedHat Package (.rpm)</string>
@@ -202,7 +191,6 @@
     <string name="d_install_win_portable_label">Windows Portable (.zip)</string>
     <string name="d_install_standalone_label">Standalone Distribution</string>
     <string name="d_install_dev_label">Development / Gradle Run</string>
-
     <string name="d_install_appimage_desc">Standalone portable Linux package (.AppImage)</string>
     <string name="d_install_deb_desc">Debian / Ubuntu installation package (.deb)</string>
     <string name="d_install_rpm_desc">Fedora / RHEL / openSUSE package (.rpm)</string>
@@ -211,7 +199,6 @@
     <string name="d_install_win_portable_desc">Standalone portable Windows archive (extracted from .zip)</string>
     <string name="d_install_standalone_desc">Standalone jpackage distribution (bin/BitChord)</string>
     <string name="d_install_dev_desc">Running directly from source code with Gradle</string>
-
     <string name="d_uninstall_appimage_hint">Simply delete the .AppImage file from your system.</string>
     <string name="d_uninstall_deb_hint">Run \'sudo apt remove bitchord\' in the terminal.</string>
     <string name="d_uninstall_rpm_hint">Run \'sudo dnf remove bitchord\' in the terminal.</string>
@@ -220,8 +207,6 @@
     <string name="d_uninstall_win_portable_hint">Simply delete this BitChord folder. No registry residue remains.</string>
     <string name="d_uninstall_standalone_hint">Delete the extracted folder.</string>
     <string name="d_uninstall_dev_hint">Development environment; no uninstallation required.</string>
-
-    <!-- Search -->
     <string name="d_clear_search">Clear search</string>
     <string name="d_tunnel_error_server_not_found">Local party server binary (party-server) was not found. Please verify your installation.</string>
     <string name="d_tunnel_error_server_start_failed">Local party server failed to start on port %1$d.</string>
@@ -231,7 +216,6 @@
     <string name="d_refresh">Refresh</string>
     <string name="d_auto_download_liked_title">Auto-download liked songs</string>
     <string name="d_auto_download_liked_desc">Automatically download songs when added to your liked songs</string>
-
     <string name="d_automix_art_transition">Art transition</string>
     <string name="d_automix_art_transition_desc">Smoothly blends cover art between tracks during AutoMix</string>
     <string name="d_automix_mini_art_transition">Mini-player art transition</string>
@@ -240,7 +224,6 @@
     <string name="d_show_best_part_desc">A button on the artwork that skips to the part of the song people replay most</string>
     <string name="d_show_total_duration_title">Show total duration</string>
     <string name="d_show_total_duration_desc">Shows the song\'s full length instead of the time remaining</string>
-
     <string name="d_delete_local_playlist_desc">“%1$s” will be permanently deleted from this computer. The songs in it are not deleted.</string>
     <string name="d_delete_account_playlist_desc">“%1$s” will be removed from your YouTube Music account, on every device. The songs in it are not deleted.</string>
     <string name="d_playlist_deleted">Playlist “%1$s” deleted</string>
@@ -704,4 +687,92 @@
     <string name="d_download_choose_source">Choose platform and format</string>
     <string name="d_download_scanning_sources">Checking available platforms…</string>
     <string name="d_download_no_other_sources">No matching platforms available for this track</string>
+    <string name="d_sources_and_extensions">Sources and extensions</string>
+    <string name="d_downloads_section_footer">Downloads save to your BitChord music folder for offline playback. Auto-switch provider lets BitChord change sources or queue batch downloads without asking first.</string>
+    <string name="d_download_quality_desc">Auto tries Lossless first and steps down automatically. Other choices stay strict to that quality tier.</string>
+    <string name="d_download_auto_switch_title">Auto-switch download provider</string>
+    <string name="d_download_auto_switch_desc">Automatically switch to other installed extensions or sources when a provider fails, is unavailable, or lacks a track. Turn off to pick one provider before Download All.</string>
+    <string name="d_download_quality_choice_footer">Auto downloads Lossless by default and falls back only when Lossless is unavailable anywhere. Fixed tiers prompt before downgrading quality.</string>
+    <string name="d_add_extension_repo_desc">Add a registry.json feed URL to browse and install compatible provider packages</string>
+    <string name="d_install_local_sflx_desc">Load a local .sflx or .spotiflac-ext package file from your computer</string>
+    <string name="d_extensions_mornye_credit_title">Extension ecosystem by Mornye</string>
+    <string name="d_extensions_mornye_credit_desc">Extension runtime and provider packages adapted from Mornye by zarzet. Support the Mornye maintainer on Ko-fi.</string>
+    <string name="d_support_on_kofi">Support on Ko-fi</string>
+    <string name="d_download_session_expired_title">%1$s verification needed (%2$d waiting)</string>
+    <string name="d_download_session_expired_desc">Your session expired during download. Verify to resume automatically, or switch to another provider.</string>
+    <string name="d_switch_provider">Switch provider</string>
+    <string name="d_download_quality_confirm_title">%1$s unavailable for %2$s</string>
+    <string name="d_download_quality_confirm_desc">Auto-switch is turned off. Continue downloading with another available quality or provider, or stop.</string>
+    <string name="d_continue_other_quality">Continue anyway</string>
+    <string name="d_continue_other_quality_all">Continue anyway (%2$d)</string>
+    <string name="d_stop_download">Stop</string>
+    <string name="d_quality_auto">Auto</string>
+    <string name="d_quality_auto_detail">Lossless by default; steps down automatically if unavailable</string>
+    <string name="d_verify_session_pending">Waiting for verification</string>
+    <string name="d_download_all_choose_provider">Choose provider for Download All</string>
+    <string name="d_download_all_choose_provider_desc">%1$d track(s) · Auto-switch provider is off. Choose one provider for this batch or verify its session first.</string>
+    <string name="d_download_all_quality_note">Target quality: %1$s</string>
+    <string name="d_show">Show</string>
+    <string name="d_hide">Hide</string>
+    <string name="d_ext_beta_badge">BETA</string>
+    <string name="d_not_supported_in_desktop">Not supported in BitChord Desktop</string>
+    <string name="d_apple_alac_supporter_warning">Warning: Apple Music ALAC Lossless is only for extension supporters and is not supported in BitChord Desktop.</string>
+    <string name="d_ext_lyrics_detail">Synced lyrics via %1$s extension</string>
+    <string name="d_installed_extensions">Installed extensions</string>
+    <string name="d_no_extensions_installed">No extensions installed yet</string>
+    <string name="d_no_extensions_installed_desc">Add a repository link below and open it to install extensions, or load a local .sflx file</string>
+    <string name="d_extension_sources_section">Repositories &amp; local files</string>
+    <string name="d_extensions_about_section">About</string>
+    <string name="d_verify_ext_popup_title">Verify %1$s</string>
+    <string name="d_verify_ext_popup_desc">Browser verification opened automatically. If it did not return to BitChord on its own, copy the link or grant code from Mornye and paste it below.</string>
+    <string name="d_open_browser_again">Open browser</string>
+    <string name="d_song_details">Song details</string>
+    <string name="d_metadata_section">Metadata</string>
+    <string name="d_release_section">Release</string>
+    <string name="d_audio_section">Audio</string>
+    <string name="d_file_info_section">File info</string>
+    <string name="d_meta_title">Song title</string>
+    <string name="d_meta_artist">Artist</string>
+    <string name="d_meta_album">Album</string>
+    <string name="d_meta_album_artist">Album artist</string>
+    <string name="d_meta_track_number">Track number</string>
+    <string name="d_meta_total_tracks">Total tracks</string>
+    <string name="d_meta_disc_number">Disc number</string>
+    <string name="d_meta_total_discs">Total discs</string>
+    <string name="d_meta_release_date">Release date</string>
+    <string name="d_meta_genre">Genre</string>
+    <string name="d_meta_composer">Composer</string>
+    <string name="d_meta_views">Views</string>
+    <string name="d_meta_likes">Likes</string>
+    <string name="d_meta_comments_count">Comments</string>
+    <string name="d_meta_comment">Comment</string>
+    <string name="d_meta_release_type">Release type</string>
+    <string name="d_meta_label">Label</string>
+    <string name="d_meta_copyright">Copyright</string>
+    <string name="d_track_id">Track ID</string>
+    <string name="d_meta_external_url">Link</string>
+    <string name="d_meta_upc">UPC / Barcode</string>
+    <string name="d_meta_duration">Duration</string>
+    <string name="d_meta_audio_quality">Audio quality</string>
+    <string name="d_meta_sample_rate">Sample rate</string>
+    <string name="d_meta_bit_depth">Bit depth</string>
+    <string name="d_meta_channels">Channels</string>
+    <string name="d_meta_cover_resolution">Cover resolution</string>
+    <string name="d_meta_service">Service</string>
+    <string name="d_meta_downloaded_at">Downloaded / modified</string>
+    <string name="d_meta_file_path">File path</string>
+    <string name="d_meta_open_folder">Open folder</string>
+    <string name="d_meta_lyrics_source">Source: %1$s</string>
+    <string name="d_meta_loading">Loading full metadata…</string>
+    <string name="d_embedded_lyrics">Embedded tags</string>
+    <string name="d_discord_desktop_app">Discord Desktop App</string>
+    <string name="d_discord_signing_in">Signing in to Discord…</string>
+    <string name="d_discord_connected_local_and_account">Local client active · @%1$s</string>
+    <string name="d_discord_local_subtitle">Sharing through the Discord app on this computer</string>
+    <string name="d_discord_signing_in_subtitle">Finish signing in in the Discord window. Click to cancel</string>
+    <string name="d_discord_sign_in_subtitle">Click to sign in via Discord or launch the Discord desktop app</string>
+    <string name="d_connect">Connect</string>
+    <string name="d_discord_sharing_as">Sharing as @%1$s</string>
+    <string name="d_discord_buttons_footer">{song_name}, {artist_name} and {album_name} are replaced with the track. The first button opens the track link when available and the second opens this project.</string>
+    <string name="d_discord_sign_in_failed">Could not complete the Discord sign-in.</string>
 </resources>

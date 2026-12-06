@@ -22,6 +22,9 @@ internal class DesktopOverlays {
     /** Spectral inspector and Lossless / Hi-Res comparison modal for a local audio track. */
     var spectrumTarget by mutableStateOf<Song?>(null)
 
+    /** Full metadata, release identifiers, file specs, and lyrics sheet for a selected track. */
+    var songDetailTarget by mutableStateOf<Song?>(null)
+
     /** Which device playback is sent to. */
     var audioOutput by mutableStateOf(false)
 
@@ -30,6 +33,7 @@ internal class DesktopOverlays {
     var songMenu by mutableStateOf(false)
     var downloadManager by mutableStateOf(false)
     var downloadPickerSong by mutableStateOf<Song?>(null)
+    var downloadAllTargets by mutableStateOf<List<Song>?>(null)
     var replay by mutableStateOf(false)
     var replayYearStory by mutableStateOf<Int?>(null)
     var playlistDialog by mutableStateOf(false)
@@ -94,6 +98,7 @@ internal enum class DesktopSettingsPage {
     LYRICS_SOURCES,
     TRANSLATION_LANGUAGE,
     SPOTIFY_CANVAS,
+    DISCORD,
     INTEGRATIONS,
     LICENSES,
     UPDATES,

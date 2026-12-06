@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="d_a_slim_bar_above_the_toolbar">Узкая полоса над панелью инструментов с кнопками окна. Если выключено, у окна нет строки заголовка вовсе.</string>
     <string name="d_about_artist">Об исполнителе</string>
@@ -141,11 +140,9 @@
     <string name="d_copy_cookie_step_1">1. Откройте music.youtube.com в браузере и войдите в аккаунт.</string>
     <string name="d_copy_cookie_step_2">2. Нажмите F12 (Инструменты разработчика) и перейдите на вкладку "Сеть".</string>
     <string name="d_copy_cookie_step_3">3. Обновите страницу (F5) и нажмите на любой запрос (напр. "browse").</string>
-    <string name="d_copy_cookie_step_4">4. Во вкладке "Заголовки" > "Заголовки запроса" найдите "cookie:", правой кнопкой "Копировать значение".</string>
+    <string name="d_copy_cookie_step_4">4. Во вкладке "Заголовки" &gt; "Заголовки запроса" найдите "cookie:", правой кнопкой "Копировать значение".</string>
     <string name="d_copy_cookie_step_5">5. Вставьте заголовок cookie в поле ниже и нажмите Войти.</string>
     <string name="d_maximize_player">Развернуть плеер</string>
-
-    <!-- Additional Desktop Strings -->
     <string name="d_tunnel_title">Cloudflare Quick Tunnel</string>
     <string name="d_tunnel_online">В сети</string>
     <string name="d_tunnel_starting">Запуск…</string>
@@ -219,7 +216,6 @@
     <string name="d_refresh">Обновить</string>
     <string name="d_auto_download_liked_title">Автоматически скачивать понравившиеся треки</string>
     <string name="d_auto_download_liked_desc">Автоматически скачивать треки при добавлении в понравившиеся</string>
-
     <string name="d_automix_art_transition">Переход обложки</string>
     <string name="d_automix_art_transition_desc">Плавно смешивает обложки треков во время AutoMix</string>
     <string name="d_automix_mini_art_transition">Переход обложки в мини-плеере</string>
@@ -228,7 +224,6 @@
     <string name="d_show_best_part_desc">Кнопка на обложке для перехода к самой прослушиваемой части трека</string>
     <string name="d_show_total_duration_title">Показывать общую длительность</string>
     <string name="d_show_total_duration_desc">Показывает полную длину трека вместо оставшегося времени</string>
-
     <string name="d_delete_local_playlist_desc">«%1$s» будет навсегда удален с этого компьютера. Песни в нем не будут удалены.</string>
     <string name="d_delete_account_playlist_desc">«%1$s» будет удален из вашего аккаунта YouTube Music на всех устройствах. Песни в нем не будут удалены.</string>
     <string name="d_playlist_deleted">Плейлист «%1$s» удален</string>
@@ -692,4 +687,92 @@
     <string name="d_download_choose_source">Выберите платформу и формат</string>
     <string name="d_download_scanning_sources">Поиск доступных платформ…</string>
     <string name="d_download_no_other_sources">Нет подходящих платформ для этого трека</string>
+    <string name="d_sources_and_extensions">Источники и расширения</string>
+    <string name="d_downloads_section_footer">Загрузки сохраняются в папку музыки BitChord для офлайн-прослушивания. Автопереключение провайдера позволяет менять источники и запускать массовые загрузки без лишних вопросов.</string>
+    <string name="d_download_quality_desc">Авто сначала пробует Lossless и снижает качество только при необходимости. Остальные варианты строго держатся выбранного уровня.</string>
+    <string name="d_download_auto_switch_title">Автопереключение провайдера загрузки</string>
+    <string name="d_download_auto_switch_desc">Автоматически переключается на другие установленные расширения или источники при ошибке или отсутствии трека. Выключите, чтобы выбирать провайдера перед Скачать всё.</string>
+    <string name="d_download_quality_choice_footer">Авто по умолчанию скачивает Lossless и снижает качество только если Lossless нигде не доступен. Фиксированные уровни запрашивают подтверждение перед снижением качества.</string>
+    <string name="d_add_extension_repo_desc">Добавьте URL-адрес registry.json для просмотра и установки совместимых пакетов</string>
+    <string name="d_install_local_sflx_desc">Загрузить локальный пакет .sflx или .spotiflac-ext с вашего компьютера</string>
+    <string name="d_extensions_mornye_credit_title">Экосистема расширений Mornye</string>
+    <string name="d_extensions_mornye_credit_desc">Среда выполнения и пакеты расширений адаптированы из проекта Mornye от zarzet. Поддержите автора Mornye на Ko-fi.</string>
+    <string name="d_support_on_kofi">Поддержать на Ko-fi</string>
+    <string name="d_download_session_expired_title">Требуется проверка %1$s (ожидает: %2$d)</string>
+    <string name="d_download_session_expired_desc">Срок действия сеанса истёк во время загрузки. Подтвердите его для автовозобновления или переключите провайдера.</string>
+    <string name="d_switch_provider">Сменить провайдера</string>
+    <string name="d_download_quality_confirm_title">%1$s недоступно для %2$s</string>
+    <string name="d_download_quality_confirm_desc">Автопереключение выключено. Продолжить загрузку в другом качестве или с другим провайдером, либо остановить?</string>
+    <string name="d_continue_other_quality">Всё равно продолжить</string>
+    <string name="d_continue_other_quality_all">Продолжить все (%2$d)</string>
+    <string name="d_stop_download">Остановить</string>
+    <string name="d_quality_auto">Авто</string>
+    <string name="d_quality_auto_detail">Lossless по умолчанию; автоматическое снижение при недоступности</string>
+    <string name="d_verify_session_pending">Ожидание проверки</string>
+    <string name="d_download_all_choose_provider">Выберите провайдера для Скачать всё</string>
+    <string name="d_download_all_choose_provider_desc">%1$d трек(ов) · Автопереключение провайдера выключено. Выберите одного провайдера или сначала подтвердите его сессию.</string>
+    <string name="d_download_all_quality_note">Целевое качество: %1$s</string>
+    <string name="d_show">Показать</string>
+    <string name="d_hide">Скрыть</string>
+    <string name="d_ext_beta_badge">БЕТА</string>
+    <string name="d_not_supported_in_desktop">Не поддерживается в BitChord Desktop</string>
+    <string name="d_apple_alac_supporter_warning">Предупреждение: Apple Music ALAC Lossless доступен только для спонсоров расширения и не поддерживается в BitChord Desktop.</string>
+    <string name="d_ext_lyrics_detail">Синхронизированный текст через расширение %1$s</string>
+    <string name="d_installed_extensions">Установленные расширения</string>
+    <string name="d_no_extensions_installed">Расширения еще не установлены</string>
+    <string name="d_no_extensions_installed_desc">Добавьте ссылку на репозиторий ниже и откройте ее для установки расширений или загрузите локальный файл .sflx</string>
+    <string name="d_extension_sources_section">Репозитории и локальные файлы</string>
+    <string name="d_extensions_about_section">О разделе</string>
+    <string name="d_verify_ext_popup_title">Проверка %1$s</string>
+    <string name="d_verify_ext_popup_desc">Проверка в браузере открылась автоматически. Если приложение не открылось обратно само, скопируйте ссылку или код Mornye и вставьте ниже.</string>
+    <string name="d_open_browser_again">Открыть браузер</string>
+    <string name="d_song_details">Сведения о треке</string>
+    <string name="d_metadata_section">Метаданные</string>
+    <string name="d_release_section">Релиз</string>
+    <string name="d_audio_section">Аудио</string>
+    <string name="d_file_info_section">Сведения о файле</string>
+    <string name="d_meta_title">Название трека</string>
+    <string name="d_meta_artist">Исполнитель</string>
+    <string name="d_meta_album">Альбом</string>
+    <string name="d_meta_album_artist">Исполнитель альбома</string>
+    <string name="d_meta_track_number">Номер трека</string>
+    <string name="d_meta_total_tracks">Всего треков</string>
+    <string name="d_meta_disc_number">Номер диска</string>
+    <string name="d_meta_total_discs">Всего дисков</string>
+    <string name="d_meta_release_date">Дата выхода</string>
+    <string name="d_meta_genre">Жанр</string>
+    <string name="d_meta_composer">Композитор</string>
+    <string name="d_meta_views">Просмотры</string>
+    <string name="d_meta_likes">Лайки</string>
+    <string name="d_meta_comments_count">Комментарии</string>
+    <string name="d_meta_comment">Комментарий</string>
+    <string name="d_meta_release_type">Тип релиза</string>
+    <string name="d_meta_label">Лейбл</string>
+    <string name="d_meta_copyright">Авторские права</string>
+    <string name="d_track_id">ID трека</string>
+    <string name="d_meta_external_url">Ссылка</string>
+    <string name="d_meta_upc">UPC / Штрихкод</string>
+    <string name="d_meta_duration">Длительность</string>
+    <string name="d_meta_audio_quality">Качество звука</string>
+    <string name="d_meta_sample_rate">Частота дискретизации</string>
+    <string name="d_meta_bit_depth">Разрядность</string>
+    <string name="d_meta_channels">Каналы</string>
+    <string name="d_meta_cover_resolution">Разрешение обложки</string>
+    <string name="d_meta_service">Сервис</string>
+    <string name="d_meta_downloaded_at">Загружено / изменено</string>
+    <string name="d_meta_file_path">Путь к файлу</string>
+    <string name="d_meta_open_folder">Открыть папку</string>
+    <string name="d_meta_lyrics_source">Источник: %1$s</string>
+    <string name="d_meta_loading">Загрузка полных метаданных…</string>
+    <string name="d_embedded_lyrics">Встроенные теги</string>
+    <string name="d_discord_desktop_app">Настольное приложение Discord</string>
+    <string name="d_discord_signing_in">Вход в Discord…</string>
+    <string name="d_discord_connected_local_and_account">Локальный клиент активен · @%1$s</string>
+    <string name="d_discord_local_subtitle">Трансляция через приложение Discord на этом компьютере</string>
+    <string name="d_discord_signing_in_subtitle">Завершите вход в окне Discord. Нажмите для отмены</string>
+    <string name="d_discord_sign_in_subtitle">Нажмите для входа через Discord или запустите настольное приложение</string>
+    <string name="d_connect">Подключить</string>
+    <string name="d_discord_sharing_as">Активно для @%1$s</string>
+    <string name="d_discord_buttons_footer">{song_name}, {artist_name} и {album_name} заменяются данными трека. Первая кнопка открывает ссылку на трек, если она доступна, а вторая — этот проект.</string>
+    <string name="d_discord_sign_in_failed">Не удалось завершить вход в Discord.</string>
 </resources>

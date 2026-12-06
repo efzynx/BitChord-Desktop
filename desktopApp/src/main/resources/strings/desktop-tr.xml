@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="d_a_slim_bar_above_the_toolbar">Araç çubuğunun üstünde, pencerenin kendi düğmelerini taşıyan ince bir şerit. Kapalıyken pencerede hiç başlık çubuğu olmaz.</string>
     <string name="d_about_artist">Sanatçı hakkında</string>
@@ -144,8 +143,6 @@
     <string name="d_copy_cookie_step_4">4. "Başlıklar" altında "cookie:" satırını bulun, sağ tıklayıp "Değeri kopyala"yı seçin.</string>
     <string name="d_copy_cookie_step_5">5. Kopyalanan çerezi aşağıdaki alana yapıştırın ve Giriş Yap'a tıklayın.</string>
     <string name="d_maximize_player">Oynatıcıyı büyüt</string>
-
-    <!-- Additional Desktop Strings -->
     <string name="d_tunnel_title">Cloudflare Quick Tunnel</string>
     <string name="d_tunnel_online">Çevrim içi</string>
     <string name="d_tunnel_starting">Başlatılıyor…</string>
@@ -219,7 +216,6 @@
     <string name="d_refresh">Yenile</string>
     <string name="d_auto_download_liked_title">Beğenilen şarkıları otomatik indir</string>
     <string name="d_auto_download_liked_desc">Beğenilen şarkılarınıza eklendiğinde şarkıları otomatik olarak indirin</string>
-
     <string name="d_automix_art_transition">Kapak geçişi</string>
     <string name="d_automix_art_transition_desc">AutoMix sırasında parçalar arasındaki kapak resimlerini yumuşakça harmanlar</string>
     <string name="d_automix_mini_art_transition">Mini oynatıcı kapak geçişi</string>
@@ -228,7 +224,6 @@
     <string name="d_show_best_part_desc">Kapak resmi üzerinde şarkının en çok dinlenen kısmına atlayan bir düğme</string>
     <string name="d_show_total_duration_title">Toplam süreyi göster</string>
     <string name="d_show_total_duration_desc">Kalan süre yerine parçanın toplam uzunluğunu gösterir</string>
-
     <string name="d_delete_local_playlist_desc">“%1$s” bu bilgisayardan kalıcı olarak silinecektir. İçindeki şarkılar silinmez.</string>
     <string name="d_delete_account_playlist_desc">“%1$s” tüm cihazlarınızdaki YouTube Music hesabınızdan kaldırılacaktır. İçindeki şarkılar silinmez.</string>
     <string name="d_playlist_deleted">“%1$s” çalma listesi silindi</string>
@@ -692,4 +687,92 @@
     <string name="d_download_choose_source">Platform ve biçim seçin</string>
     <string name="d_download_scanning_sources">Kullanılabilir platformlar denetleniyor…</string>
     <string name="d_download_no_other_sources">Bu parça için uygun platform bulunamadı</string>
+    <string name="d_sources_and_extensions">Kaynaklar ve eklentiler</string>
+    <string name="d_downloads_section_footer">İndirmeler çevrimdışı dinleme için BitChord müzik klasörüne kaydedilir. Otomatik sağlayıcı geçişi BitChord'un sormadan kaynak değiştirmesine izin verir.</string>
+    <string name="d_download_quality_desc">Otomatik önce Kayıpsız (Lossless) dener ve gerekirse otomatik olarak düşürür. Diğer seçimler seçilen kaliteye sıkı şekilde bağlı kalır.</string>
+    <string name="d_download_auto_switch_title">İndirme sağlayıcısını otomatik değiştir</string>
+    <string name="d_download_auto_switch_desc">Bir sağlayıcı başarısız olduğunda veya parça bulunmadığında yüklü diğer uzantı ya da kaynaklara otomatik geçer. Tümünü İndir öncesi sağlayıcı seçmek için kapatın.</string>
+    <string name="d_download_quality_choice_footer">Otomatik varsayılan olarak Kayıpsız indirir ve yalnızca hiçbir yerde yoksa düşürür. Sabit düzeyler kalite düşürmeden önce sorar.</string>
+    <string name="d_add_extension_repo_desc">Uyumlu sağlayıcı paketlerini görüntülemek ve kurmak için bir registry.json URL'si ekleyin</string>
+    <string name="d_install_local_sflx_desc">Bilgisayarınızdan yerel bir .sflx veya .spotiflac-ext paket dosyası yükleyin</string>
+    <string name="d_extensions_mornye_credit_title">Mornye eklenti ekosistemi</string>
+    <string name="d_extensions_mornye_credit_desc">Eklenti çalışma zamanı ve sağlayıcı paketleri zarzet tarafından geliştirilen Mornye'den uyarlanmıştır. Geliştiriciyi Ko-fi üzerinden destekleyin.</string>
+    <string name="d_support_on_kofi">Ko-fi'de destekle</string>
+    <string name="d_download_session_expired_title">%1$s doğrulaması gerekli (%2$d bekliyor)</string>
+    <string name="d_download_session_expired_desc">İndirme sırasında oturumunuzun süresi doldu. Otomatik devam etmek için doğrulayın veya başka bir sağlayıcıya geçin.</string>
+    <string name="d_switch_provider">Sağlayıcıyı değiştir</string>
+    <string name="d_download_quality_confirm_title">%2$s için %1$s kullanılamıyor</string>
+    <string name="d_download_quality_confirm_desc">Otomatik geçiş kapalı. Mevcut başka bir kalite veya sağlayıcıyla indirmeye devam etmek ya da durdurmak ister misiniz?</string>
+    <string name="d_continue_other_quality">Yine de devam et</string>
+    <string name="d_continue_other_quality_all">Tümüne devam et (%2$d)</string>
+    <string name="d_stop_download">Durdur</string>
+    <string name="d_quality_auto">Otomatik</string>
+    <string name="d_quality_auto_detail">Varsayılan olarak Kayıpsız; yoksa otomatik olarak düşürülür</string>
+    <string name="d_verify_session_pending">Doğrulama bekleniyor</string>
+    <string name="d_download_all_choose_provider">Tümünü İndir için sağlayıcı seçin</string>
+    <string name="d_download_all_choose_provider_desc">%1$d parça · Otomatik sağlayıcı geçişi kapalı. Bu toplu indirme için bir sağlayıcı seçin veya önce oturumunu doğrulayın.</string>
+    <string name="d_download_all_quality_note">Hedef kalite: %1$s</string>
+    <string name="d_show">Göster</string>
+    <string name="d_hide">Gizle</string>
+    <string name="d_ext_beta_badge">BETA</string>
+    <string name="d_not_supported_in_desktop">BitChord Desktop'ta desteklenmiyor</string>
+    <string name="d_apple_alac_supporter_warning">Uyarı: Apple Music ALAC Lossless yalnızca eklenti destekçileri içindir ve BitChord Desktop'ta desteklenmez.</string>
+    <string name="d_ext_lyrics_detail">%1$s eklentisi üzerinden senkronize şarkı sözleri</string>
+    <string name="d_installed_extensions">Yüklü eklentiler</string>
+    <string name="d_no_extensions_installed">Henüz yüklü eklenti yok</string>
+    <string name="d_no_extensions_installed_desc">Eklenti yüklemek için aşağıya bir depo bağlantısı ekleyin ve açın ya da yerel bir .sflx dosyası yükleyin</string>
+    <string name="d_extension_sources_section">Depolar ve yerel dosyalar</string>
+    <string name="d_extensions_about_section">Hakkında</string>
+    <string name="d_verify_ext_popup_title">%1$s doğrulaması</string>
+    <string name="d_verify_ext_popup_desc">Tarayıcı doğrulaması otomatik olarak açıldı. BitChord'a otomatik dönülmezse Mornye bağlantısını veya kodunu kopyalayıp aşağıya yapıştırın.</string>
+    <string name="d_open_browser_again">Tarayıcıyı aç</string>
+    <string name="d_song_details">Şarkı ayrıntıları</string>
+    <string name="d_metadata_section">Üst veri</string>
+    <string name="d_release_section">Yayın</string>
+    <string name="d_audio_section">Ses</string>
+    <string name="d_file_info_section">Dosya bilgisi</string>
+    <string name="d_meta_title">Şarkı adı</string>
+    <string name="d_meta_artist">Sanatçı</string>
+    <string name="d_meta_album">Albüm</string>
+    <string name="d_meta_album_artist">Albüm sanatçısı</string>
+    <string name="d_meta_track_number">Parça numarası</string>
+    <string name="d_meta_total_tracks">Toplam parça</string>
+    <string name="d_meta_disc_number">Disk numarası</string>
+    <string name="d_meta_total_discs">Toplam disk</string>
+    <string name="d_meta_release_date">Yayın tarihi</string>
+    <string name="d_meta_genre">Tür</string>
+    <string name="d_meta_composer">Besteci</string>
+    <string name="d_meta_views">Görüntüleme</string>
+    <string name="d_meta_likes">Beğeni</string>
+    <string name="d_meta_comments_count">Yorumlar</string>
+    <string name="d_meta_comment">Yorum</string>
+    <string name="d_meta_release_type">Yayın türü</string>
+    <string name="d_meta_label">Plak şirketi</string>
+    <string name="d_meta_copyright">Telif hakkı</string>
+    <string name="d_track_id">Parça kimliği</string>
+    <string name="d_meta_external_url">Bağlantı</string>
+    <string name="d_meta_upc">UPC / Barkod</string>
+    <string name="d_meta_duration">Süre</string>
+    <string name="d_meta_audio_quality">Ses kalitesi</string>
+    <string name="d_meta_sample_rate">Örnekleme hızı</string>
+    <string name="d_meta_bit_depth">Bit derinliği</string>
+    <string name="d_meta_channels">Kanallar</string>
+    <string name="d_meta_cover_resolution">Kapak çözünürlüğü</string>
+    <string name="d_meta_service">Hizmet</string>
+    <string name="d_meta_downloaded_at">İndirildi / değiştirildi</string>
+    <string name="d_meta_file_path">Dosya yolu</string>
+    <string name="d_meta_open_folder">Klasörü aç</string>
+    <string name="d_meta_lyrics_source">Kaynak: %1$s</string>
+    <string name="d_meta_loading">Tam üst veri yükleniyor…</string>
+    <string name="d_embedded_lyrics">Gömülü etiketler</string>
+    <string name="d_discord_desktop_app">Discord Masaüstü Uygulaması</string>
+    <string name="d_discord_signing_in">Discord'a giriş yapılıyor…</string>
+    <string name="d_discord_connected_local_and_account">Yerel istemci etkin · @%1$s</string>
+    <string name="d_discord_local_subtitle">Bu bilgisayardaki Discord uygulaması üzerinden paylaşılıyor</string>
+    <string name="d_discord_signing_in_subtitle">Discord penceresinde oturum açmayı tamamlayın. İptal için tıklayın</string>
+    <string name="d_discord_sign_in_subtitle">Discord ile giriş yapmak için tıklayın veya masaüstü uygulamasını açın</string>
+    <string name="d_connect">Bağlan</string>
+    <string name="d_discord_sharing_as">@%1$s olarak paylaşılıyor</string>
+    <string name="d_discord_buttons_footer">{song_name}, {artist_name} ve {album_name} parça bilgileriyle değiştirilir. İlk düğme uygun olduğunda parça bağlantısını, ikincisi bu projeyi açar.</string>
+    <string name="d_discord_sign_in_failed">Discord oturumu açılamadı.</string>
 </resources>

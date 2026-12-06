@@ -119,6 +119,12 @@ internal object DesktopDiscordRpc {
     /** Who the stored token belongs to, for the settings row to name. */
     val username: StateFlow<String> = _username
 
+    private val _displayName = MutableStateFlow(DesktopPersistence().string(KEY_DISPLAY_NAME, ""))
+    val displayName: StateFlow<String> = _displayName
+
+    private val _avatarUrl = MutableStateFlow(DesktopPersistence().string(KEY_AVATAR_URL, ""))
+    val avatarUrl: StateFlow<String> = _avatarUrl
+
     private val _enabled = MutableStateFlow(DesktopPersistence().boolean(KEY_ENABLED, false))
     val enabled: StateFlow<Boolean> = _enabled
 
@@ -126,22 +132,54 @@ internal object DesktopDiscordRpc {
     val token: StateFlow<String> = _token
 
     /** Checks a token by asking Discord who it belongs to, then keeps it. */
-    suspend fun signIn(candidate: String): Result<UserInfo> =
-        KizzyRPC.getUserInfo(candidate, USER_AGENT, superProperties())
+    suspend fun signIn(candidate: String): Result<UserInfo> {
+        val cleaned = candidate.trim().removeSurrounding("\"")
+        return KizzyRPC.getUserInfo(cleaned, USER_AGENT, superProperties())
             .onSuccess { user ->
-                DesktopPersistence().saveString(KEY_TOKEN, candidate)
-                DesktopPersistence().saveString(KEY_USERNAME, user.name)
-                _token.value = candidate
-                _username.value = user.name
+                val persistence = DesktopPersistence()
+                persistence.saveString(KEY_TOKEN, cleaned)
+                persistence.saveString(KEY_USERNAME, user.username)
+                persistence.saveString(KEY_DISPLAY_NAME, user.name)
+                persistence.saveString(KEY_AVATAR_URL, user.avatar.orEmpty())
+                _token.value = cleaned
+                _username.value = user.username
+                _displayName.value = user.name
+                _avatarUrl.value = user.avatar.orEmpty()
                 setEnabled(true)
             }
+    }
+
+    /** Refreshes the cached Discord profile if a token is stored, leaving cache untouched on offline failures. */
+    suspend fun refreshAccountInfo() {
+        val current = _token.value
+        if (current.isBlank()) return
+        KizzyRPC.getUserInfo(current, USER_AGENT, superProperties())
+            .onSuccess { user ->
+                val persistence = DesktopPersistence()
+                persistence.saveString(KEY_USERNAME, user.username)
+                persistence.saveString(KEY_DISPLAY_NAME, user.name)
+                persistence.saveString(KEY_AVATAR_URL, user.avatar.orEmpty())
+                _username.value = user.username
+                _displayName.value = user.name
+                _avatarUrl.value = user.avatar.orEmpty()
+            }
+    }
 
     fun signOut() {
-        setEnabled(false)
-        DesktopPersistence().saveString(KEY_TOKEN, "")
-        DesktopPersistence().saveString(KEY_USERNAME, "")
+        if (!_localClient.value) {
+            setEnabled(false)
+        } else {
+            clear()
+        }
+        val persistence = DesktopPersistence()
+        persistence.saveString(KEY_TOKEN, "")
+        persistence.saveString(KEY_USERNAME, "")
+        persistence.saveString(KEY_DISPLAY_NAME, "")
+        persistence.saveString(KEY_AVATAR_URL, "")
         _token.value = ""
         _username.value = ""
+        _displayName.value = ""
+        _avatarUrl.value = ""
     }
 
     fun setEnabled(value: Boolean) {
@@ -171,7 +209,25 @@ internal object DesktopDiscordRpc {
         // that fills that in runs after this one in the same frame, so it would
         // still hold the previous track's format.
         val quality = qualityLine(state)
-        val key = "${song.videoId}|${state.durationMs}|$speed|$quality"
+        val settings = DesktopDiscordSettings
+        val resolvedWatchUrl = resolveWatchUrl(song)
+        val key = buildString {
+            append(song.videoId).append('|')
+            append(state.durationMs).append('|')
+            append(speed).append('|')
+            append(quality.orEmpty()).append('|')
+            append(resolvedWatchUrl.orEmpty()).append('|')
+            append(settings.useDetails.value).append('|')
+            append(settings.status.value).append('|')
+            append(settings.activityType.value).append('|')
+            append(settings.activityName.value).append('|')
+            append(settings.button1Text.value).append('|')
+            append(settings.button1Visible.value).append('|')
+            append(settings.button2Text.value).append('|')
+            append(settings.button2Visible.value).append('|')
+            append(_localClient.value).append('|')
+            append(_token.value.isNotBlank())
+        }
         val position = state.positionMs
         val duration = state.durationMs.takeIf { it > 0 } ?: 0L
         scope.launch {
@@ -218,11 +274,11 @@ internal object DesktopDiscordRpc {
                 ).also { rpc = it }
 
                 client.setActivity(
-                    name = DesktopDiscordSettings.activityName.value
+                    name = settings.activityName.value
                         .ifBlank { DesktopDiscordSettings.APP_NAME },
                     details = title,
                     state = song.artist,
-                    detailsUrl = watchUrl(song),
+                    detailsUrl = resolvedWatchUrl,
                     // No usable artwork sends none, and Discord draws the
                     // BitChord application's icon instead.
                     largeImage = song.artworkAt(ART_PX)
@@ -231,13 +287,13 @@ internal object DesktopDiscordRpc {
                     smallImage = null,
                     largeText = quality,
                     buttons = buttonLabels(song).takeIf { it.isNotEmpty() },
-                    type = when (DesktopDiscordSettings.activityType.value) {
+                    type = when (settings.activityType.value) {
                         "playing" -> KizzyRPC.Type.PLAYING
                         "watching" -> KizzyRPC.Type.WATCHING
                         "competing" -> KizzyRPC.Type.COMPETING
                         else -> KizzyRPC.Type.LISTENING
                     },
-                    statusDisplayType = if (DesktopDiscordSettings.useDetails.value) {
+                    statusDisplayType = if (settings.useDetails.value) {
                         KizzyRPC.StatusDisplayType.DETAILS
                     } else {
                         KizzyRPC.StatusDisplayType.STATE
@@ -246,7 +302,7 @@ internal object DesktopDiscordRpc {
                     startTime = now - elapsed,
                     endTime = now + remaining,
                     applicationId = DiscordApplication.ID,
-                    status = DesktopDiscordSettings.status.value,
+                    status = settings.status.value,
                 )
             }.exceptionOrNull()
             if (gatewayFailure == null) lastKey = key
@@ -270,20 +326,21 @@ internal object DesktopDiscordRpc {
      * is what needs an account token, and the client resolves an http asset by
      * itself.
      */
-    private fun ipcActivity(
+    internal fun ipcActivity(
         song: Song,
         title: String,
         startMs: Long,
         endMs: Long,
         quality: String?,
+        streamMeta: DesktopStreamMetadata? = null,
     ): JsonObject = buildJsonObject {
         put("type", DesktopDiscordSettings.activityNumber(DesktopDiscordSettings.activityType.value))
         DesktopDiscordSettings.activityName.value.takeIf(String::isNotBlank)?.let { put("name", it) }
         put("details", title)
         put("state", song.artist)
-        // Which line Discord bolds, and repeats beside the name in a member
-        // list — the whole point of "Lead with the song".
-        put("status_display_type", if (DesktopDiscordSettings.useDetails.value) 1 else 2)
+        // Which line Discord bolds (`2` = DETAILS / song title, `1` = STATE / artist) —
+        // matching KizzyRPC.StatusDisplayType and "Lead with the song".
+        put("status_display_type", if (DesktopDiscordSettings.useDetails.value) 2 else 1)
         putJsonObject("timestamps") {
             put("start", startMs)
             put("end", endMs)
@@ -292,7 +349,7 @@ internal object DesktopDiscordRpc {
             song.artworkAt(ART_PX)?.takeIf { it.startsWith("http") }?.let { put("large_image", it) }
             quality?.let { put("large_text", it) }
         }
-        val labels = buttonLabels(song)
+        val labels = buttonLabels(song, streamMeta)
         if (labels.isNotEmpty()) {
             putJsonArray("buttons") {
                 labels.forEach { (label, url) ->
@@ -309,11 +366,16 @@ internal object DesktopDiscordRpc {
     }
 
     /** The buttons as configured: text with its variables filled in, and hidden ones dropped. */
-    private fun buttonLabels(song: Song): List<Pair<String, String>> = buildList {
+    internal fun buttonLabels(
+        song: Song,
+        streamMeta: DesktopStreamMetadata? = null,
+    ): List<Pair<String, String>> = buildList {
         val settings = DesktopDiscordSettings
         if (settings.button1Visible.value) {
-            val text = settings.button1Text.value.ifEmpty { DesktopDiscordSettings.DEFAULT_BUTTON_1 }
-            add(settings.resolveVariables(text, song.title, song.artist, song.albumName) to watchUrl(song))
+            resolveWatchUrl(song, streamMeta)?.let { targetUrl ->
+                val text = settings.button1Text.value.ifEmpty { DesktopDiscordSettings.DEFAULT_BUTTON_1 }
+                add(settings.resolveVariables(text, song.title, song.artist, song.albumName) to targetUrl)
+            }
         }
         if (settings.button2Visible.value) {
             val text = settings.button2Text.value.ifEmpty { DesktopDiscordSettings.DEFAULT_BUTTON_2 }
@@ -353,15 +415,35 @@ internal object DesktopDiscordRpc {
 
     private fun superProperties(): String = superProperties
 
-    private fun watchUrl(song: Song) = "https://music.youtube.com/watch?v=${song.videoId}"
+    internal fun resolveWatchUrl(song: Song, streamMeta: DesktopStreamMetadata? = null): String? {
+        val metaUrl = streamMeta?.externalUrl?.trim()
+            ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+        if (metaUrl != null) return metaUrl
+
+        val cachedExtUrl = DesktopExtensionSource.cachedTrackMeta(song.videoId)?.externalUrl?.trim()
+            ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+        if (cachedExtUrl != null) return cachedExtUrl
+
+        val isLocalTrack = song.localPath != null ||
+            song.localUri != null ||
+            song.videoId.startsWith("local:") ||
+            song.videoId.startsWith("ext:")
+        if (isLocalTrack) {
+            return null
+        }
+        val cleanId = song.videoId.trim()
+        return cleanId.takeIf(String::isNotBlank)?.let { "https://music.youtube.com/watch?v=$it" }
+    }
 
     private const val KEY_TOKEN = "discord_token"
     private const val KEY_USERNAME = "discord_username"
+    private const val KEY_DISPLAY_NAME = "discord_name"
+    private const val KEY_AVATAR_URL = "discord_avatar"
     private const val KEY_ENABLED = "discord_rpc_enabled"
 
     /** How long a scan that found no local Discord holds off the next one. */
     private const val PROBE_BACKOFF_MS = 10_000L
-    private const val PROJECT_URL = "https://github.com/kushagrasinghx/BitChord"
+    private val PROJECT_URL: String get() = DesktopSystemInfo.repoUrl
     private const val ART_PX = 480
     private const val CLIENT_VERSION = "0.0.83"
     private const val CLIENT_BUILD = "352675"

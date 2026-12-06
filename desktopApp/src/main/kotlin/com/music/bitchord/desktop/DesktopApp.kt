@@ -29,6 +29,7 @@ import com.music.bitchord.ui.components.LocalPlayingBarsMotion
 import com.music.bitchord.ui.components.LocalSearchFieldGlassStyle
 import com.music.bitchord.ui.components.PAGE_GUTTER
 import com.music.bitchord.ui.components.PillSegmentedControl
+import com.music.bitchord.ui.components.PillSegmentedControl
 import com.music.bitchord.ui.components.PillSegmentedGlassStyle
 import com.music.bitchord.ui.components.SearchFieldGlassStyle
 import com.music.bitchord.ui.components.SearchPlayingBars
@@ -437,6 +438,7 @@ fun BitChordDesktopApp() {
     var destination by remember { mutableStateOf(DesktopDestination.LISTEN_NOW) }
     var query by remember { mutableStateOf("") }
     var searchFilter by remember { mutableStateOf(SearchFilter.ALL) }
+    var searchProviderId by remember { mutableStateOf("youtube") }
     var searchRows by remember { mutableStateOf<List<SearchResult>>(emptyList()) }
     // What has been searched before, and what YouTube thinks is being typed.
     val searchHistory by DesktopSearchHistory.recent.collectAsState()
@@ -524,6 +526,18 @@ fun BitChordDesktopApp() {
     var likedSyncJob by remember { mutableStateOf<Job?>(null) }
     var dislikedIds by remember { mutableStateOf(persistence.dislikedIds()) }
     val overlays = remember { DesktopOverlays() }
+    val searchExts = remember(overlays.settingsPage, destination) {
+        DesktopExtensionSource.enabledSearchExtensions()
+    }
+    LaunchedEffect(searchExts) {
+        if (searchProviderId != "youtube" && searchExts.none { it.id == searchProviderId }) {
+            searchProviderId = "youtube"
+        }
+    }
+    LaunchedEffect(searchProviderId, searchExts) {
+        val selectedExt = searchExts.firstOrNull { it.id == searchProviderId } ?: return@LaunchedEffect
+        DesktopExtensionSource.verifyIfSessionMissing(selectedExt)
+    }
     var downloads by remember { mutableStateOf(persistence.downloads()) }
     var localSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
     val downloadQueue by DesktopDownloadQueue.active.collectAsState()
@@ -597,7 +611,8 @@ fun BitChordDesktopApp() {
     var preMuteVolume by remember { mutableStateOf(volume.takeIf { it > 0.001f } ?: 1f) }
     val mediaOptionsHolder = remember { arrayOf<MutableStateFlow<Triple<Boolean, DesktopRepeatMode, Float>>?>(null) }
     var crossfadeSeconds by remember { mutableStateOf(persistence.string("crossfade_seconds", "0").toIntOrNull()?.coerceIn(0, 12) ?: 0) }
-    var downloadQuality by remember { mutableStateOf(persistence.string("download_quality", "LOSSLESS")) }
+    var downloadQuality by remember { mutableStateOf(persistence.string("download_quality", "AUTO")) }
+    var downloadAutoSwitch by remember { mutableStateOf(persistence.downloadAutoSwitch()) }
     var trayIconEnabled by remember { mutableStateOf(persistence.boolean("tray_icon", true)) }
     var closeToTray by remember { mutableStateOf(persistence.boolean("close_to_tray", true)) }
     // The three the FFmpeg engine unlocked: none of them could exist while JavaFX owned the decode,
@@ -616,6 +631,8 @@ fun BitChordDesktopApp() {
     // sign-in window.
     var spotifySignInJob by remember { mutableStateOf<Job?>(null) }
     var spotifySignInError by remember { mutableStateOf<String?>(null) }
+    var discordSignInJob by remember { mutableStateOf<Job?>(null) }
+    var discordSignInError by remember { mutableStateOf<String?>(null) }
     var showNerdStats by remember { mutableStateOf(persistence.boolean("show_nerd_stats", false)) }
     var syncedLyrics by remember {
         mutableStateOf(persistence.boolean(DesktopLyricsClient.KEY_SYNCED_LYRICS, true))
@@ -787,6 +804,17 @@ fun BitChordDesktopApp() {
     /** A song played on its own — from a search row, a shelf card, history. */
     fun playSong(song: Song, startPlaying: Boolean = true, source: DesktopQueueSource? = null) {
         if (partyTrackChangeBlocked()) return
+        if ((song.localPath != null || song.localUri != null || source?.id?.startsWith("downloaded:") == true) &&
+            DesktopDownloadManager.savedFile(song) == null
+        ) {
+            downloads = downloads.filterNot {
+                it.videoId == song.videoId || (song.localPath != null && it.localPath == song.localPath)
+            }
+            persistence.saveDownloadsAsync(downloads)
+            localMusicRevision++
+            DesktopPlayerHost.showMessage("Downloaded file is no longer on disk")
+            return
+        }
         val tapped = canonicalSong(song).withSource(source)
         val songs = if (DesktopListenTogether.state.value.inParty) {
             partyPlaybackQueue(tapped)
@@ -818,6 +846,37 @@ fun BitChordDesktopApp() {
                 spotifySignInError = failure.message ?: "Could not complete the Spotify sign-in."
             } finally {
                 spotifySignInJob = null
+            }
+        }
+    }
+
+    /** Opens the Discord sign-in window to capture a user token, or closes the one already open. */
+    fun signInToDiscord() {
+        discordSignInJob?.let {
+            it.cancel()
+            return
+        }
+        discordSignInError = null
+        discordSignInJob = scope.launch {
+            try {
+                val capturedToken = DesktopWebSignIn.captureDiscord()
+                DesktopDiscordRpc.signIn(capturedToken)
+                    .onFailure {
+                        discordSignInError = DesktopStrings[
+                            "discord_token_rejected",
+                            "Discord rejected that token.",
+                        ]
+                    }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                DesktopTrackLog.log("sign-in: Discord failed: ${failure.message}")
+                discordSignInError = failure.message ?: DesktopStrings[
+                    "d_discord_sign_in_failed",
+                    "Could not complete the Discord sign-in.",
+                ]
+            } finally {
+                discordSignInJob = null
             }
         }
     }
@@ -855,7 +914,28 @@ fun BitChordDesktopApp() {
     fun playSongs(songs: List<Song>, startIndex: Int = 0, source: DesktopQueueSource? = null) {
         // A Spotify playlist's rows still being matched to YouTube Music, or with no match, have
         // nothing to play: they stay out of the queue, and the pick moves to the next playable row.
-        val resolved = songs.withIndex().filterNot { it.value.isUnresolvedSpotify }
+        val isDownloadedContext = source?.id?.startsWith("downloaded:") == true
+        val cleanedSongs = if (isDownloadedContext) {
+            val missing = songs.filter { DesktopDownloadManager.savedFile(it) == null }
+            if (missing.isNotEmpty()) {
+                val missingIds = missing.mapTo(mutableSetOf()) { it.videoId }
+                val missingPaths = missing.mapNotNullTo(mutableSetOf()) { it.localPath }
+                downloads = downloads.filterNot {
+                    it.videoId in missingIds || (it.localPath != null && it.localPath in missingPaths)
+                }
+                persistence.saveDownloadsAsync(downloads)
+                localMusicRevision++
+            }
+            val present = songs.filter { DesktopDownloadManager.savedFile(it) != null }
+            if (present.isEmpty()) {
+                DesktopPlayerHost.showMessage("Downloaded files are no longer on disk")
+                return
+            }
+            present
+        } else {
+            songs
+        }
+        val resolved = cleanedSongs.withIndex().filterNot { it.value.isUnresolvedSpotify }
         if (resolved.isEmpty()) return
         if (partyTrackChangeBlocked()) return
         val playable = resolved.map { canonicalSong(it.value).withSource(source) }
@@ -943,9 +1023,15 @@ fun BitChordDesktopApp() {
     /** Everything on a page, in the order it is listed. */
     fun downloadAll(songs: List<Song>) {
         val have = downloads.map(Song::videoId).toSet()
-        DesktopDownloadQueue.enqueueAll(
-            songs.filterNot { it.videoId in have || it.localPath != null || it.isUnresolvedSpotify },
-        )
+        val eligible = songs.filterNot {
+            it.videoId in have || it.localPath != null || it.isUnresolvedSpotify
+        }
+        if (eligible.isEmpty()) return
+        if (downloadAutoSwitch) {
+            DesktopDownloadQueue.enqueueAll(eligible)
+        } else {
+            overlays.downloadAllTargets = eligible
+        }
     }
 
     /** Applies a rating locally and carries it to the account. */
@@ -1098,6 +1184,21 @@ fun BitChordDesktopApp() {
             ?.takeIf { it.loading && !it.browseId.startsWith(SPOTIFY_PAGE_PREFIX) }
             ?: return@LaunchedEffect
         collectionError = null
+        val extRef = DesktopExtensionSource.parseBrowseId(pending.browseId)
+        if (extRef != null) {
+            DesktopExtensionSource.installedExtension(extRef.extId)?.let {
+                DesktopExtensionSource.verifyIfSessionMissing(it)
+            }
+            DesktopExtensionSource.loadCollection(extRef).fold(
+                onSuccess = { loaded ->
+                    if (openedCollection?.browseId == pending.browseId) openedCollection = loaded
+                },
+                onFailure = {
+                    collectionError = it.message ?: "Could not open ${pending.title.ifBlank { "this page" }}"
+                },
+            )
+            return@LaunchedEffect
+        }
         DesktopSearchClient.browse(
             browseId = pending.browseId,
             fallback = BrowseItem(
@@ -2049,9 +2150,44 @@ fun BitChordDesktopApp() {
             )
         } ?: current
     }
-    // Keyed on the same things, plus the rate: Discord counts the bar down on
-    // its own clock, so only a change to what it was told is worth another push.
-    LaunchedEffect(playback.song?.videoId, playback.isPlaying, playback.durationMs, playbackSpeed, playback.streamFormat) {
+    val discordEnabled by DesktopDiscordRpc.enabled.collectAsState()
+    val discordLocal by DesktopDiscordRpc.localClient.collectAsState()
+    val discordToken by DesktopDiscordRpc.token.collectAsState()
+    val discordUseDetails by DesktopDiscordSettings.useDetails.collectAsState()
+    val discordStatus by DesktopDiscordSettings.status.collectAsState()
+    val discordActivityType by DesktopDiscordSettings.activityType.collectAsState()
+    val discordActivityName by DesktopDiscordSettings.activityName.collectAsState()
+    val discordButton1Text by DesktopDiscordSettings.button1Text.collectAsState()
+    val discordButton1Visible by DesktopDiscordSettings.button1Visible.collectAsState()
+    val discordButton2Text by DesktopDiscordSettings.button2Text.collectAsState()
+    val discordButton2Visible by DesktopDiscordSettings.button2Visible.collectAsState()
+    val discordShowQuality by DesktopDiscordSettings.showAudioQuality.collectAsState()
+    LaunchedEffect(Unit) {
+        DesktopDiscordRpc.refreshLocalClient()
+        DesktopDiscordRpc.refreshAccountInfo()
+    }
+    // Keyed on playback, connection state, and all customization toggles so Discord
+    // updates immediately whenever the track, rate, or any Rich Presence option changes.
+    LaunchedEffect(
+        playback.song?.videoId,
+        playback.isPlaying,
+        playback.durationMs,
+        playbackSpeed,
+        playback.streamFormat,
+        playback.streamSourceId,
+        discordEnabled,
+        discordLocal,
+        discordToken,
+        discordUseDetails,
+        discordStatus,
+        discordActivityType,
+        discordActivityName,
+        discordButton1Text,
+        discordButton1Visible,
+        discordButton2Text,
+        discordButton2Visible,
+        discordShowQuality,
+    ) {
         DesktopDiscordRpc.onPlaybackStateChanged(playbackEngine.state.value, playbackSpeed)
     }
     // The account's own history on YouTube Music, which is what the home feed is built out of.
@@ -2149,6 +2285,7 @@ fun BitChordDesktopApp() {
         },
         onSleepAfterTrack = { DesktopSleepTimer.startAfterTrack() },
         onShare = ::shareSong,
+        onOpenDetails = { overlays.songDetailTarget = it },
     )
 
     /** The "…" a song row hangs off, built the same way on every page that offers one. */
@@ -2180,6 +2317,17 @@ fun BitChordDesktopApp() {
     LaunchedEffect(openedArtist, artistReloads) {
         val target = openedArtist ?: return@LaunchedEffect
         if (artistState !is UiState.Loading) return@LaunchedEffect
+        val extRef = DesktopExtensionSource.parseBrowseId(target.browseId)
+        if (extRef != null) {
+            DesktopExtensionSource.installedExtension(extRef.extId)?.let {
+                DesktopExtensionSource.verifyIfSessionMissing(it)
+            }
+            DesktopExtensionSource.loadArtistPage(extRef).fold(
+                onSuccess = { artistState = UiState.Success(it) },
+                onFailure = { artistState = UiState.Error(it.message ?: "Could not open ${target.name}") },
+            )
+            return@LaunchedEffect
+        }
         DesktopSearchClient.artistPage(target.browseId).fold(
             onSuccess = { artistState = UiState.Success(it) },
             onFailure = { artistState = UiState.Error(it.message ?: "Could not open ${target.name}") },
@@ -2297,7 +2445,44 @@ fun BitChordDesktopApp() {
         searchError = null
         scope.launch {
             try {
-                DesktopMusicSources.search(query, searchFilter).fold(
+                val handledUrl = DesktopExtensionSource.tryHandleUrl(query)
+                if (handledUrl != null) {
+                    when (handledUrl) {
+                        is DesktopExtensionSource.ExtensionUrlOutcome.Collection -> {
+                            openedArtist = null
+                            homeMoodsAllOpen = false
+                            overlays.settingsPage = null
+                            collectionError = null
+                            openedCollection = handledUrl.collection
+                            searchCommitted = false
+                        }
+                        is DesktopExtensionSource.ExtensionUrlOutcome.Artist -> {
+                            openedCollection = null
+                            homeMoodsAllOpen = false
+                            overlays.settingsPage = null
+                            openedArtist = DesktopArtistTarget(handledUrl.browseId, handledUrl.name)
+                            artistState = UiState.Success(handledUrl.page)
+                            searchCommitted = false
+                        }
+                        is DesktopExtensionSource.ExtensionUrlOutcome.Track -> {
+                            searchRows = listOf(SearchResult.TopTrack(handledUrl.song))
+                            recordSongSearch(handledUrl.song)
+                        }
+                    }
+                    return@launch
+                }
+                val activeExt = if (searchProviderId != "youtube") {
+                    DesktopExtensionSource.enabledSearchExtensions()
+                        .firstOrNull { it.id == searchProviderId }
+                } else {
+                    null
+                }
+                val outcome = if (activeExt != null) {
+                    DesktopExtensionSource.searchCatalog(activeExt, query, searchFilter)
+                } else {
+                    DesktopMusicSources.search(query, searchFilter)
+                }
+                outcome.fold(
                     onSuccess = { rows ->
                         searchRows = rows
                         if (typedHit == null) {
@@ -2324,8 +2509,8 @@ fun BitChordDesktopApp() {
     }
 
     /** The typeahead, one request behind the keystrokes rather than one per. */
-    LaunchedEffect(query, searchTyping) {
-        if (!searchTyping || query.isBlank()) {
+    LaunchedEffect(query, searchTyping, searchProviderId) {
+        if (!searchTyping || query.isBlank() || searchProviderId != "youtube") {
             searchSuggestions = emptyList()
             return@LaunchedEffect
         }
@@ -2337,8 +2522,8 @@ fun BitChordDesktopApp() {
 
     // Its own pass, on its own delay: a search costs far more than a completion, so it waits for a
     // longer pause in the typing rather than riding the same one.
-    LaunchedEffect(query, searchTyping) {
-        if (!searchTyping || query.isBlank()) {
+    LaunchedEffect(query, searchTyping, searchProviderId) {
+        if (!searchTyping || query.isBlank() || searchProviderId != "youtube") {
             searchTypeahead = emptyList()
             return@LaunchedEffect
         }
@@ -2376,6 +2561,36 @@ fun BitChordDesktopApp() {
             homeAutoRefreshCount++
         }
         destination = next
+    }
+
+    LaunchedEffect(Unit) {
+        DesktopExtensionAuth.completions.collect { verifiedId ->
+            if (searchProviderId == verifiedId && query.isNotBlank()) {
+                search()
+            }
+        }
+    }
+
+    fun selectSearchProvider(nextId: String) {
+        val changed = searchProviderId != nextId
+        searchProviderId = nextId
+        if (destination != DesktopDestination.SEARCH || overlays.settingsPage != null) {
+            selectDestination(DesktopDestination.SEARCH)
+        } else {
+            searchFocusRequested = true
+        }
+        if (changed && query.isNotBlank()) {
+            search()
+        }
+    }
+
+    val activeSearchPlaceholder = remember(searchProviderId, searchExts) {
+        val extName = searchExts.firstOrNull { it.id == searchProviderId }?.displayName
+        if (extName != null) {
+            "${DesktopStrings["search", "Search"]} · $extName"
+        } else {
+            DesktopStrings["search", "Search"]
+        }
     }
 
     // Settings' search and scroll outlive a visit to one of its pages, and start over each time
@@ -2568,6 +2783,12 @@ fun BitChordDesktopApp() {
                     DesktopSearchClient.homeSupplement(browseId).onSuccess { shelves ->
                         if (generation == homeGeneration) publishHomeShelves(shelves)
                     }
+                }
+            }
+            launch {
+                val extShelves = DesktopExtensionSource.fetchHomeShelves()
+                if (generation == homeGeneration && extShelves.isNotEmpty()) {
+                    publishHomeShelves(extShelves)
                 }
             }
         }
@@ -2893,21 +3114,27 @@ fun BitChordDesktopApp() {
         withContext(Dispatchers.IO) { DesktopAnalysisRuntime.ensureStarted() }
     }
 
+    suspend fun syncDownloadsWithDisk(): List<Song> {
+        val current = downloads
+        val onDisk = withContext(Dispatchers.IO) { DesktopDownloadManager.verified(current) }
+        if (onDisk != current) {
+            if (onDisk.size != current.size) {
+                DesktopTrackLog.log(
+                    "downloads: ${current.size - onDisk.size} recorded file(s) are gone; forgetting them",
+                )
+            }
+            downloads = onDisk
+            withContext(Dispatchers.IO) { persistence.saveDownloads(onDisk) }
+        }
+        return onDisk
+    }
+
     LaunchedEffect(Unit) {
         DesktopHorizontalScroll.install()
         // Start fetching Home immediately without blocking on disk download verification or local music scanning.
         loadHome()
         launch {
-            val onDisk = withContext(Dispatchers.IO) { DesktopDownloadManager.verified(downloads) }
-            if (onDisk != downloads) {
-                if (onDisk.size != downloads.size) {
-                    DesktopTrackLog.log(
-                        "downloads: ${downloads.size - onDisk.size} recorded file(s) are gone; forgetting them",
-                    )
-                }
-                downloads = onDisk
-                withContext(Dispatchers.IO) { persistence.saveDownloads(onDisk) }
-            }
+            val onDisk = syncDownloadsWithDisk()
             localSongs = withContext(Dispatchers.IO) { DesktopLocalMusic.scan(onDisk) }
             delay(1_500L)
             withContext(Dispatchers.IO) { DesktopDownloadManager.prefetchArtworkForDownloads(onDisk) }
@@ -2951,15 +3178,25 @@ fun BitChordDesktopApp() {
     // Re-scanned when the filter or the folder changes, never on first composition.
     LaunchedEffect(localMusicRevision) {
         if (localMusicRevision == 0) return@LaunchedEffect
-        localSongs = withContext(Dispatchers.IO) { DesktopLocalMusic.scan(downloads) }
+        val onDisk = syncDownloadsWithDisk()
+        localSongs = withContext(Dispatchers.IO) { DesktopLocalMusic.scan(onDisk) }
         DesktopLocalMusicWatcher.restart()
     }
 
-    // A track dropped into the folder appears without a relaunch.
+    // Re-sync Downloads whenever the Downloads or Local Music screen is opened.
+    LaunchedEffect(destination) {
+        if (destination == DesktopDestination.DOWNLOADS || destination == DesktopDestination.LOCAL_MUSIC) {
+            val onDisk = syncDownloadsWithDisk()
+            localSongs = withContext(Dispatchers.IO) { DesktopLocalMusic.scan(onDisk) }
+        }
+    }
+
+    // A track dropped into or deleted from watched folders updates Downloads and Local Music live.
     LaunchedEffect(Unit) {
         DesktopLocalMusicWatcher.restart()
         DesktopLocalMusicWatcher.changes.collect {
-            localSongs = withContext(Dispatchers.IO) { DesktopLocalMusic.scan(downloads) }
+            val onDisk = syncDownloadsWithDisk()
+            localSongs = withContext(Dispatchers.IO) { DesktopLocalMusic.scan(onDisk) }
         }
     }
 
@@ -3440,6 +3677,10 @@ fun BitChordDesktopApp() {
         },
         onSleepAfterTrack = { DesktopSleepTimer.startAfterTrack() },
         onShare = ::shareSong,
+        onOpenDetails = { target ->
+            overlays.nowPlaying = false
+            overlays.songDetailTarget = target
+        },
     )
 
     val mainWindowVisible by DesktopWindowVisibility.visible.collectAsState()
@@ -4048,6 +4289,22 @@ fun BitChordDesktopApp() {
                         accountName = activeAccount?.profiles?.firstOrNull { it.profileId == activeProfileId }?.name?.takeIf { it.isNotBlank() }
                             ?: activeAccount?.name?.takeIf { it.isNotBlank() },
                         onOpenAccounts = { DesktopTrackLog.log("accounts: opening the switcher"); overlays.accounts = true },
+                        searchPlaceholder = activeSearchPlaceholder,
+                        searchProviderPicker = if (searchExts.isNotEmpty()) {
+                            { onMenuOpenChange, refocusSearch ->
+                                DesktopSearchProviderDropdown(
+                                    selectedProviderId = searchProviderId,
+                                    extensions = searchExts,
+                                    onSelect = { nextId ->
+                                        selectSearchProvider(nextId)
+                                        refocusSearch()
+                                    },
+                                    onMenuOpenChange = onMenuOpenChange,
+                                )
+                            }
+                        } else {
+                            null
+                        },
                         replayYear = replayYearBadge,
                     )
                 },
@@ -4652,6 +4909,20 @@ fun BitChordDesktopApp() {
                             },
                         )
                     }
+                    overlays.downloadAllTargets?.let { batchSongs ->
+                        DesktopDownloadAllPickerDialog(
+                            songs = batchSongs,
+                            downloadQuality = downloadQuality,
+                            onDismiss = { overlays.downloadAllTargets = null },
+                            onSelect = { chosenSourceId ->
+                                overlays.downloadAllTargets = null
+                                DesktopDownloadQueue.enqueueAll(
+                                    songs = batchSongs,
+                                    preferredSourceId = chosenSourceId,
+                                )
+                            },
+                        )
+                    }
                     if (overlays.lastfmLogin) {
                         DesktopLastfmLoginDialog(onDismiss = { overlays.lastfmLogin = false })
                     }
@@ -4686,6 +4957,24 @@ fun BitChordDesktopApp() {
                             initialSong = target,
                             availableLocalSongs = (localSongs + downloads).distinctBy { it.localPath ?: it.videoId },
                             onDismiss = { overlays.spectrumTarget = null },
+                        )
+                    }
+                    overlays.songDetailTarget?.let { target ->
+                        val isCurrentPlaying = playback.song?.videoId == target.videoId
+                        DesktopSongDetailDialog(
+                            song = target,
+                            activeFormat = playback.streamFormat.takeIf { isCurrentPlaying },
+                            activeSourceId = playback.streamSourceId.takeIf { isCurrentPlaying },
+                            activeLyricsSource = lyrics?.source.takeIf { isCurrentPlaying || selectedSong?.videoId == target.videoId },
+                            activeLyricsText = lyrics?.plainText.takeIf { isCurrentPlaying || selectedSong?.videoId == target.videoId },
+                            onPlay = { playSong(it) },
+                            onAddToPlaylist = { playlistTarget = it },
+                            onInspectSpectrum = if (target.localUri != null || target.localPath != null) {
+                                { overlays.spectrumTarget = it }
+                            } else {
+                                null
+                            },
+                            onDismiss = { overlays.songDetailTarget = null },
                         )
                     }
                     overlays.replayYearStory?.let { targetYear ->
@@ -4753,12 +5042,35 @@ fun BitChordDesktopApp() {
                             },
                         )
                     }
+                    val extensionVerifyPrompt by DesktopExtensionAuth.activePrompt.collectAsState()
+                    extensionVerifyPrompt?.let { prompt ->
+                        DesktopExtensionVerificationDialog(prompt)
+                    }
                     }
                     val globalMessage by DesktopPlayerHost.messages.collectAsState()
                     LaunchedEffect(globalMessage) {
                         if (globalMessage != null) {
                             delay(2_500)
                             DesktopPlayerHost.messages.value = null
+                        }
+                    }
+                    if (!overlays.nowPlaying && !overlays.downloadManager) {
+                        val hasDownloadAction = downloadQueue.values.any {
+                            it.state is DesktopDownloadState.PausedVerification ||
+                                it.state is DesktopDownloadState.AwaitingQualityConfirmation
+                        }
+                        if (hasDownloadAction) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 24.dp, vertical = 92.dp),
+                                contentAlignment = Alignment.BottomCenter,
+                            ) {
+                                DesktopDownloadActionBanner(
+                                    active = downloadQueue,
+                                    onOpenQueue = { overlays.downloadManager = true },
+                                )
+                            }
                         }
                     }
                     globalMessage?.let { text ->
@@ -4931,7 +5243,8 @@ fun BitChordDesktopApp() {
                                 }.getOrDefault(DesktopRepeatMode.OFF)
                                 playbackSpeed = persistence.string("playback_speed", "1.0").toFloatOrNull() ?: 1.0f
                                 crossfadeSeconds = persistence.string("crossfade_seconds", "0").toIntOrNull()?.coerceIn(0, 12) ?: 0
-                                downloadQuality = persistence.string("download_quality", "LOSSLESS")
+                                downloadQuality = persistence.string("download_quality", "AUTO")
+                                downloadAutoSwitch = persistence.downloadAutoSwitch()
                                 trayIconEnabled = persistence.boolean("tray_icon", true)
                                 closeToTray = persistence.boolean("close_to_tray", true)
                                 spatialAudio = persistence.boolean("spatial_audio", false)
@@ -4995,7 +5308,7 @@ fun BitChordDesktopApp() {
                                         persistence.saveBoolean(DesktopLyricsClient.KEY_PRIORITIZE_SYLLABLES, it)
                                     },
                                     onReset = {
-                                        lyricsOrder = DesktopLyricsClient.sources.map { it.name }
+                                        lyricsOrder = DesktopLyricsClient.allSources().map { it.name }
                                         lyricsOn = lyricsOrder.toSet()
                                         prioritizeSyllables = false
                                         persistence.saveLyricsSourceOrder(lyricsOrder)
@@ -5009,8 +5322,23 @@ fun BitChordDesktopApp() {
                                     onDismiss = ::goBack,
                                     onSaved = { spotifyCanvasCookie = it },
                                 )
-                                DesktopSettingsPage.INTEGRATIONS -> DesktopIntegrationsDialog(
+                                DesktopSettingsPage.DISCORD -> DesktopDiscordPage(
                                     song = playback.song,
+                                    positionMs = playerPosition.positionMs,
+                                    durationMs = playback.durationMs,
+                                    playerPosition = playerPosition,
+                                    isPlaying = playback.isPlaying,
+                                    playbackSpeed = playbackSpeed,
+                                    discord = DesktopDiscordConnection(
+                                        canSignIn = DesktopWebSignIn.available,
+                                        signingIn = discordSignInJob != null,
+                                        error = discordSignInError,
+                                        onSignIn = ::signInToDiscord,
+                                        onEnterToken = { overlays.discordToken = true },
+                                    ),
+                                    onDismiss = ::goBack,
+                                )
+                                DesktopSettingsPage.INTEGRATIONS -> DesktopIntegrationsDialog(
                                     spotify = DesktopSpotifyConnection(
                                         connected = spotifyCanvasCookie.isNotBlank(),
                                         canSignIn = DesktopWebSignIn.available,
@@ -5023,9 +5351,9 @@ fun BitChordDesktopApp() {
                                             spotifyCanvasCookie = ""
                                         },
                                     ),
+                                    onOpenDiscord = { overlays.settingsPage = DesktopSettingsPage.DISCORD },
                                     onOpenLastfm = { overlays.lastfmLogin = true },
                                     onOpenListenBrainz = { overlays.listenBrainzToken = true },
-                                    onOpenDiscordToken = { overlays.discordToken = true },
                                     onDismiss = ::goBack,
                                 )
                                 DesktopSettingsPage.LICENSES -> DesktopLicensesPage(onDismiss = ::goBack)
@@ -5206,6 +5534,11 @@ fun BitChordDesktopApp() {
                                             onDownloadQualityChange = {
                                                 downloadQuality = it
                                                 persistence.saveString("download_quality", it)
+                                            },
+                                            downloadAutoSwitch = downloadAutoSwitch,
+                                            onDownloadAutoSwitchChange = {
+                                                downloadAutoSwitch = it
+                                                persistence.saveDownloadAutoSwitch(it)
                                             },
                                             autoDownloadLiked = autoDownloadLiked,
                                             onAutoDownloadLikedChange = {
@@ -5488,95 +5821,113 @@ fun BitChordDesktopApp() {
                         )
                         DesktopDestination.SEARCH -> SearchScreen(
                             title = DesktopStrings["search", "Search"],
-                            query = query,
-                            onQueryChange = ::editQuery,
-                            filter = searchFilter,
-                            // The playing row's indicator, as the phone passes it: the engine's
-                            // live state, not the selection a track change publishes behind it.
-                            currentSong = playback.song,
-                            isPlaying = playback.isPlaying,
-                            onFilterChange = {
-                                searchFilter = it
-                                if (query.isNotBlank()) search()
-                            },
-                            results = when {
-                                searchLoading -> UiState.Loading
-                                searchError != null -> UiState.Error(searchError!!)
-                                searchCommitted -> UiState.Success(searchRows)
-                                else -> null
-                            },
-                            loadingMore = false,
-                            onLoadMore = {},
-                            listState = searchListState,
-                            scrollResetTrigger = searchScrollReset,
-                            focusRequested = searchFocusRequested,
-                            onFocusHandled = { searchFocusRequested = false },
-                            onSongClick = { songs, index ->
-                                songs.getOrNull(index)?.let { song ->
+                                query = query,
+                                onQueryChange = ::editQuery,
+                                filter = searchFilter,
+                                // The playing row's indicator, as the phone passes it: the engine's
+                                // live state, not the selection a track change publishes behind it.
+                                currentSong = playback.song,
+                                isPlaying = playback.isPlaying,
+                                onFilterChange = {
+                                    searchFilter = it
+                                    if (query.isNotBlank()) search()
+                                },
+                                results = when {
+                                    searchLoading -> UiState.Loading
+                                    searchError != null -> UiState.Error(searchError!!)
+                                    searchCommitted -> UiState.Success(searchRows)
+                                    else -> null
+                                },
+                                loadingMore = false,
+                                onLoadMore = {},
+                                listState = searchListState,
+                                scrollResetTrigger = searchScrollReset,
+                                focusRequested = searchFocusRequested,
+                                onFocusHandled = { searchFocusRequested = false },
+                                onSongClick = { songs, index ->
+                                    songs.getOrNull(index)?.let { song ->
+                                        recordSongSearch(song)
+                                        playSong(song, source = DesktopQueueSource(DesktopStrings["search", "Search"], PlaybackSourceType.SEARCH))
+                                    }
+                                },
+                                onSongLongPress = ::openMenu,
+                                onSongSwipe = { song ->
+                                    if (DesktopAppUiHost.swipeToPlayNext.value) playNext(song) else addToQueue(song)
+                                },
+                                onTopResultPlay = { song ->
                                     recordSongSearch(song)
                                     playSong(song, source = DesktopQueueSource(DesktopStrings["search", "Search"], PlaybackSourceType.SEARCH))
-                                }
-                            },
-                            onSongLongPress = ::openMenu,
-                            onSongSwipe = { song ->
-                                if (DesktopAppUiHost.swipeToPlayNext.value) playNext(song) else addToQueue(song)
-                            },
-                            onTopResultPlay = { song ->
-                                recordSongSearch(song)
-                                playSong(song, source = DesktopQueueSource(DesktopStrings["search", "Search"], PlaybackSourceType.SEARCH))
-                            },
-                            onTopResultPlaylist = { song ->
-                                recordSongSearch(song)
-                                playlistTarget = song
-                            },
-                            onBrowseClick = { item ->
-                                recordBrowseSearch(item)
-                                openBrowseItem(item)
-                            },
-                            history = searchHistory,
-                            // The typed text leads the list, put there by the keystroke rather than
-                            // taken from the response — the page drops it, as the phone's does.
-                            suggestions = if (searchTyping && query.isNotBlank()) {
-                                listOf(query) +
-                                    searchSuggestions.filterNot { it.equals(query, ignoreCase = true) }
-                            } else {
-                                emptyList()
-                            },
-                            typeaheadResults = if (searchTyping && query.isNotBlank()) searchTypeahead else emptyList(),
-                            onSubmit = ::search,
-                            onSuggestionClick = ::runSearch,
-                            onHistoryClick = { entity ->
-                                // Going back to a recent does not record it again, as on the phone.
-                                when (entity.entityType) {
-                                    EntityType.TRACK -> playSong(
-                                        Song(
-                                            videoId = entity.id,
-                                            title = entity.title,
-                                            artist = entity.subtitle,
-                                            thumbnailUrl = entity.artworkUrl,
-                                        ),
-                                        source = DesktopQueueSource(entity.title, PlaybackSourceType.SEARCH),
-                                    )
-                                    EntityType.ARTIST -> openArtist(entity.id, entity.title)
-                                    EntityType.ALBUM, EntityType.PLAYLIST -> openBrowseItem(
-                                        BrowseItem(
-                                            browseId = entity.id,
-                                            title = entity.title,
-                                            subtitle = entity.subtitle,
-                                            thumbnailUrl = entity.artworkUrl,
-                                            type = if (entity.entityType == EntityType.ALBUM) BrowseType.ALBUM else BrowseType.PLAYLIST,
-                                        ),
-                                    )
-                                    else -> {}
-                                }
-                            },
-                            onHistoryRemove = DesktopSearchHistory::remove,
-                            onHistoryClear = DesktopSearchHistory::clear,
-                            onTypeaheadLongPress = ::openMenu,
-                            contentPadding = sharedPagePadding,
-                            topPadding = if (LocalDesktopCompact.current || sidebarMinimized) 12.dp else sharedPageTopPadding,
-                            showField = LocalDesktopCompact.current || sidebarMinimized,
-                        )
+                                },
+                                onTopResultPlaylist = { song ->
+                                    recordSongSearch(song)
+                                    playlistTarget = song
+                                },
+                                onBrowseClick = { item ->
+                                    recordBrowseSearch(item)
+                                    openBrowseItem(item)
+                                },
+                                history = searchHistory,
+                                // The typed text leads the list, put there by the keystroke rather than
+                                // taken from the response — the page drops it, as the phone's does.
+                                suggestions = if (searchTyping && query.isNotBlank() && searchProviderId == "youtube") {
+                                    listOf(query) +
+                                        searchSuggestions.filterNot { it.equals(query, ignoreCase = true) }
+                                } else {
+                                    emptyList()
+                                },
+                                typeaheadResults = if (searchTyping && query.isNotBlank() && searchProviderId == "youtube") searchTypeahead else emptyList(),
+                                onSubmit = ::search,
+                                onSuggestionClick = ::runSearch,
+                                onHistoryClick = { entity ->
+                                    // Going back to a recent does not record it again, as on the phone.
+                                    when (entity.entityType) {
+                                        EntityType.TRACK -> playSong(
+                                            Song(
+                                                videoId = entity.id,
+                                                title = entity.title,
+                                                artist = entity.subtitle,
+                                                thumbnailUrl = entity.artworkUrl,
+                                            ),
+                                            source = DesktopQueueSource(entity.title, PlaybackSourceType.SEARCH),
+                                        )
+                                        EntityType.ARTIST -> openArtist(entity.id, entity.title)
+                                        EntityType.ALBUM, EntityType.PLAYLIST -> openBrowseItem(
+                                            BrowseItem(
+                                                browseId = entity.id,
+                                                title = entity.title,
+                                                subtitle = entity.subtitle,
+                                                thumbnailUrl = entity.artworkUrl,
+                                                type = if (entity.entityType == EntityType.ALBUM) BrowseType.ALBUM else BrowseType.PLAYLIST,
+                                            ),
+                                        )
+                                        else -> {}
+                                    }
+                                },
+                                onHistoryRemove = DesktopSearchHistory::remove,
+                                onHistoryClear = DesktopSearchHistory::clear,
+                                onTypeaheadLongPress = ::openMenu,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = sharedPagePadding,
+                                topPadding = if (LocalDesktopCompact.current || sidebarMinimized) 12.dp else sharedPageTopPadding,
+                                showField = LocalDesktopCompact.current || sidebarMinimized,
+                                sourceSwitcher = if ((LocalDesktopCompact.current || sidebarMinimized) && searchExts.isNotEmpty()) {
+                                    {
+                                        val options = listOf("YouTube Music") + searchExts.map { it.displayName }
+                                        val selectedIdx = searchExts.indexOfFirst { it.id == searchProviderId }
+                                            .let { if (it >= 0) it + 1 else 0 }
+                                        PillSegmentedControl(
+                                            options = options,
+                                            selectedIndex = selectedIdx,
+                                            onSelect = { idx ->
+                                                val nextId = if (idx == 0) "youtube" else searchExts[idx - 1].id
+                                                selectSearchProvider(nextId)
+                                            },
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                            )
                         DesktopDestination.LIBRARY -> LibraryScreen(
                             signedIn = youtubeSignedIn,
                             state = libraryState,

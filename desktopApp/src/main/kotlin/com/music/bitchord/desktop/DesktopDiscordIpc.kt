@@ -75,7 +75,14 @@ internal class DesktopDiscordIpc private constructor(
                 "/tmp",
             ).distinct()
             // Flatpak and Snap builds keep their socket a level down.
-            val nested = listOf("", "app/com.discordapp.Discord", "snap.discord", ".flatpak/dev.vencord.Vesktop/xdg-run")
+            val nested = listOf(
+                "",
+                "app/com.discordapp.Discord",
+                "snap.discord",
+                ".flatpak/com.discordapp.Discord/xdg-run",
+                ".flatpak/dev.vencord.Vesktop/xdg-run",
+                ".flatpak/dev.vencord.Equibop/xdg-run",
+            )
             return roots.flatMap { root ->
                 nested.flatMap { sub ->
                     val dir = if (sub.isEmpty()) root else "$root/$sub"

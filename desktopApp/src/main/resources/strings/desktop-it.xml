@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="d_a_slim_bar_above_the_toolbar">Una barra sottile sopra la barra degli strumenti, con i pulsanti della finestra. Disattivata, la finestra non ha alcuna barra del titolo.</string>
     <string name="d_about_artist">Informazioni sull\'artista</string>
@@ -141,11 +140,9 @@
     <string name="d_copy_cookie_step_1">1. Apri music.youtube.com nel tuo browser ed effettua l’accesso.</string>
     <string name="d_copy_cookie_step_2">2. Premi F12 (Strumenti di sviluppo) e seleziona la scheda "Rete".</string>
     <string name="d_copy_cookie_step_3">3. Ricarica la pagina (F5) e fai clic su una qualsiasi richiesta (es. "browse").</string>
-    <string name="d_copy_cookie_step_4">4. In "Intestazioni" > "Intestazioni richiesta", trova "cookie:", clic destro e "Copia valore".</string>
+    <string name="d_copy_cookie_step_4">4. In "Intestazioni" &gt; "Intestazioni richiesta", trova "cookie:", clic destro e "Copia valore".</string>
     <string name="d_copy_cookie_step_5">5. Incolla l’intestazione cookie sotto e fai clic su Accedi.</string>
     <string name="d_maximize_player">Ingrandisci lettore</string>
-
-    <!-- Additional Desktop Strings -->
     <string name="d_tunnel_title">Cloudflare Quick Tunnel</string>
     <string name="d_tunnel_online">Online</string>
     <string name="d_tunnel_starting">Avvio in corso…</string>
@@ -219,7 +216,6 @@
     <string name="d_refresh">Aggiorna</string>
     <string name="d_auto_download_liked_title">Scarica automaticamente i brani piaciuti</string>
     <string name="d_auto_download_liked_desc">Scarica automaticamente i brani quando vengono aggiunti ai brani piaciuti</string>
-
     <string name="d_automix_art_transition">Transizione copertina</string>
     <string name="d_automix_art_transition_desc">Sfuma fluidamente le copertine tra i brani durante AutoMix</string>
     <string name="d_automix_mini_art_transition">Transizione copertina mini-player</string>
@@ -228,7 +224,6 @@
     <string name="d_show_best_part_desc">Un pulsante sulla copertina per passare alla parte più riascoltata del brano</string>
     <string name="d_show_total_duration_title">Mostra durata totale</string>
     <string name="d_show_total_duration_desc">Mostra la durata completa del brano al posto del tempo rimanente</string>
-
     <string name="d_delete_local_playlist_desc">“%1$s” verrà eliminata definitivamente da questo computer. I brani contenuti non verranno eliminati.</string>
     <string name="d_delete_account_playlist_desc">“%1$s” verrà rimossa dal tuo account YouTube Music su tutti i dispositivi. I brani contenuti non verranno eliminati.</string>
     <string name="d_playlist_deleted">Playlist “%1$s” eliminata</string>
@@ -692,4 +687,92 @@
     <string name="d_download_choose_source">Scegli piattaforma e formato</string>
     <string name="d_download_scanning_sources">Verifica delle piattaforme disponibili…</string>
     <string name="d_download_no_other_sources">Nessuna piattaforma corrispondente disponibile per questo brano</string>
+    <string name="d_sources_and_extensions">Fonti ed estensioni</string>
+    <string name="d_downloads_section_footer">I download vengono salvati nella cartella musicale di BitChord per l'ascolto offline. Il cambio automatico provider consente di cambiare fonte o avviare download multipli senza chiedere.</string>
+    <string name="d_download_quality_desc">Auto prova prima Lossless e scala automaticamente se necessario. Le altre opzioni restano rigorose su quella qualità.</string>
+    <string name="d_download_auto_switch_title">Cambia automaticamente provider di download</string>
+    <string name="d_download_auto_switch_desc">Passa automaticamente ad altre estensioni o fonti installate se un provider fallisce o non ha il brano. Disattiva per scegliere un provider prima di Scarica tutto.</string>
+    <string name="d_download_quality_choice_footer">Auto scarica in Lossless per impostazione predefinita e scende di qualità solo se Lossless non è disponibile altrove. I livelli fissi chiedono conferma prima di ridurre la qualità.</string>
+    <string name="d_add_extension_repo_desc">Aggiungi un URL registry.json per sfogliare e installare pacchetti provider compatibili</string>
+    <string name="d_install_local_sflx_desc">Carica un file pacchetto .sflx o .spotiflac-ext locale dal tuo computer</string>
+    <string name="d_extensions_mornye_credit_title">Ecosistema estensioni di Mornye</string>
+    <string name="d_extensions_mornye_credit_desc">Runtime delle estensioni e pacchetti adattati da Mornye di zarzet. Supporta il manutentore di Mornye su Ko-fi.</string>
+    <string name="d_support_on_kofi">Supporta su Ko-fi</string>
+    <string name="d_download_session_expired_title">Verifica %1$s richiesta (%2$d in attesa)</string>
+    <string name="d_download_session_expired_desc">La sessione è scaduta durante il download. Verifica per riprendere automaticamente o passa a un altro provider.</string>
+    <string name="d_switch_provider">Cambia provider</string>
+    <string name="d_download_quality_confirm_title">%1$s non disponibile per %2$s</string>
+    <string name="d_download_quality_confirm_desc">Il cambio automatico è disattivato. Continuare con un'altra qualità o un altro provider disponibile, o fermare?</string>
+    <string name="d_continue_other_quality">Continua comunque</string>
+    <string name="d_continue_other_quality_all">Continua tutti (%2$d)</string>
+    <string name="d_stop_download">Ferma</string>
+    <string name="d_quality_auto">Auto</string>
+    <string name="d_quality_auto_detail">Lossless predefinito; scende automaticamente se non disponibile</string>
+    <string name="d_verify_session_pending">In attesa di verifica</string>
+    <string name="d_download_all_choose_provider">Scegli provider per Scarica tutto</string>
+    <string name="d_download_all_choose_provider_desc">%1$d brani · Il cambio automatico provider è disattivato. Scegli un provider o verifica prima la sessione.</string>
+    <string name="d_download_all_quality_note">Qualità obiettivo: %1$s</string>
+    <string name="d_show">Mostra</string>
+    <string name="d_hide">Nascondi</string>
+    <string name="d_ext_beta_badge">BETA</string>
+    <string name="d_not_supported_in_desktop">Non supportato in BitChord Desktop</string>
+    <string name="d_apple_alac_supporter_warning">Avviso: Apple Music ALAC Lossless è disponibile solo per i sostenitori dell'estensione e non è supportato in BitChord Desktop.</string>
+    <string name="d_ext_lyrics_detail">Testi sincronizzati tramite l'estensione %1$s</string>
+    <string name="d_installed_extensions">Estensioni installate</string>
+    <string name="d_no_extensions_installed">Nessuna estensione installata</string>
+    <string name="d_no_extensions_installed_desc">Aggiungi un collegamento al repository qui sotto e aprilo per installare estensioni, oppure carica un file .sflx locale</string>
+    <string name="d_extension_sources_section">Repository e file locali</string>
+    <string name="d_extensions_about_section">Informazioni</string>
+    <string name="d_verify_ext_popup_title">Verifica %1$s</string>
+    <string name="d_verify_ext_popup_desc">La verifica nel browser si è aperta automaticamente. Se non torni automaticamente in BitChord, copia il link o il codice Mornye e incollalo qui sotto.</string>
+    <string name="d_open_browser_again">Apri browser</string>
+    <string name="d_song_details">Dettagli brano</string>
+    <string name="d_metadata_section">Metadati</string>
+    <string name="d_release_section">Pubblicazione</string>
+    <string name="d_audio_section">Audio</string>
+    <string name="d_file_info_section">Info file</string>
+    <string name="d_meta_title">Titolo brano</string>
+    <string name="d_meta_artist">Artista</string>
+    <string name="d_meta_album">Album</string>
+    <string name="d_meta_album_artist">Artista album</string>
+    <string name="d_meta_track_number">Numero traccia</string>
+    <string name="d_meta_total_tracks">Tracce totali</string>
+    <string name="d_meta_disc_number">Numero disco</string>
+    <string name="d_meta_total_discs">Dischi totali</string>
+    <string name="d_meta_release_date">Data di uscita</string>
+    <string name="d_meta_genre">Genere</string>
+    <string name="d_meta_composer">Compositore</string>
+    <string name="d_meta_views">Visualizzazioni</string>
+    <string name="d_meta_likes">Mi piace</string>
+    <string name="d_meta_comments_count">Commenti</string>
+    <string name="d_meta_comment">Commento</string>
+    <string name="d_meta_release_type">Tipo di pubblicazione</string>
+    <string name="d_meta_label">Etichetta</string>
+    <string name="d_meta_copyright">Copyright</string>
+    <string name="d_track_id">ID traccia</string>
+    <string name="d_meta_external_url">Collegamento</string>
+    <string name="d_meta_upc">UPC / Codice a barre</string>
+    <string name="d_meta_duration">Durata</string>
+    <string name="d_meta_audio_quality">Qualità audio</string>
+    <string name="d_meta_sample_rate">Frequenza di campionamento</string>
+    <string name="d_meta_bit_depth">Profondità di bit</string>
+    <string name="d_meta_channels">Canali</string>
+    <string name="d_meta_cover_resolution">Risoluzione copertina</string>
+    <string name="d_meta_service">Servizio</string>
+    <string name="d_meta_downloaded_at">Scaricato / modificato</string>
+    <string name="d_meta_file_path">Percorso file</string>
+    <string name="d_meta_open_folder">Apri cartella</string>
+    <string name="d_meta_lyrics_source">Fonte: %1$s</string>
+    <string name="d_meta_loading">Caricamento metadati completi…</string>
+    <string name="d_embedded_lyrics">Tag incorporati</string>
+    <string name="d_discord_desktop_app">App desktop di Discord</string>
+    <string name="d_discord_signing_in">Accesso a Discord…</string>
+    <string name="d_discord_connected_local_and_account">Client locale attivo · @%1$s</string>
+    <string name="d_discord_local_subtitle">Condivisione tramite l'app Discord su questo computer</string>
+    <string name="d_discord_signing_in_subtitle">Completa l'accesso nella finestra di Discord. Fai clic per annullare</string>
+    <string name="d_discord_sign_in_subtitle">Fai clic per accedere tramite Discord o avvia l'app desktop</string>
+    <string name="d_connect">Connetti</string>
+    <string name="d_discord_sharing_as">Condivisione come @%1$s</string>
+    <string name="d_discord_buttons_footer">{song_name}, {artist_name} e {album_name} vengono sostituiti con la traccia. Il primo pulsante apre il link del brano quando disponibile e il secondo apre questo progetto.</string>
+    <string name="d_discord_sign_in_failed">Impossibile completare l'accesso a Discord.</string>
 </resources>

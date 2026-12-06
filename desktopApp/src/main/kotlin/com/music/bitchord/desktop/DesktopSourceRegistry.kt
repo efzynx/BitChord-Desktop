@@ -40,6 +40,8 @@ internal data class DesktopDownloadFormatOption(
     val qualityKey: String,
     val label: String,
     val detail: String,
+    val supported: Boolean = true,
+    val warningNote: String? = null,
 )
 
 internal data class DesktopDownloadPlatformOption(
@@ -54,6 +56,23 @@ internal data class DesktopDownloadPlatformOption(
     val errorMessage: String? = null,
 )
 
+internal data class DesktopDownloadProviderDescriptor(
+    val sourceId: String,
+    val name: String,
+    val detail: String,
+    val supportsLossless: Boolean,
+    val extId: String? = null,
+    val extDirPath: String? = null,
+    val hasSignedSession: Boolean = false,
+    val authenticated: Boolean = true,
+)
+
+/** Raised when Auto-switch is turned off and the requested quality tier is unavailable across providers. */
+internal class DesktopStrictQualityUnavailableException(
+    val requestedQuality: String,
+    message: String,
+) : IllegalStateException(message)
+
 /** Desktop counterpart of Android's SourceRegistry. */
 internal object DesktopSourceRegistry {
     private interface SourceAdapter {
@@ -62,8 +81,11 @@ internal object DesktopSourceRegistry {
         suspend fun resolve(song: Song, quality: String?): Result<DesktopStream?>
         /** [resolve] for a row this source owns, played as itself rather than as a match. */
         suspend fun resolveOwned(song: Song, quality: String?): Result<DesktopStream?> = resolve(song, quality)
+        suspend fun resolveForDownload(song: Song, quality: String?, allowFallback: Boolean): Result<DesktopStream?> =
+            resolve(song, quality)
         /** Every copy this source holds of [song], most confident first. */
         suspend fun matches(song: Song): List<Song> = emptyList()
+        suspend fun matchesForDownload(song: Song): List<Song> = matches(song)
 
         suspend fun match(song: Song): Song? = matches(song).firstOrNull()
         fun owns(song: Song): Boolean = false
@@ -135,8 +157,23 @@ internal object DesktopSourceRegistry {
         override suspend fun resolveOwned(song: Song, quality: String?): Result<DesktopStream?> =
             DesktopExtensionSource.stream(ext, song, quality, interactiveVerify = true)
 
+        override suspend fun resolveForDownload(
+            song: Song,
+            quality: String?,
+            allowFallback: Boolean,
+        ): Result<DesktopStream?> = DesktopExtensionSource.stream(
+            ext = ext,
+            song = song,
+            qualityOverride = quality,
+            interactiveVerify = false,
+            allowFallback = allowFallback,
+        )
+
         override suspend fun matches(song: Song): List<Song> =
             DesktopExtensionSource.matches(ext, song)
+
+        override suspend fun matchesForDownload(song: Song): List<Song> =
+            DesktopExtensionSource.matchesForDownload(ext, song)
     }
 
     private class JioAdapter(
@@ -251,6 +288,11 @@ internal object DesktopSourceRegistry {
                 }
             }
         val extensionAdapters = DesktopExtensionSource.enabledExtensions()
+            .filter { ext ->
+                ext.extTypes.isEmpty() || ext.extTypes.any { t ->
+                    t in setOf("download_provider", "download", "stream_provider", "stream")
+                }
+            }
             .map(::ExtensionAdapter)
         return extensionAdapters + configuredAdapters
     }
@@ -292,8 +334,14 @@ internal object DesktopSourceRegistry {
         // A row from an addon that is out of the walk only for policy — a download from one whose
         // manifest says `allowDownloads: 0` — is looked up elsewhere, like any other track, rather
         // than refused the way a disabled source's row is.
-        val heldBack = addonReference != null && owned == null &&
-            configs().any { it.id == addonReference.sourceId && it.enabled && it.isComplete }
+        val integrationExtensionHeldBack = extensionReference != null && owned == null &&
+            DesktopExtensionSource.enabledExtensions().any {
+                it.id.equals(extensionReference.extId, ignoreCase = true)
+            }
+        val heldBack = integrationExtensionHeldBack || (
+            addonReference != null && owned == null &&
+                configs().any { it.id == addonReference.sourceId && it.enabled && it.isComplete }
+        )
         if (!heldBack && (extensionReference != null || addonReference != null || moduleReference != null || song.videoId.startsWith("jiosaavn:"))) {
             if (owned == null) error("The source for this track is disabled or no longer configured")
             // This path has nothing to race.
@@ -302,7 +350,8 @@ internal object DesktopSourceRegistry {
                     ", asking at the ${(quality ?: DesktopPersistence().audioQuality().name).lowercase()} rung",
             )
             if (owned.config.id != excludedSourceId) {
-                owned.resolveOwned(song, quality).getOrNull()
+                val ownedRes = owned.resolveOwned(song, quality)
+                ownedRes.getOrNull()
                     ?.takeIf { playableHere(owned, it) }
                     ?.let {
                         DesktopTrackLog.log(
@@ -311,7 +360,11 @@ internal object DesktopSourceRegistry {
                         )
                         return@runCatching it
                     }
-                DesktopTrackLog.log("  ${owned.descriptor.name} had no usable stream for it")
+                val ownedErr = ownedRes.exceptionOrNull()?.message?.takeIf(String::isNotBlank)
+                DesktopTrackLog.log(
+                    "  ${owned.descriptor.name} had no usable stream for it" +
+                        (ownedErr?.let { " ($it)" } ?: ""),
+                )
             }
             // Android walks on to other active sources when the pinned source cannot produce a
             // stream.
@@ -379,7 +432,6 @@ internal object DesktopSourceRegistry {
     ): Result<DesktopLiveResolution> = runCatching {
         val available = playbackAdapters(quality)
         val owned = available.any { it.owns(song) } ||
-            DesktopExtensionSource.parseTrack(song.videoId) != null ||
             DesktopModuleSource.parseTrack(song.videoId) != null ||
             song.videoId.startsWith("jiosaavn:")
         if (owned) {
@@ -668,13 +720,17 @@ internal object DesktopSourceRegistry {
         val sources = adapters(forDownload = true)
         sources.map { source ->
             async {
-                val timedResult = withTimeoutOrNull(DOWNLOAD_PROBE_TIMEOUT_MS) {
-                    probeSingleSource(source, song)
+                val outcome = withTimeoutOrNull(DOWNLOAD_PROBE_TIMEOUT_MS) {
+                    Result.success(probeSingleSource(source, song))
                 }
-                if (timedResult == null && source is ExtensionAdapter) {
-                    DesktopTrackLog.log("${source.descriptor.name}: timed out searching for '${song.title}'")
+                if (outcome == null) {
+                    if (source is ExtensionAdapter) {
+                        DesktopTrackLog.log("${source.descriptor.name}: timed out searching for '${song.title}'")
+                    }
+                    null
+                } else {
+                    outcome.getOrNull()
                 }
-                timedResult
             }
         }.mapNotNull { it.await() }
     }
@@ -755,32 +811,257 @@ internal object DesktopSourceRegistry {
         )
     }
 
+    /** Fast local snapshot of enabled download providers without issuing search/network calls. */
+    fun downloadProvidersSnapshot(): List<DesktopDownloadProviderDescriptor> = adapters(forDownload = true).map { adapter ->
+        if (adapter is ExtensionAdapter) {
+            val ext = adapter.ext
+            val authed = !ext.hasSignedSession ||
+                DesktopExtensionBridge.sessionStatus(java.io.File(ext.installPath)).getOrNull()?.authenticated == true
+            DesktopDownloadProviderDescriptor(
+                sourceId = adapter.config.id,
+                name = adapter.descriptor.name,
+                detail = if (ext.hasSignedSession && !authed) {
+                    "Verification required"
+                } else {
+                    adapter.descriptor.detail
+                },
+                supportsLossless = adapter.descriptor.supportsLossless,
+                extId = ext.id,
+                extDirPath = ext.installPath,
+                hasSignedSession = ext.hasSignedSession,
+                authenticated = authed,
+            )
+        } else {
+            DesktopDownloadProviderDescriptor(
+                sourceId = adapter.config.id,
+                name = adapter.descriptor.name,
+                detail = adapter.descriptor.detail,
+                supportsLossless = adapter.descriptor.supportsLossless,
+            )
+        }
+    }
+
+    /**
+     * Resolves [song] for downloading across [preferredSourceId] (if any) and other installed
+     * extensions/addons.
+     *
+     * [allowProviderSwitch] controls switching across installed providers at the same quality tier.
+     * [allowAutoSwitch] (or `quality == "AUTO"`) controls stepping down to lower qualities/lossy
+     * providers when the target quality tier is unavailable.
+     */
+    suspend fun resolveForDownload(
+        song: Song,
+        quality: String?,
+        preferredSourceId: String? = null,
+        resolvedSong: Song? = null,
+        allowAutoSwitch: Boolean = false,
+        allowProviderSwitch: Boolean = DesktopPersistence().downloadAutoSwitch(),
+        excludedSourceIds: Set<String> = emptySet(),
+    ): Result<DesktopStream> = runCatching {
+        val requestedQuality = quality?.trim()?.uppercase()?.ifBlank { "AUTO" } ?: "AUTO"
+        val isAutoQuality = requestedQuality == "AUTO"
+        val targetQuality = if (isAutoQuality) "LOSSLESS" else requestedQuality
+        val allowQualityFallback = allowAutoSwitch || isAutoQuality
+        val wantsLossless = targetQuality in setOf("HI_RES_LOSSLESS", "HI_RES", "LOSSLESS")
+        val allAdapters = adapters(forDownload = true).filterNot { it.config.id in excludedSourceIds }
+        if (allAdapters.isEmpty()) error("No enabled download source is configured")
+
+        val preferred = preferredSourceId?.let { id -> allAdapters.firstOrNull { it.config.id == id } }
+        if (preferredSourceId != null && preferred == null && !allowProviderSwitch) {
+            error("Selected download provider is unavailable or excluded")
+        }
+        val scopedAdapters = when {
+            !allowProviderSwitch && preferred != null -> listOf(preferred)
+            !allowProviderSwitch -> allAdapters.take(1)
+            else -> allAdapters
+        }
+        val losslessPeers = scopedAdapters.filter { it !== preferred && it.descriptor.supportsLossless }
+        val lossyPeers = scopedAdapters.filter { it !== preferred && !it.descriptor.supportsLossless }
+        val pass1Candidates = buildList {
+            if (preferred != null && (!wantsLossless || preferred.descriptor.supportsLossless)) {
+                add(preferred)
+            }
+            addAll(losslessPeers)
+            if (!wantsLossless) {
+                if (preferred != null && !preferred.descriptor.supportsLossless) add(preferred)
+                addAll(lossyPeers)
+            }
+        }
+
+        var pendingVerify: DesktopVerificationRequiredException? = null
+        var lastError: Throwable? = null
+        var qualityUnavailableOrMismatch = false
+
+        fun isQualityRelatedError(err: Throwable): Boolean {
+            val msg = err.message.orEmpty()
+            return msg.contains("quality_unavailable", ignoreCase = true) ||
+                msg.contains("APPLE_CODEC_UNAVAILABLE", ignoreCase = true) ||
+                msg.contains("SUPPORTER_REQUIRED", ignoreCase = true) ||
+                msg.contains("not_found", ignoreCase = true) ||
+                msg.contains("Track unavailable on extension", ignoreCase = true)
+        }
+
+        suspend fun tryCandidate(
+            candidate: SourceAdapter,
+            tier: String,
+            allowFallback: Boolean,
+            enforceTier: Boolean,
+        ): DesktopStream? {
+            val matchList = try {
+                when {
+                    candidate === preferred && resolvedSong != null -> listOf(resolvedSong)
+                    candidate.owns(song) -> listOf(song)
+                    candidate.config.kind == DesktopSourceKind.YOUTUBE && hasYouTubeOriginal(song) -> listOf(song)
+                    else -> candidate.matchesForDownload(song)
+                }
+            } catch (verify: DesktopVerificationRequiredException) {
+                if (!allowProviderSwitch || (candidate === preferred && !wantsLossless)) {
+                    throw verify
+                }
+                if (pendingVerify == null) pendingVerify = verify
+                DesktopTrackLog.log("  ${candidate.descriptor.name} skipped: ${verify.message}")
+                return null
+            } catch (err: Throwable) {
+                lastError = err
+                if (isQualityRelatedError(err)) qualityUnavailableOrMismatch = true
+                return null
+            }
+
+            if (matchList.isEmpty()) {
+                qualityUnavailableOrMismatch = true
+                return null
+            }
+            val ordered = if (enforceTier && wantsLossless) {
+                preferred(matchList, song, wantsLossless = true).take(STREAM_ATTEMPTS)
+            } else {
+                matchList.take(STREAM_ATTEMPTS)
+            }
+            for (target in ordered) {
+                val res = candidate.resolveForDownload(target, tier, allowFallback)
+                val err = res.exceptionOrNull()
+                if (err != null) {
+                    if (err is DesktopVerificationRequiredException) {
+                        if (!allowProviderSwitch || (candidate === preferred && !wantsLossless)) {
+                            throw err
+                        }
+                        if (pendingVerify == null) pendingVerify = err
+                        DesktopTrackLog.log("  ${candidate.descriptor.name} session needs verification: ${err.message}")
+                        break
+                    }
+                    lastError = err
+                    if (isQualityRelatedError(err)) qualityUnavailableOrMismatch = true
+                    DesktopTrackLog.log("  ${candidate.descriptor.name} download attempt failed: ${err.message}")
+                    continue
+                }
+                val stream = res.getOrNull() ?: continue
+                if (!playableHere(candidate, stream)) {
+                    qualityUnavailableOrMismatch = true
+                    continue
+                }
+                if (enforceTier && wantsLossless && !stream.format.isLossless && !stream.format.isDolbyAtmos) {
+                    DesktopTrackLog.log(
+                        "  ${candidate.descriptor.name} offered non-lossless (${stream.format.summary.ifBlank { "lossy" }}); skipping under strict $requestedQuality",
+                    )
+                    qualityUnavailableOrMismatch = true
+                    continue
+                }
+                if (candidate !== preferred && preferred != null) {
+                    DesktopTrackLog.log("download failover: '${song.title}' resolved via ${candidate.descriptor.name}")
+                }
+                return stream
+            }
+            return null
+        }
+
+        // Pass 1: target quality tier across allowed providers (preferred + peers if provider switch is ON).
+        for (candidate in pass1Candidates) {
+            tryCandidate(
+                candidate = candidate,
+                tier = targetQuality,
+                allowFallback = false,
+                enforceTier = wantsLossless,
+            )?.let { return@runCatching it }
+        }
+
+        // Never drop silently to lossy/fallback providers when the target provider failed only due to expired session.
+        pendingVerify?.let { throw it }
+
+        if (!allowQualityFallback) {
+            if (preferredSourceId != null && !qualityUnavailableOrMismatch) {
+                lastError?.let { throw it }
+            }
+            throw DesktopStrictQualityUnavailableException(
+                requestedQuality = requestedQuality,
+                message = "Requested quality ($requestedQuality) is unavailable for '${song.title}'",
+            )
+        }
+
+        // Pass 2: AUTO quality or user-confirmed fallback steps down to HIGH/lossy providers.
+        val fallbackTier = if (wantsLossless) "HIGH" else targetQuality
+        val pass2Candidates = buildList {
+            if (preferred != null) add(preferred)
+            addAll(losslessPeers)
+            addAll(lossyPeers)
+        }
+        for (candidate in pass2Candidates) {
+            tryCandidate(
+                candidate = candidate,
+                tier = fallbackTier,
+                allowFallback = true,
+                enforceTier = false,
+            )?.let { return@runCatching it }
+        }
+
+        pendingVerify?.let { throw it }
+        throw lastError ?: IllegalStateException("No enabled download source could resolve '${song.title}'")
+    }
+
     /** Resolves [song] specifically through the chosen [sourceId] for downloading. */
     suspend fun resolveForSource(
         song: Song,
         sourceId: String,
         quality: String?,
-    ): Result<DesktopStream> = runCatching {
-        val adapter = adapters(forDownload = true).firstOrNull { it.config.id == sourceId }
-            ?: error("Selected download source ($sourceId) is unavailable")
-        val target = if (adapter.owns(song) || (adapter.config.kind == DesktopSourceKind.YOUTUBE && hasYouTubeOriginal(song))) {
-            song
-        } else {
-            adapter.match(song) ?: error("${adapter.descriptor.name} has no matching copy of '${song.title}'")
-        }
-        val stream = adapter.resolveOwned(target, quality).getOrThrow()
-            ?: error("${adapter.descriptor.name} returned no audio stream")
-        check(playableHere(adapter, stream)) {
-            "${adapter.descriptor.name} offered a stream that cannot be decoded here"
-        }
-        stream
-    }
+    ): Result<DesktopStream> = resolveForDownload(
+        song = song,
+        quality = quality,
+        preferredSourceId = sourceId,
+        allowAutoSwitch = true,
+        allowProviderSwitch = false,
+    )
 
     private fun downloadFormatsFor(source: SourceAdapter, matched: Song): List<DesktopDownloadFormatOption> = when {
-        source is ExtensionAdapter -> buildList {
-            add(DesktopDownloadFormatOption("HI_RES_LOSSLESS", "FLAC 24-Bit Max", "Highest available Hi-Res FLAC"))
-            add(DesktopDownloadFormatOption("HI_RES", "FLAC 24-Bit", "Up to 24-bit / 96 kHz FLAC"))
-            add(DesktopDownloadFormatOption("LOSSLESS", "FLAC 16-Bit", "CD quality 16-bit / 44.1 kHz"))
+        source is ExtensionAdapter -> {
+            val baseOptions = if (source.ext.qualityOptions.isNotEmpty()) {
+                source.ext.qualityOptions.map { opt ->
+                    val unsupportedAppleAlac = isUnsupportedAppleAlac(source.ext.id, opt.id)
+                    DesktopDownloadFormatOption(
+                        qualityKey = opt.id,
+                        label = opt.label.ifBlank { opt.id },
+                        detail = if (unsupportedAppleAlac) {
+                            DesktopStrings["d_not_supported_in_desktop", "Not supported in BitChord Desktop"]
+                        } else {
+                            opt.description
+                        },
+                        supported = !unsupportedAppleAlac,
+                        warningNote = if (unsupportedAppleAlac) {
+                            DesktopStrings[
+                                "d_apple_alac_supporter_warning",
+                                "Warning: Apple Music ALAC Lossless is only for extension supporters and is not supported in BitChord Desktop.",
+                            ]
+                        } else {
+                            null
+                        },
+                    )
+                }
+            } else {
+                listOf(
+                    DesktopDownloadFormatOption("HI_RES_LOSSLESS", "FLAC 24-Bit Max", "Highest available Hi-Res FLAC"),
+                    DesktopDownloadFormatOption("HI_RES", "FLAC 24-Bit", "Up to 24-bit / 96 kHz FLAC"),
+                    DesktopDownloadFormatOption("LOSSLESS", "FLAC 16-Bit", "CD quality 16-bit / 44.1 kHz"),
+                )
+            }
+            val meta = DesktopExtensionSource.cachedTrackMeta(matched.videoId)
+            filterExtensionFormatsForTrack(baseOptions, matched, meta)
         }
         source.config.kind == DesktopSourceKind.ADDON || source.config.kind == DesktopSourceKind.CUSTOM_MODULE || source.config.kind == DesktopSourceKind.MODULE -> listOf(
             DesktopDownloadFormatOption("LOSSLESS", "FLAC / Lossless", "Bit-exact lossless where offered"),
@@ -795,6 +1076,42 @@ internal object DesktopSourceRegistry {
             DesktopDownloadFormatOption("LOW", "Low", "~64 kbps smallest download"),
         )
     }
+
+    private fun filterExtensionFormatsForTrack(
+        options: List<DesktopDownloadFormatOption>,
+        matched: Song,
+        meta: DesktopExtensionSource.CachedTrackMeta?,
+    ): List<DesktopDownloadFormatOption> {
+        if (options.size <= 1 || meta == null) return options
+        val atmosAvailable = meta.hasAtmos ||
+            meta.audioModes.contains("ATMOS", ignoreCase = true) ||
+            meta.audioModes.contains("SPATIAL", ignoreCase = true)
+        val hiResConfirmedMissing = !matched.sourceHiRes &&
+            (meta.maxBitDepth in 1..16 ||
+                meta.qualityLabel.equals("16-bit", ignoreCase = true) ||
+                meta.qualityLabel.equals("LOSSLESS", ignoreCase = true) ||
+                meta.qualityLabel.contains("LOSSY", ignoreCase = true))
+        val losslessConfirmedMissing = meta.qualityLabel.equals("LOSSY", ignoreCase = true) ||
+            meta.qualityLabel.equals("AAC", ignoreCase = true) ||
+            meta.qualityLabel.equals("MP3", ignoreCase = true)
+
+        val filtered = options.filter { opt ->
+            val key = opt.qualityKey.trim().uppercase()
+            when {
+                key in setOf("DOLBY_ATMOS", "DOLBY_DIGITAL", "ATMOS", "AC3", "AC4") ||
+                    key.contains("ATMOS") ||
+                    key.contains("DOLBY") -> atmosAvailable
+                key == "HI_RES_LOSSLESS" || key == "HI_RES" -> !hiResConfirmedMissing
+                key in setOf("LOSSLESS", "ALAC_LOSSLESS", "FLAC") -> !losslessConfirmedMissing
+                else -> true
+            }
+        }
+        return if (filtered.any { it.supported }) filtered else options
+    }
+
+    private fun isUnsupportedAppleAlac(extId: String, qualityKey: String): Boolean =
+        extId.equals("apple-music", ignoreCase = true) &&
+            qualityKey.equals("ALAC_LOSSLESS", ignoreCase = true)
 
     private const val DOWNLOAD_PROBE_TIMEOUT_MS = 25_000L
 }

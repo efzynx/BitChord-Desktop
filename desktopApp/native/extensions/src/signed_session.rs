@@ -5,14 +5,42 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use zeroize::Zeroize;
 
 const SESSIONS_DIR_NAME: &str = ".bitchord-sessions";
+const AUTH_URL_CACHE_TTL_MS: i128 = 120_000;
+const DEFAULT_RATELIMIT_COOLDOWN_MS: i128 = 15_000;
+
+#[derive(Debug, Clone, Default)]
+struct BootstrapCacheEntry {
+    cooldown_until_ms: Option<i128>,
+    last_auth_url: Option<String>,
+    last_auth_url_ms: i128,
+}
+
+fn scope_locks() -> &'static Mutex<HashMap<PathBuf, Arc<Mutex<()>>>> {
+    static LOCKS: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> = OnceLock::new();
+    LOCKS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn scope_lock_for(path: &Path) -> Arc<Mutex<()>> {
+    let mut map = scope_locks()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    map.entry(path.to_path_buf())
+        .or_insert_with(|| Arc::new(Mutex::new(())))
+        .clone()
+}
+
+fn bootstrap_cache() -> &'static Mutex<HashMap<PathBuf, BootstrapCacheEntry>> {
+    static CACHE: OnceLock<Mutex<HashMap<PathBuf, BootstrapCacheEntry>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
 
 /// Endpoints declared under `manifest.signedSession.endpoints`.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -215,7 +243,15 @@ impl ErrorContract {
         ) {
             (401, "gateway", "SESSION_INVALID", "bootstrap_session") => "bootstrap_session",
             (428, "gateway", "VERIFY_REQUIRED", "verify") => "verify",
-            _ => "",
+            (401, _, _, _) => "bootstrap_session",
+            (428, _, _, _) => "verify",
+            _ => match self.code.as_str() {
+                "SESSION_INVALID" | "SESSION_EXPIRED" | "INVALID_SESSION" | "UNAUTHORIZED" => {
+                    "bootstrap_session"
+                }
+                "VERIFY_REQUIRED" | "VERIFICATION_REQUIRED" => "verify",
+                _ => "",
+            },
         }
     }
 
@@ -242,22 +278,74 @@ impl SignedSessionClient {
         let sessions_dir = ext_dir.join(SESSIONS_DIR_NAME);
         fs::create_dir_all(&sessions_dir)?;
         let record_path = sessions_dir.join(config.scope_filename()?);
+        let lock = scope_lock_for(&record_path);
         Ok(Self {
             config,
             record_path,
-            lock: Arc::new(Mutex::new(())),
+            lock,
             last_auth_url: Arc::new(Mutex::new(None)),
         })
     }
 
     pub fn last_auth_url(&self) -> Option<String> {
-        self.last_auth_url.lock().ok().and_then(|g| g.clone())
+        if let Some(url) = self.last_auth_url.lock().ok().and_then(|g| g.clone())
+            && !url.is_empty()
+        {
+            return Some(url);
+        }
+        let now_ms = now_unix_ms();
+        bootstrap_cache()
+            .lock()
+            .ok()
+            .and_then(|cache| cache.get(&self.record_path).cloned())
+            .and_then(|entry| {
+                entry.last_auth_url.filter(|url| {
+                    !url.is_empty() && now_ms.saturating_sub(entry.last_auth_url_ms) <= AUTH_URL_CACHE_TTL_MS
+                })
+            })
     }
 
     fn set_last_auth_url(&self, url: Option<String>) {
         if let Ok(mut g) = self.last_auth_url.lock() {
-            *g = url;
+            *g = url.clone();
         }
+        if let Ok(mut cache) = bootstrap_cache().lock() {
+            let entry = cache.entry(self.record_path.clone()).or_default();
+            match url.filter(|u| !u.is_empty()) {
+                Some(u) => {
+                    entry.last_auth_url = Some(u);
+                    entry.last_auth_url_ms = now_unix_ms();
+                }
+                None => {
+                    entry.last_auth_url = None;
+                    entry.last_auth_url_ms = 0;
+                }
+            }
+        }
+    }
+
+    fn set_bootstrap_cooldown(&self, wait_ms: i128) {
+        if let Ok(mut cache) = bootstrap_cache().lock() {
+            let entry = cache.entry(self.record_path.clone()).or_default();
+            entry.cooldown_until_ms = Some(now_unix_ms().saturating_add(wait_ms));
+        }
+    }
+
+    fn clear_bootstrap_cooldown(&self) {
+        if let Ok(mut cache) = bootstrap_cache().lock()
+            && let Some(entry) = cache.get_mut(&self.record_path)
+        {
+            entry.cooldown_until_ms = None;
+        }
+    }
+
+    fn active_bootstrap_cooldown_secs(&self, now_ms: i128) -> Option<i64> {
+        bootstrap_cache()
+            .lock()
+            .ok()
+            .and_then(|cache| cache.get(&self.record_path).and_then(|e| e.cooldown_until_ms))
+            .filter(|until| *until > now_ms)
+            .map(|until| (((until - now_ms) + 999) / 1000).max(1) as i64)
     }
 
     fn load_record(&self) -> Result<SessionRecord, ExtensionError> {
@@ -323,6 +411,15 @@ impl SignedSessionClient {
         rec.clear_session();
         self.save_record(&rec)?;
         self.set_last_auth_url(None);
+        Ok(())
+    }
+
+    /// Invalidates stale session tokens while keeping cached challenge URL and cooldown intact.
+    pub fn invalidate_session(&self) -> Result<(), ExtensionError> {
+        let _guard = self.lock.lock().map_err(|_| ExtensionError::Script("session lock poisoned".into()))?;
+        let mut rec = self.load_record()?;
+        rec.clear_session();
+        self.save_record(&rec)?;
         Ok(())
     }
 
@@ -397,6 +494,7 @@ impl SignedSessionClient {
         rec.expires_at = expires_at.clone();
         self.save_record(&rec)?;
         self.set_last_auth_url(None);
+        self.clear_bootstrap_cooldown();
         Ok(serde_json::json!({
             "success": true,
             "expires_at": expires_at
@@ -425,7 +523,14 @@ impl SignedSessionClient {
                 }
             }
             if rec.refresh_due(&self.config, now_ms) {
-                let _ = self.refresh_locked(&mut rec);
+                if let Err(_) = self.refresh_locked(&mut rec) {
+                    if !rec.usable(now_unix_ms()) {
+                        if let Ok(Some(auth_url)) = self.bootstrap_locked(&rec) {
+                            return Ok(self.verification_required(auth_url));
+                        }
+                        rec = self.load_record()?;
+                    }
+                }
             }
             rec
         };
@@ -451,20 +556,21 @@ impl SignedSessionClient {
             if action.is_empty() {
                 return Ok(response_to_js_value(resp, &contract, retry_after));
             }
-            if session_retries >= 1 {
-                return Ok(self.verification_required(String::new()));
-            }
-            session_retries += 1;
             let _guard = self.lock.lock().map_err(|_| ExtensionError::Script("session lock poisoned".into()))?;
             let mut latest = self.load_record()?;
             if action == "bootstrap_session" || action == "verify" {
                 latest.clear_session();
                 self.save_record(&latest)?;
             }
+            if session_retries >= 1 {
+                let fallback_url = self.last_auth_url().unwrap_or_default();
+                return Ok(self.verification_required(fallback_url));
+            }
+            session_retries += 1;
             match self.bootstrap_locked(&latest) {
                 Ok(Some(auth_url)) => return Ok(self.verification_required(auth_url)),
                 Ok(None) => rec = self.load_record()?,
-                Err(_) => return Ok(self.verification_required(String::new())),
+                Err(_) => return Ok(self.verification_required(self.last_auth_url().unwrap_or_default())),
             }
         }
     }
@@ -486,12 +592,39 @@ impl SignedSessionClient {
 
     /// Returns `Ok(None)` when bootstrap issued a usable session immediately, or `Ok(Some(auth_url))`.
     fn bootstrap_locked(&self, rec: &SessionRecord) -> Result<Option<String>, ExtensionError> {
+        let now_ms = now_unix_ms();
+        if let Some(wait_secs) = self.active_bootstrap_cooldown_secs(now_ms) {
+            if let Some(cached_url) = self.last_auth_url() {
+                return Ok(Some(cached_url));
+            }
+            return Err(ExtensionError::Network(format!(
+                "Verification gateway is rate-limited (HTTP 429). Wait {wait_secs}s and try again."
+            )));
+        }
+
         let mut url = self.config.endpoint_url(&self.config.endpoints.bootstrap)?;
         url.query_pairs_mut()
             .append_pair("app_version", &self.config.app_version)
             .append_pair("install_id", &rec.install_id);
 
         let resp = http_client::execute_http("GET", url.as_str(), None, &BTreeMap::new())?;
+        if resp.status_code == 429 {
+            let contract = ErrorContract::parse(&resp.body);
+            let retry_after = extract_retry_after_seconds(&resp.headers, contract.retry_after_seconds);
+            let wait_ms = if retry_after > 0 {
+                (retry_after.clamp(3, 60) as i128) * 1000
+            } else {
+                DEFAULT_RATELIMIT_COOLDOWN_MS
+            };
+            self.set_bootstrap_cooldown(wait_ms);
+            if let Some(cached_url) = self.last_auth_url() {
+                return Ok(Some(cached_url));
+            }
+            let wait_secs = ((wait_ms + 999) / 1000).max(1);
+            return Err(ExtensionError::Network(format!(
+                "Verification gateway is rate-limited (HTTP 429). Wait {wait_secs}s and try again."
+            )));
+        }
         if !(200..300).contains(&resp.status_code) {
             return Err(ExtensionError::Network(format!(
                 "bootstrap returned HTTP {}",
@@ -525,7 +658,9 @@ impl SignedSessionClient {
             if !has_state {
                 parsed_auth.query_pairs_mut().append_pair("state", &state);
             }
-            return Ok(Some(parsed_auth.to_string()));
+            let final_url = parsed_auth.to_string();
+            self.set_last_auth_url(Some(final_url.clone()));
+            return Ok(Some(final_url));
         }
 
         let challenge_id = json_str_ci(&parsed, "challenge_id");
@@ -543,7 +678,9 @@ impl SignedSessionClient {
             ch.query_pairs_mut()
                 .append_pair("id", &challenge_id)
                 .append_pair("cb", cb.as_str());
-            return Ok(Some(ch.to_string()));
+            let final_url = ch.to_string();
+            self.set_last_auth_url(Some(final_url.clone()));
+            return Ok(Some(final_url));
         }
 
         Err(ExtensionError::InvalidManifest(
@@ -561,6 +698,10 @@ impl SignedSessionClient {
             &BTreeMap::new(),
         )?;
         if !(200..300).contains(&resp.status_code) {
+            if resp.status_code == 401 || resp.status_code == 428 {
+                rec.clear_session();
+                let _ = self.save_record(rec);
+            }
             return Err(ExtensionError::Network(format!(
                 "session refresh failed: HTTP {}",
                 resp.status_code
@@ -1017,6 +1158,117 @@ mod tests {
         assert_eq!(res["statusCode"], 503);
         assert_eq!(res["retryAfterSeconds"], 25);
         assert_eq!(res["code"], "PROVIDER_UNAVAILABLE");
+
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn bootstrap_http_429_triggers_cooldown_without_repeating_requests() {
+        let tmp = TempDir::new().unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let hits_bg = Arc::clone(&hits);
+        let server = std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                hits_bg.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let mut buf = [0u8; 512];
+                let _ = stream.read(&mut buf);
+                let resp = "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 20\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                let _ = stream.write_all(resp.as_bytes());
+                let _ = stream.flush();
+            }
+        });
+
+        let manifest = serde_json::json!({
+            "signedSession": {
+                "namespace": "zarz-v2",
+                "baseUrl": format!("http://{addr}"),
+                "appVersion": "test@1.0",
+                "schemeLabel": "ZARZ-HMAC-V1",
+                "headerPrefix": "X-Zarz-",
+                "endpoints": {
+                    "bootstrap": "/bootstrap",
+                    "challenge": "/challenge"
+                }
+            }
+        });
+        let cfg = SignedSessionConfig::from_manifest(&manifest, Some("mornye://session-grant")).unwrap();
+        let client = SignedSessionClient::new(tmp.path(), cfg.clone()).unwrap();
+
+        let first = client.preflight().unwrap_err().to_string();
+        assert!(first.contains("429"), "unexpected error: {first}");
+
+        // A new client pointing to the same scope directory must respect the cooldown without dialing again.
+        let second_client = SignedSessionClient::new(tmp.path(), cfg).unwrap();
+        let second = second_client.preflight().unwrap_err().to_string();
+        assert!(second.contains("429"), "unexpected error: {second}");
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn preflight_reuses_cached_auth_url_when_rate_limited() {
+        let tmp = TempDir::new().unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let hits_bg = Arc::clone(&hits);
+        let server = std::thread::spawn(move || {
+            for idx in 0..2 {
+                if let Ok((mut stream, _)) = listener.accept() {
+                    hits_bg.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    let mut buf = [0u8; 512];
+                    let _ = stream.read(&mut buf);
+                    let resp = if idx == 0 {
+                        let body = r#"{"challenge_id":"ch-abc"}"#;
+                        format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                            body.len(),
+                            body
+                        )
+                    } else {
+                        "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 20\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".into()
+                    };
+                    let _ = stream.write_all(resp.as_bytes());
+                    let _ = stream.flush();
+                }
+            }
+        });
+
+        let manifest = serde_json::json!({
+            "signedSession": {
+                "namespace": "zarz-v2",
+                "baseUrl": format!("http://{addr}"),
+                "appVersion": "test@1.0",
+                "schemeLabel": "ZARZ-HMAC-V1",
+                "headerPrefix": "X-Zarz-",
+                "endpoints": {
+                    "bootstrap": "/bootstrap",
+                    "challenge": "/challenge"
+                }
+            }
+        });
+        let cfg = SignedSessionConfig::from_manifest(&manifest, Some("mornye://session-grant")).unwrap();
+        let client = SignedSessionClient::new(tmp.path(), cfg.clone()).unwrap();
+
+        let first = client.preflight().unwrap();
+        assert_eq!(first["needsVerification"], true);
+        let first_url = first["auth_url"].as_str().unwrap().to_string();
+        assert!(first_url.contains("ch-abc"));
+
+        let second_client = SignedSessionClient::new(tmp.path(), cfg.clone()).unwrap();
+        let second = second_client.preflight().unwrap();
+        assert_eq!(second["auth_url"].as_str().unwrap(), first_url);
+
+        // Even after hitting HTTP 429 on that second bootstrap attempt, a third attempt uses the cached URL without dialing again.
+        let third_client = SignedSessionClient::new(tmp.path(), cfg).unwrap();
+        let third = third_client.preflight().unwrap();
+        assert_eq!(third["auth_url"].as_str().unwrap(), first_url);
+        assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 2);
 
         server.join().unwrap();
     }

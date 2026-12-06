@@ -32,6 +32,8 @@ pub struct ExtensionManifest {
     pub signed_session: Option<serde_json::Value>,
     #[serde(default)]
     pub permissions: Option<serde_json::Value>,
+    #[serde(default, rename = "requiresNativeContainerConversion")]
+    pub requires_native_container_conversion: bool,
 }
 
 impl ExtensionManifest {
@@ -57,6 +59,57 @@ impl ExtensionManifest {
     }
 }
 
+/// Option entry declared by a `select` setting in `manifest.json`.
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct ManifestSettingOption {
+    #[serde(default)]
+    pub value: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub description: String,
+}
+
+/// Dynamic setting field parsed from `manifest.json -> settings`.
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct ManifestSettingField {
+    #[serde(default)]
+    pub key: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub setting_type: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub default_value: String,
+    #[serde(default)]
+    pub placeholder: String,
+    #[serde(default)]
+    pub options: Vec<ManifestSettingOption>,
+    #[serde(default)]
+    pub action: String,
+    #[serde(default)]
+    pub required: bool,
+    #[serde(default)]
+    pub secret: bool,
+}
+
+/// Downloadable quality option parsed from `manifest.json -> qualityOptions`.
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct ManifestQualityOption {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub description: String,
+}
+
+fn default_true() -> bool {
+    true
+}
+
 /// Metadata recorded next to an installed extension directory.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InstalledExtension {
@@ -68,6 +121,295 @@ pub struct InstalledExtension {
     pub sha256: String,
     pub install_path: String,
     pub has_signed_session: bool,
+    #[serde(default)]
+    pub ext_types: Vec<String>,
+    #[serde(default)]
+    pub capabilities: Vec<String>,
+    #[serde(default)]
+    pub settings_schema: Vec<ManifestSettingField>,
+    #[serde(default)]
+    pub quality_options: Vec<ManifestQualityOption>,
+    #[serde(default)]
+    pub requires_native_container_conversion: bool,
+    #[serde(default)]
+    pub url_handler_patterns: Vec<String>,
+    #[serde(default = "default_true")]
+    pub search_enabled: bool,
+    #[serde(default)]
+    pub search_filters: Vec<String>,
+}
+
+fn json_text(val: Option<&serde_json::Value>) -> String {
+    match val {
+        Some(serde_json::Value::String(s)) => s.trim().to_string(),
+        Some(serde_json::Value::Number(n)) => n.to_string(),
+        Some(serde_json::Value::Bool(b)) => b.to_string(),
+        _ => String::new(),
+    }
+}
+
+fn parse_ext_types(raw: &serde_json::Value) -> Vec<String> {
+    let mut out = Vec::new();
+    match raw.get("type") {
+        Some(serde_json::Value::String(s)) => {
+            for part in s.split(',') {
+                let p = part.trim().to_ascii_lowercase();
+                if !p.is_empty() && !out.contains(&p) {
+                    out.push(p);
+                }
+            }
+        }
+        Some(serde_json::Value::Array(arr)) => {
+            for item in arr {
+                let p = json_text(Some(item)).to_ascii_lowercase();
+                if !p.is_empty() && !out.contains(&p) {
+                    out.push(p);
+                }
+            }
+        }
+        _ => {}
+    }
+    out
+}
+
+fn parse_capabilities(raw: &serde_json::Value) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Some(arr) = raw.get("capabilities").and_then(|v| v.as_array()) {
+        for item in arr {
+            let cap = json_text(Some(item));
+            if !cap.is_empty() && !out.contains(&cap) {
+                out.push(cap);
+            }
+        }
+    }
+    if let Some(obj) = raw.get("capabilities").and_then(|v| v.as_object()) {
+        for (k, v) in obj {
+            if v.as_bool() == Some(true) && !out.contains(k) {
+                out.push(k.clone());
+            }
+        }
+    }
+    out
+}
+
+fn parse_settings_schema(raw: &serde_json::Value) -> Vec<ManifestSettingField> {
+    let Some(arr) = raw.get("settings").and_then(|v| v.as_array()) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for item in arr {
+        let Some(obj) = item.as_object() else {
+            continue;
+        };
+        let key = json_text(obj.get("key").or_else(|| obj.get("id")));
+        if key.is_empty() {
+            continue;
+        }
+        let raw_type = json_text(obj.get("type").or_else(|| obj.get("kind"))).to_ascii_lowercase();
+        let setting_type = if raw_type.is_empty() { "string".into() } else { raw_type };
+        let secret = obj.get("secret").and_then(|v| v.as_bool()).unwrap_or(false)
+            || matches!(setting_type.as_str(), "secret" | "password" | "token");
+        let label = json_text(
+            obj.get("label")
+                .or_else(|| obj.get("title"))
+                .or_else(|| obj.get("name")),
+        );
+        let description = json_text(
+            obj.get("description")
+                .or_else(|| obj.get("subtitle"))
+                .or_else(|| obj.get("help")),
+        );
+        let default_value = json_text(obj.get("default").or_else(|| obj.get("defaultValue")));
+        let placeholder = json_text(obj.get("placeholder"));
+        let action = json_text(obj.get("action").or_else(|| obj.get("handler")));
+        let required = obj.get("required").and_then(|v| v.as_bool()).unwrap_or(false);
+
+        let mut options = Vec::new();
+        if let Some(opts) = obj
+            .get("options")
+            .or_else(|| obj.get("choices"))
+            .and_then(|v| v.as_array())
+        {
+            for opt in opts {
+                match opt {
+                    serde_json::Value::String(s) => {
+                        let v = s.trim().to_string();
+                        if !v.is_empty() {
+                            options.push(ManifestSettingOption {
+                                value: v.clone(),
+                                label: v,
+                                description: String::new(),
+                            });
+                        }
+                    }
+                    serde_json::Value::Object(m) => {
+                        let val = json_text(
+                            m.get("value")
+                                .or_else(|| m.get("id"))
+                                .or_else(|| m.get("key")),
+                        );
+                        let lbl = json_text(
+                            m.get("label")
+                                .or_else(|| m.get("title"))
+                                .or_else(|| m.get("name")),
+                        );
+                        let desc = json_text(m.get("description").or_else(|| m.get("detail")));
+                        let resolved_val = if !val.is_empty() { val } else { lbl.clone() };
+                        if !resolved_val.is_empty() {
+                            options.push(ManifestSettingOption {
+                                value: resolved_val.clone(),
+                                label: if lbl.is_empty() { resolved_val } else { lbl },
+                                description: desc,
+                            });
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+
+        out.push(ManifestSettingField {
+            key: key.clone(),
+            label: if label.is_empty() { key } else { label },
+            setting_type,
+            description,
+            default_value,
+            placeholder,
+            options,
+            action,
+            required,
+            secret,
+        });
+    }
+    out
+}
+
+fn parse_quality_options(raw: &serde_json::Value) -> Vec<ManifestQualityOption> {
+    let Some(arr) = raw
+        .get("qualityOptions")
+        .or_else(|| raw.get("qualities"))
+        .or_else(|| raw.get("formats"))
+        .and_then(|v| v.as_array())
+    else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for item in arr {
+        match item {
+            serde_json::Value::String(s) => {
+                let id = s.trim().to_string();
+                if !id.is_empty() {
+                    out.push(ManifestQualityOption {
+                        id: id.clone(),
+                        label: id,
+                        description: String::new(),
+                    });
+                }
+            }
+            serde_json::Value::Object(obj) => {
+                let id = json_text(
+                    obj.get("id")
+                        .or_else(|| obj.get("key"))
+                        .or_else(|| obj.get("value"))
+                        .or_else(|| obj.get("quality")),
+                );
+                let label = json_text(
+                    obj.get("label")
+                        .or_else(|| obj.get("name"))
+                        .or_else(|| obj.get("title")),
+                );
+                let desc = json_text(
+                    obj.get("description")
+                        .or_else(|| obj.get("detail"))
+                        .or_else(|| obj.get("subtitle")),
+                );
+                let resolved_id = if !id.is_empty() { id } else { label.clone() };
+                if !resolved_id.is_empty() {
+                    out.push(ManifestQualityOption {
+                        id: resolved_id.clone(),
+                        label: if label.is_empty() { resolved_id } else { label },
+                        description: desc,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+fn parse_url_handler_patterns(raw: &serde_json::Value) -> Vec<String> {
+    let Some(handler) = raw.get("urlHandler").and_then(|v| v.as_object()) else {
+        return Vec::new();
+    };
+    if handler.get("enabled").and_then(|v| v.as_bool()) == Some(false) {
+        return Vec::new();
+    }
+    handler
+        .get("patterns")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str().map(|s| s.trim().to_ascii_lowercase()))
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn parse_search_behavior(raw: &serde_json::Value) -> (bool, Vec<String>) {
+    let Some(sb) = raw.get("searchBehavior").and_then(|v| v.as_object()) else {
+        return (true, Vec::new());
+    };
+    let enabled = sb.get("enabled").and_then(|v| v.as_bool()).unwrap_or(true);
+    let filters = sb
+        .get("filters")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|item| item.get("id").and_then(|v| v.as_str()).map(|s| s.trim().to_string()))
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
+        .unwrap_or_default();
+    (enabled, filters)
+}
+
+fn build_installed_extension(
+    ext_id: String,
+    manifest: &ExtensionManifest,
+    raw_manifest: &serde_json::Value,
+    sha256: String,
+    install_dir: &Path,
+) -> InstalledExtension {
+    let capabilities = parse_capabilities(raw_manifest);
+    let (search_enabled, search_filters) = parse_search_behavior(raw_manifest);
+    let requires_conversion = manifest.requires_native_container_conversion
+        || capabilities
+            .iter()
+            .any(|c| c.eq_ignore_ascii_case("requiresNativeContainerConversion"));
+    InstalledExtension {
+        id: ext_id.clone(),
+        name: if manifest.name.trim().is_empty() {
+            ext_id
+        } else {
+            manifest.name.trim().to_string()
+        },
+        display_name: manifest.resolved_display_name(),
+        version: manifest.version.trim().to_string(),
+        description: manifest.description.trim().to_string(),
+        sha256,
+        install_path: install_dir.to_string_lossy().into_owned(),
+        has_signed_session: manifest.signed_session.is_some(),
+        ext_types: parse_ext_types(raw_manifest),
+        capabilities,
+        settings_schema: parse_settings_schema(raw_manifest),
+        quality_options: parse_quality_options(raw_manifest),
+        requires_native_container_conversion: requires_conversion,
+        url_handler_patterns: parse_url_handler_patterns(raw_manifest),
+        search_enabled,
+        search_filters,
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -239,7 +581,9 @@ pub fn install_from_bytes(
         return Err(ExtensionError::InvalidArchive("missing index.js".into()));
     }
 
-    let manifest: ExtensionManifest = serde_json::from_slice(manifest_bytes)
+    let raw_manifest: serde_json::Value = serde_json::from_slice(manifest_bytes)
+        .map_err(|err| ExtensionError::InvalidManifest(err.to_string()))?;
+    let manifest: ExtensionManifest = serde_json::from_value(raw_manifest.clone())
         .map_err(|err| ExtensionError::InvalidManifest(err.to_string()))?;
 
     let ext_id = validate_extension_id(&manifest.resolved_id())?;
@@ -277,20 +621,13 @@ pub fn install_from_bytes(
     }
     fs::rename(&staging_dir, &final_dir)?;
 
-    Ok(InstalledExtension {
-        id: ext_id.clone(),
-        name: if manifest.name.trim().is_empty() {
-            ext_id
-        } else {
-            manifest.name.trim().to_string()
-        },
-        display_name: manifest.resolved_display_name(),
-        version: manifest.version.trim().to_string(),
-        description: manifest.description.trim().to_string(),
-        sha256: actual_sha256,
-        install_path: final_dir.to_string_lossy().into_owned(),
-        has_signed_session: manifest.signed_session.is_some(),
-    })
+    Ok(build_installed_extension(
+        ext_id,
+        &manifest,
+        &raw_manifest,
+        actual_sha256,
+        &final_dir,
+    ))
 }
 
 /// Install a `.sflx` or `.spotiflac-ext` package from disk.
@@ -324,11 +661,15 @@ pub fn list_installed(install_root: &Path) -> Result<Vec<InstalledExtension>, Ex
         if !manifest_path.is_file() || !entry_js.is_file() {
             continue;
         }
-        let raw_manifest = match fs::read(&manifest_path) {
+        let raw_bytes = match fs::read(&manifest_path) {
             Ok(bytes) => bytes,
             Err(_) => continue,
         };
-        let manifest: ExtensionManifest = match serde_json::from_slice(&raw_manifest) {
+        let raw_manifest: serde_json::Value = match serde_json::from_slice(&raw_bytes) {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
+        let manifest: ExtensionManifest = match serde_json::from_value(raw_manifest.clone()) {
             Ok(m) => m,
             Err(_) => continue,
         };
@@ -341,20 +682,13 @@ pub fn list_installed(install_root: &Path) -> Result<Vec<InstalledExtension>, Ex
             .map(|m| m.sha256)
             .unwrap_or_default();
 
-        out.push(InstalledExtension {
-            id: ext_id.clone(),
-            name: if manifest.name.trim().is_empty() {
-                ext_id
-            } else {
-                manifest.name.trim().to_string()
-            },
-            display_name: manifest.resolved_display_name(),
-            version: manifest.version.trim().to_string(),
-            description: manifest.description.trim().to_string(),
-            sha256: meta_sha,
-            install_path: path.to_string_lossy().into_owned(),
-            has_signed_session: manifest.signed_session.is_some(),
-        });
+        out.push(build_installed_extension(
+            ext_id,
+            &manifest,
+            &raw_manifest,
+            meta_sha,
+            &path,
+        ));
     }
     out.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(out)
@@ -438,5 +772,44 @@ mod tests {
         ]);
         let err = install_from_bytes(&slip, None, tmp.path()).unwrap_err();
         assert!(matches!(err, ExtensionError::InvalidArchive(_)));
+    }
+
+    #[test]
+    fn parses_rich_manifest_settings_quality_options_and_capabilities() {
+        let tmp = TempDir::new().unwrap();
+        let pkg = build_zip(&[
+            (
+                "manifest.json",
+                br#"{
+                    "id": "jellyfin-ext",
+                    "displayName": "Jellyfin",
+                    "version": "2.1.0",
+                    "type": ["download_provider", "metadata_provider"],
+                    "capabilities": ["preparedContext@1", "requiresNativeContainerConversion"],
+                    "qualityOptions": [
+                        { "id": "ORIGINAL", "label": "Original", "description": "Direct play" },
+                        { "id": "OPUS_128", "label": "Opus 128", "description": "Transcoded 128 kbps" }
+                    ],
+                    "settings": [
+                        { "key": "serverUrl", "label": "Server URL", "type": "string", "required": true },
+                        { "key": "apiKey", "label": "API Key", "type": "secret" },
+                        { "key": "mode", "label": "Audio Mode", "type": "select", "default": "direct", "options": ["direct", { "value": "transcode", "label": "Transcode" }] },
+                        { "key": "testBtn", "label": "Test Connection", "type": "test_button", "action": "testConnection" }
+                    ]
+                }"#,
+            ),
+            ("index.js", b"registerExtension({});"),
+        ]);
+
+        let installed = install_from_bytes(&pkg, None, tmp.path()).unwrap();
+        assert_eq!(installed.ext_types, vec!["download_provider", "metadata_provider"]);
+        assert!(installed.requires_native_container_conversion);
+        assert_eq!(installed.quality_options.len(), 2);
+        assert_eq!(installed.quality_options[0].id, "ORIGINAL");
+        assert_eq!(installed.settings_schema.len(), 4);
+        assert_eq!(installed.settings_schema[1].secret, true);
+        assert_eq!(installed.settings_schema[2].options.len(), 2);
+        assert_eq!(installed.settings_schema[3].setting_type, "test_button");
+        assert_eq!(installed.settings_schema[3].action, "testConnection");
     }
 }

@@ -62,10 +62,15 @@ internal object DesktopLocalMusicWatcher {
         job = null
     }
 
+    internal fun watchedDirectories(): List<Path> = buildList {
+        addAll(DesktopLocalMusic.roots())
+        add(DesktopDownloadManager.downloadDirectory())
+    }.map { it.toAbsolutePath().normalize() }.distinct()
+
     private suspend fun watch() {
         val service = runCatching { FileSystems.getDefault().newWatchService() }.getOrNull() ?: return
         try {
-            val registered = DesktopLocalMusic.roots()
+            val registered = watchedDirectories()
                 .filter(Files::isDirectory)
                 .sumOf { register(it, service) }
             if (registered == 0) return
@@ -78,7 +83,9 @@ internal object DesktopLocalMusicWatcher {
                 if (key != null) {
                     val interesting = key.pollEvents().any { event ->
                         val changed = event.context() as? Path ?: return@any false
-                        changed.toString().substringAfterLast('.', "").lowercase() in AUDIO_EXTENSIONS
+                        val ext = changed.toString().substringAfterLast('.', "").lowercase()
+                        ext in AUDIO_EXTENSIONS ||
+                            (event.kind() == StandardWatchEventKinds.ENTRY_DELETE && '.' !in changed.toString())
                     }
                     key.reset()
                     if (interesting) pendingSince = System.currentTimeMillis()
@@ -128,5 +135,5 @@ internal object DesktopLocalMusicWatcher {
         return count
     }
 
-    private val AUDIO_EXTENSIONS = setOf("aac", "flac", "m4a", "mp3", "ogg", "wav", "webm")
+    private val AUDIO_EXTENSIONS = setOf("aac", "flac", "m4a", "mp3", "ogg", "opus", "wav", "webm")
 }

@@ -16,8 +16,14 @@ const MAX_DOWNLOAD_FILE_BYTES: usize = 512 * 1024 * 1024;
 pub struct HttpResponseData {
     #[serde(rename = "statusCode")]
     pub status_code: u16,
+    #[serde(default)]
+    pub status: u16,
+    #[serde(default)]
+    pub ok: bool,
     pub body: String,
     pub headers: BTreeMap<String, String>,
+    #[serde(default)]
+    pub set_cookies: Vec<String>,
 }
 
 pub fn validate_http_url(raw: &str) -> Result<url::Url, ExtensionError> {
@@ -121,13 +127,75 @@ pub fn execute_http(
             resp_headers.insert(name, val.to_string());
         }
     }
+    let set_cookies: Vec<String> = resp.all("set-cookie").into_iter().map(str::to_string).collect();
     let bytes = read_limited(resp.into_reader(), MAX_HTTP_RESPONSE_BYTES)?;
     let body_text = String::from_utf8_lossy(&bytes).into_owned();
     Ok(HttpResponseData {
         status_code,
+        status: status_code,
+        ok: (200..300).contains(&status_code),
         body: body_text,
         headers: resp_headers,
+        set_cookies,
     })
+}
+
+/// Peek a small slice of bytes from `url` without downloading the full remote file.
+pub fn fetch_head_bytes(
+    url: &str,
+    headers: &BTreeMap<String, String>,
+    offset: u64,
+    length: usize,
+) -> Result<Vec<u8>, ExtensionError> {
+    let parsed = validate_http_url(url)?;
+    if length == 0 {
+        return Ok(Vec::new());
+    }
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_secs(10))
+        .timeout_read(Duration::from_secs(15))
+        .build();
+
+    let end = offset.saturating_add(length as u64).saturating_sub(1);
+    let mut req = agent
+        .get(parsed.as_str())
+        .set("Range", &format!("bytes={offset}-{end}"));
+    let mut has_ua = false;
+    for (k, v) in headers {
+        if k.eq_ignore_ascii_case("user-agent") {
+            has_ua = true;
+        }
+        req = req.set(k, v);
+    }
+    if !has_ua {
+        req = req.set("User-Agent", "BitChord-Desktop/1.0");
+    }
+
+    let resp = req
+        .call()
+        .map_err(|err| ExtensionError::Network(err.to_string()))?;
+    let status = resp.status();
+    if status == 206 {
+        return read_limited(resp.into_reader().take(length as u64), length);
+    }
+    if status == 200 {
+        // Server ignored Range header; read only up to offset + length and drop connection early.
+        let need = (offset as usize).saturating_add(length);
+        let mut reader = resp.into_reader().take(need as u64);
+        let mut buf = Vec::with_capacity(need.min(8192));
+        let mut chunk = [0u8; 4096];
+        while buf.len() < need {
+            let n = reader.read(&mut chunk)?;
+            if n == 0 {
+                break;
+            }
+            buf.extend_from_slice(&chunk[..n]);
+        }
+        let start = (offset as usize).min(buf.len());
+        let stop = start.saturating_add(length).min(buf.len());
+        return Ok(buf[start..stop].to_vec());
+    }
+    Err(ExtensionError::Network(format!("HTTP {status} reading header bytes")))
 }
 
 /// Download a file to disk with bounded size and custom headers.

@@ -34,16 +34,17 @@ internal fun DesktopPlaybackEngine.loadInternal(
     incomingSearchingFor = null
     _state.value = DesktopPlaybackState(song = song, volume = volume, isLoading = true)
     resolveJob = scope.launch {
-        // Only when the file is really there: a download record can outlive the file it names,
-        // and handing the decoder a path that is not there fails as "could not open stream"
-        // with nothing to say why. A missing one falls through to the sources instead.
-        // The plain path, not a file:// URI. FFmpeg does not percent-decode what it is given,
-        // so a URI for "Justin Bieber - Peaches (feat. …).m4a" sent it looking for a file
-        // literally named "Justin%20Bieber%20-%20…" and it answered ENOENT for a file that was
-        // sitting right there.
+        // Offline/downloaded records carry localPath/localUri. Never silently fall back to online
+        // streaming when their file has been deleted from disk; surface the missing-file error.
+        val isLocalRecord = song.localPath != null || song.localUri != null
         val localUrl = DesktopDownloadManager.savedFile(song)?.toAbsolutePath()?.toString()
-        val resolved = localUrl?.let { Result.success(DesktopLiveResolution(DesktopStream(it))) }
-            ?: DesktopMusicSources.resolveLive(song, audioQuality, excludedSourceId)
+        val resolved = if (localUrl != null) {
+            Result.success(DesktopLiveResolution(DesktopStream(localUrl)))
+        } else if (isLocalRecord) {
+            Result.failure(IllegalStateException("Downloaded or local audio file no longer exists on disk"))
+        } else {
+            DesktopMusicSources.resolveLive(song, audioQuality, excludedSourceId)
+        }
         resolved.fold(
             onSuccess = { live ->
                 val opened = openTrack(song, live.stream, startAtMs)

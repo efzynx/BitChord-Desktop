@@ -82,6 +82,7 @@ internal val LocalDesktopSubRowStandalone = staticCompositionLocalOf { false }
 @Composable
 internal fun DesktopSettingsTopHeader(
     title: String,
+    badge: String? = null,
     isMain: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
@@ -111,6 +112,18 @@ internal fun DesktopSettingsTopHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (!badge.isNullOrBlank()) {
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = badge.uppercase(Locale.ROOT),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = DesktopAccent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(DesktopInk.copy(alpha = 0.12f))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                )
+            }
         }
         if (isMain) {
             DesktopSearchField(
@@ -776,7 +789,7 @@ internal fun DesktopSourceEditorDialog(
 
 internal fun settingsPageTitle(page: DesktopSettingsPage): String = when (page) {
     DesktopSettingsPage.MAIN -> DesktopStrings["settings", "Settings"]
-    DesktopSettingsPage.SOURCES -> DesktopStrings["source", "Source"]
+    DesktopSettingsPage.SOURCES -> DesktopStrings["d_sources_and_extensions", "Sources and extensions"]
     DesktopSettingsPage.DOWNLOADS -> DesktopStrings["download_channel_name", "Downloads"]
     DesktopSettingsPage.PLAYBACK -> DesktopStrings["playback", "Playback"]
     DesktopSettingsPage.APPEARANCE -> DesktopStrings["appearance", "Appearance"]
@@ -798,6 +811,8 @@ internal fun settingsPageTitle(page: DesktopSettingsPage): String = when (page) 
     DesktopSettingsPage.CHOICE_REPEAT_MODE -> DesktopStrings["d_repeat", "Repeat"]
     DesktopSettingsPage.CHOICE_PLAYBACK_SPEED -> DesktopStrings["d_playback_speed", "Playback speed"]
     DesktopSettingsPage.CHOICE_SLEEP_TIMER -> DesktopStrings["sleep_timer", "Sleep timer"]
+    DesktopSettingsPage.DISCORD -> DesktopStrings["discord", "Discord"]
+    DesktopSettingsPage.INTEGRATIONS -> DesktopStrings["account_integrations", "Account & integrations"]
     else -> DesktopStrings["settings", "Settings"]
 }
 
@@ -875,12 +890,14 @@ internal fun desktopBitPerfectSubtitle(
 }
 
 internal fun downloadQualityLabel(value: String): String = when (value.uppercase()) {
+    "AUTO" -> DesktopStrings["d_quality_auto", "Auto"]
     "LOSSLESS" -> DesktopStrings["quality_lossless", "Lossless"]
     "HIGH" -> DesktopStrings["quality_high", "High"]
     else -> DesktopStrings["quality_standard", "Standard"]
 }
 
 internal fun downloadQualityDetail(value: String): String = when (value.uppercase()) {
+    "AUTO" -> DesktopStrings["d_quality_auto_detail", "Lossless by default; steps down automatically if unavailable"]
     "LOSSLESS" -> "FLAC / ALAC lossless · ~30 MB per track"
     "HIGH" -> "320 kbps AAC / Opus · ~7 MB per track"
     else -> "128–160 kbps · smallest download"

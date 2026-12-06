@@ -88,6 +88,12 @@ internal object DesktopLicenses {
                     "Runs source modules in a sandbox with no access to host classes.",
                 ),
                 DesktopLicense(
+                    "Mornye Extensions Architecture",
+                    "GPL-3.0",
+                    "https://ko-fi.com/zarzet",
+                    "Extension runtime compatibility and provider ecosystem created by zarzet (Mornye).",
+                ),
+                DesktopLicense(
                     "dbus-java",
                     "MIT",
                     "https://github.com/hypfvieh/dbus-java",
