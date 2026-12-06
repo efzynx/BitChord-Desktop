@@ -41,20 +41,21 @@ When interacting with the repository maintainer (`efzyn`):
 
 ### 3.2. Branching & PR Workflows
 * **Target Remote:** All Pull Requests and workflows target `efzynx/BitChord-Desktop`. Never submit or redirect pull requests to the upstream repository (`kushagrasinghx/BitChord`).
-* **Branch Strategy (`topic -> version -> beta -> alpha/rc -> main`):**
-  * `feat/**`, `fix/**`, `perf/**` (Topic branches): Every new feature, bugfix, or optimization must be started on its own dedicated branch created from the active version branch (e.g., `1.10.3`). Once tested and confirmed by the maintainer, merge it into the active version branch.
-  * `<version>` (e.g., `1.10.3`): Active version development & integration branch. Collects approved topic branches for combined testing before promotion. Do not push or merge directly into `beta` until the maintainer confirms the version branch is ready.
+* **Branch Strategy (`topic -> version -> beta -> rc -> main`):**
+  * `feat/**`, `fix/**`, `perf/**` (Topic branches): Every new feature, bugfix, or optimization must be started on its own dedicated branch created from the active version development branch (e.g., `1.10.3`). Once tested and confirmed by the maintainer, merge it into the active version branch.
+  * `<version>` (e.g., `1.10.3`): Active version development & alpha/integration branch. Collects approved topic branches for combined testing before beta promotion. Do not push or merge directly into `beta` until the maintainer confirms the version branch is ready.
   * `beta`: Origin beta staging branch. Used for integrated beta testing and `desktop-preview.yml` (`Desktop Beta Preview Build`) artifacts **without publishing to GitHub Releases**.
-  * `alpha` / `rc`: Gradual pre-release hardening stages promoted only after extended validation on `beta`. `rc` is used for **GitHub Pre-releases** (`v*-rc.*` via `desktop-release.yml`) before final release.
+  * `rc`: Release-candidate hardening stage promoted only after extended validation on `beta`. Used for **GitHub Pre-releases** (`v*-rc.*` via `desktop-release.yml`) before final release.
   * `main`: Protected production branch. Merging or pushing tagged commits here triggers `desktop-release.yml` and publishes **stable public releases** to GitHub Releases.
   * `assets`: Dedicated orphan branch for media assets.
+* **CI Trigger Scope:** `.github/workflows/desktop-ci.yml` runs automatically on pushes to `main`, `rc`, `beta`, `feat/**`, and `fix/**`, as well as Pull Requests targeting `main`, `rc`, and `beta`. Version branches (`<version>`) and `perf/**` rely on local checks until promoted via PR or triggered manually via `workflow_dispatch` (extend the workflow later only if needed with maintainer approval).
 * **Commit Messages:** Follow Conventional Commits (`feat(desktop): ...`, `fix(desktop): ...`, `perf(desktop): ...`, `docs: ...`, `chore: ...`, `ci: ...`).
 
 ### 3.3. Phased Execution & Verification
 * Never skip phases, merge unverified topic branches into the version branch, or bump versions prematurely without user testing and approval.
 * Keep each new feature, bugfix, or optimization isolated on its own topic branch until verified and explicitly approved for integration into the active version branch (e.g., `1.10.3`).
 * Never publish beta preview builds from `beta` into GitHub Releases; only `rc` (pre-releases) and `main` (stable releases) may publish to GitHub Releases.
-* Confirm integrated builds locally on the version branch and thoroughly on `beta` preview builds before staging into `alpha`/`rc` or promoting to `main`.
+* Confirm integrated builds locally on the version branch and thoroughly on `beta` preview builds before promoting to `rc` or `main`.
 
 ---
 
