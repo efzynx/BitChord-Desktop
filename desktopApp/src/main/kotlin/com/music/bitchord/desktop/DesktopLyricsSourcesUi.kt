@@ -206,7 +206,7 @@ private fun ReorderableSourceList(
             // Keyed on the source rather than the slot, and keyed *here*, as the column's own
             // child.
             key(name) {
-                val source = DesktopLyricsClient.sources.firstOrNull { it.name == name }
+                val source = DesktopLyricsClient.allSources().firstOrNull { it.name == name }
                 if (source != null) {
                     val checked = name in enabled
                     val dragging = name == dragged

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.MaterialTheme
@@ -127,14 +128,41 @@ internal fun LazyListScope.desktopSettingsDownloadsSection(
         DesktopSearchableGroup(
             search = search,
             header = DesktopStrings["download_channel_name", "Downloads"],
+            footer = DesktopStrings[
+                "d_downloads_section_footer",
+                "Downloads save to your BitChord music folder for offline playback. Auto-switch provider lets BitChord change sources or queue batch downloads without asking first.",
+            ],
         ) {
             val dlTitle = DesktopStrings["download_quality", "Download quality"]
             row(dlTitle, "offline", "lossless", "download") {
                 DesktopSettingsRow(
                     icon = Icons.Rounded.Download,
                     title = dlTitle,
+                    subtitle = DesktopStrings[
+                        "d_download_quality_desc",
+                        "Auto tries Lossless first and steps down automatically. Other choices stay strict to that quality tier.",
+                    ],
                     value = downloadQualityLabel(state.downloadQuality),
                     onClick = { state.onNavigate(DesktopSettingsPage.CHOICE_DOWNLOAD_QUALITY) },
+                )
+            }
+            val autoSwitchTitle = DesktopStrings["d_download_auto_switch_title", "Auto-switch download provider"]
+            row(autoSwitchTitle, "auto switch", "fallback", "provider", "source", "download") {
+                DesktopSettingsRow(
+                    icon = Icons.Rounded.SwapHoriz,
+                    title = autoSwitchTitle,
+                    subtitle = DesktopStrings[
+                        "d_download_auto_switch_desc",
+                        "Automatically switch to other installed extensions or sources when a provider fails, is unavailable, or lacks a track. Turn off to pick one provider before Download All.",
+                    ],
+                    trailing = {
+                        Switch(
+                            checked = state.downloadAutoSwitch,
+                            onCheckedChange = state.onDownloadAutoSwitchChange,
+                            colors = desktopSwitchColors(),
+                        )
+                    },
+                    onClick = { state.onDownloadAutoSwitchChange(!state.downloadAutoSwitch) },
                 )
             }
             val autoDlTitle = DesktopStrings["d_auto_download_liked_title", "Auto-download liked songs"]
@@ -155,7 +183,6 @@ internal fun LazyListScope.desktopSettingsDownloadsSection(
             }
         }
     }
-    desktopSettingsByoExtensionsSection(search)
 }
 
 internal fun LazyListScope.desktopSettingsPlaybackSection(
@@ -547,7 +574,6 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
             }
         }
     }
-    desktopSettingsByoExtensionsSection(search)
 }
 
 internal fun LazyListScope.desktopSettingsChoiceSubPage(
@@ -572,13 +598,16 @@ internal fun LazyListScope.desktopSettingsChoiceSubPage(
             )
         }
         DesktopSettingsPage.CHOICE_DOWNLOAD_QUALITY -> item(key = "choice_dq") {
-            val options = listOf("LOSSLESS", "HIGH", "STANDARD")
+            val options = listOf("AUTO", "LOSSLESS", "HIGH", "STANDARD")
             DesktopChoiceGroup(
                 options = options,
                 selected = state.downloadQuality,
                 label = { downloadQualityLabel(it) },
                 detail = { downloadQualityDetail(it) },
-                footer = DesktopStrings["download_quality_dialog_subtitle", "Higher quality takes more storage space per downloaded track."],
+                footer = DesktopStrings[
+                    "d_download_quality_choice_footer",
+                    "Auto downloads Lossless by default and falls back only when Lossless is unavailable anywhere. Fixed tiers prompt before downgrading quality.",
+                ],
                 onSelect = {
                     state.onDownloadQualityChange(it)
                     state.onBack()

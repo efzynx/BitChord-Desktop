@@ -122,6 +122,8 @@ internal data class DesktopSettingsUiState(
     val outputSummary: String,
     val downloadQuality: String,
     val onDownloadQualityChange: (String) -> Unit,
+    val downloadAutoSwitch: Boolean,
+    val onDownloadAutoSwitchChange: (Boolean) -> Unit,
     val autoDownloadLiked: Boolean,
     val onAutoDownloadLikedChange: (Boolean) -> Unit,
     val audioQuality: DesktopAudioQuality,
@@ -271,6 +273,7 @@ internal fun DesktopSettingsRouter(
         Column(Modifier.fillMaxSize()) {
             DesktopSettingsTopHeader(
                 title = settingsPageTitle(page),
+                badge = if (page == DesktopSettingsPage.SOURCES) DesktopStrings["d_ext_beta_badge", "BETA"] else null,
                 isMain = isMain,
                 query = state.query,
                 onQueryChange = state.onQueryChange,
@@ -323,18 +326,22 @@ internal fun DesktopSettingsRouter(
                             val active = state.sourceConfigs.inSourceOrder()
                                 .filter { it.enabled && state.audioQuality.permits(it.kind) }
                                 .map { it.displayName }
-                            if (active.isEmpty()) DesktopStrings["source_none", "None"]
-                            else active.joinToString(" · ")
+                            val installedExts = DesktopExtensionSource.enabledExtensions()
+                                .map { it.displayName }
+                            val combined = active + installedExts
+                            if (combined.isEmpty()) DesktopStrings["source_none", "None"]
+                            else combined.joinToString(" · ")
                         }
                         DesktopSearchableGroup(
                             search = search,
                             header = DesktopStrings["audio_quality", "Audio quality"],
                         ) {
-                            val sourceTitle = DesktopStrings["source", "Source"]
-                            row(sourceTitle, "sources", "addon", "module", "jiosaavn", "lossless") {
+                            val sourceTitle = DesktopStrings["d_sources_and_extensions", "Sources and extensions"]
+                            row(sourceTitle, "sources", "extensions", "addon", "module", "sflx", "jiosaavn", "lossless") {
                                 DesktopSettingsRow(
                                     icon = Icons.Rounded.Extension,
                                     title = sourceTitle,
+                                    badge = DesktopStrings["d_ext_beta_badge", "BETA"],
                                     subtitle = activeSourcesSummary,
                                     onClick = { state.onNavigate(DesktopSettingsPage.SOURCES) },
                                 )

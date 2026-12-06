@@ -82,6 +82,8 @@ import androidx.compose.runtime.SideEffect
 import com.music.bitchord.data.model.QueueTier
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
@@ -839,6 +841,8 @@ internal fun DesktopSidebar(
     accountName: String? = null,
     onOpenAccounts: () -> Unit = {},
     replayYear: ReplayYearBadge? = null,
+    searchPlaceholder: String = DesktopStrings["search", "Search"],
+    searchProviderPicker: (@Composable (onMenuOpenChange: (Boolean) -> Unit, refocusSearch: () -> Unit) -> Unit)? = null,
 ) {
     val searchFocusRequester = remember { FocusRequester() }
     LaunchedEffect(focusSearch) {
@@ -1140,7 +1144,32 @@ internal fun DesktopSidebar(
                         onSearch = onSearch,
                         focusRequester = searchFocusRequester,
                         onFocusChanged = { searchFocused = it },
+                        placeholder = searchPlaceholder,
                     )
+                    var searchPickerMenuOpen by remember { mutableStateOf(false) }
+                    var showSearchPicker by remember { mutableStateOf(false) }
+                    LaunchedEffect(searchFocused, searchPickerMenuOpen) {
+                        if (searchFocused || searchPickerMenuOpen) {
+                            showSearchPicker = true
+                        } else {
+                            delay(180)
+                            showSearchPicker = false
+                        }
+                    }
+                    if (searchProviderPicker != null) {
+                        AnimatedVisibility(
+                            visible = showSearchPicker,
+                            enter = fadeIn(tween(150)) + expandVertically(tween(180)),
+                            exit = fadeOut(tween(120)) + shrinkVertically(tween(150)),
+                        ) {
+                            Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                                searchProviderPicker(
+                                    { searchPickerMenuOpen = it },
+                                    { runCatching { searchFocusRequester.requestFocus() } },
+                                )
+                            }
+                        }
+                    }
             Spacer(Modifier.height(20.dp))
             DesktopSidebarItem(BitChordIcons.Home, DesktopStrings["home", "Home"], destination == DesktopDestination.LISTEN_NOW) {
                 onDestinationSelected(DesktopDestination.LISTEN_NOW)
