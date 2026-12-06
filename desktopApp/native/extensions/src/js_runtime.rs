@@ -618,7 +618,29 @@ pub struct JsTrackResult {
     #[serde(default)]
     pub track_number: u32,
     #[serde(default)]
+    pub total_tracks: u32,
+    #[serde(default)]
     pub disc_number: u32,
+    #[serde(default)]
+    pub total_discs: u32,
+    #[serde(default)]
+    pub genre: String,
+    #[serde(default)]
+    pub composer: String,
+    #[serde(default)]
+    pub comment: String,
+    #[serde(default)]
+    pub album_type: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub copyright: String,
+    #[serde(default)]
+    pub upc: String,
+    #[serde(default)]
+    pub external_urls: String,
+    #[serde(default)]
+    pub provider_id: String,
     #[serde(default)]
     pub isrc: String,
     #[serde(default)]
@@ -852,9 +874,11 @@ pub struct JsResolveRequest {
     pub allow_fallback: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct JsResolvedAudio {
+    #[serde(default)]
     pub mode: String,
+    #[serde(default)]
     pub track_id: String,
     #[serde(default)]
     pub stream_url: String,
@@ -885,11 +909,33 @@ pub struct JsResolvedAudio {
     #[serde(default)]
     pub track_number: u32,
     #[serde(default)]
+    pub total_tracks: u32,
+    #[serde(default)]
     pub disc_number: u32,
+    #[serde(default)]
+    pub total_discs: u32,
     #[serde(default)]
     pub release_date: String,
     #[serde(default)]
     pub cover_url: String,
+    #[serde(default)]
+    pub genre: String,
+    #[serde(default)]
+    pub composer: String,
+    #[serde(default)]
+    pub comment: String,
+    #[serde(default)]
+    pub album_type: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub copyright: String,
+    #[serde(default)]
+    pub upc: String,
+    #[serde(default)]
+    pub external_urls: String,
+    #[serde(default)]
+    pub provider_id: String,
     #[serde(default)]
     pub isrc: String,
 }
@@ -2172,11 +2218,28 @@ fn parse_track_obj(obj: &serde_json::Map<String, serde_json::Value>) -> Option<J
         track_number: json_u64_flexible(
             obj.get("track_number").or_else(|| obj.get("trackNumber")),
         ) as u32,
+        total_tracks: json_u64_flexible(
+            obj.get("total_tracks").or_else(|| obj.get("totalTracks")),
+        ) as u32,
         disc_number: json_u64_flexible(
             obj.get("disc_number")
                 .or_else(|| obj.get("discNumber"))
                 .or_else(|| obj.get("volumeNumber")),
         ) as u32,
+        total_discs: json_u64_flexible(
+            obj.get("total_discs").or_else(|| obj.get("totalDiscs")),
+        ) as u32,
+        genre: json_str_flexible(obj.get("genre")),
+        composer: json_str_flexible(obj.get("composer").or_else(|| obj.get("composers"))),
+        comment: json_str_flexible(obj.get("comment")),
+        album_type: json_str_flexible(obj.get("album_type").or_else(|| obj.get("albumType"))),
+        label: json_str_flexible(obj.get("label")),
+        copyright: json_str_flexible(obj.get("copyright")),
+        upc: json_str_flexible(obj.get("upc").or_else(|| obj.get("barcode"))),
+        external_urls: json_str_flexible(
+            obj.get("external_urls").or_else(|| obj.get("externalUrls")).or_else(|| obj.get("url")),
+        ),
+        provider_id: json_str_flexible(obj.get("provider_id").or_else(|| obj.get("providerId"))),
         isrc: json_str_flexible(obj.get("isrc")),
         item_type: json_str_flexible(obj.get("item_type").or_else(|| obj.get("type"))),
         quality_label: json_str_flexible(
@@ -2585,20 +2648,7 @@ pub fn resolve_audio(
                     headers: BTreeMap::new(),
                     file_path: String::new(),
                     verification_url: auth_url,
-                    bit_depth: 0,
-                    sample_rate: 0,
-                    title: String::new(),
-                    artist: String::new(),
-                    album: String::new(),
-                    duration_ms: 0,
-                    output_extension: String::new(),
-                    audio_codec: String::new(),
-                    album_artist: String::new(),
-                    track_number: 0,
-                    disc_number: 0,
-                    release_date: String::new(),
-                    cover_url: String::new(),
-                    isrc: String::new(),
+                    ..Default::default()
                 });
             }
             return Err(ExtensionError::Script(format!("{err_type}: {err_msg}")));
@@ -2616,9 +2666,20 @@ pub fn resolve_audio(
         let album = json_str_flexible(val.get("album"));
         let album_artist = json_str_flexible(val.get("album_artist"));
         let track_number = json_u64_flexible(val.get("track_number")) as u32;
+        let total_tracks = json_u64_flexible(val.get("total_tracks")) as u32;
         let disc_number = json_u64_flexible(val.get("disc_number")) as u32;
+        let total_discs = json_u64_flexible(val.get("total_discs")) as u32;
         let release_date = json_str_flexible(val.get("release_date"));
         let cover_url = json_str_flexible(val.get("cover_url"));
+        let genre = json_str_flexible(val.get("genre"));
+        let composer = json_str_flexible(val.get("composer"));
+        let comment = json_str_flexible(val.get("comment"));
+        let album_type = json_str_flexible(val.get("album_type"));
+        let label = json_str_flexible(val.get("label"));
+        let copyright = json_str_flexible(val.get("copyright"));
+        let upc = json_str_flexible(val.get("upc"));
+        let external_urls = json_str_flexible(val.get("external_urls").or_else(|| val.get("url")));
+        let provider_id = json_str_flexible(val.get("provider_id"));
         let isrc = json_str_flexible(val.get("isrc"));
         let duration_ms = val.get("duration_ms").and_then(|v| v.as_u64()).unwrap_or(0);
         let file_path = val.get("file_path").and_then(|v| v.as_str()).unwrap_or("").to_string();
@@ -2699,9 +2760,20 @@ pub fn resolve_audio(
                 audio_codec,
                 album_artist,
                 track_number,
+                total_tracks,
                 disc_number,
+                total_discs,
                 release_date,
                 cover_url,
+                genre,
+                composer,
+                comment,
+                album_type,
+                label,
+                copyright,
+                upc,
+                external_urls,
+                provider_id,
                 isrc,
             });
         }
@@ -2724,9 +2796,20 @@ pub fn resolve_audio(
                 audio_codec,
                 album_artist,
                 track_number,
+                total_tracks,
                 disc_number,
+                total_discs,
                 release_date,
                 cover_url,
+                genre,
+                composer,
+                comment,
+                album_type,
+                label,
+                copyright,
+                upc,
+                external_urls,
+                provider_id,
                 isrc,
             });
         }
@@ -2980,6 +3063,36 @@ pub fn get_home_feed(ext_dir: &Path, settings_json: &str) -> Result<JsHomeFeed, 
             error: json_str_flexible(val.get("error")),
             sections,
         })
+    })
+}
+
+/// Fetch full track metadata via `ext.getTrack(trackId)`.
+pub fn get_track(
+    ext_dir: &Path,
+    settings_json: &str,
+    track_id: &str,
+) -> Result<JsTrackResult, ExtensionError> {
+    let work_dir = ext_dir.join(".work");
+    run_in_vm(ext_dir, settings_json, &work_dir, true, |ctx, _, _, _| {
+        let id_json = serde_json::to_string(track_id.trim()).map_err(|e| ExtensionError::Script(e.to_string()))?;
+        let script = format!(
+            r#"
+            (function() {{
+                var ext = globalThis.__bcExtension;
+                if (typeof ext.getTrack !== 'function') {{
+                    throw new Error('extension does not implement getTrack');
+                }}
+                var res = ext.getTrack({id_json});
+                return JSON.stringify(res || null);
+            }})()
+            "#
+        );
+        let val = eval_json(ctx, &script)?;
+        val.get("track")
+            .and_then(|v| v.as_object())
+            .or_else(|| val.as_object())
+            .and_then(parse_track_obj)
+            .ok_or_else(|| ExtensionError::Script("Track not found on extension".into()))
     })
 }
 

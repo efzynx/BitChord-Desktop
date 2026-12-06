@@ -103,7 +103,18 @@ internal data class DesktopExtensionTrack(
     @SerialName("cover_url") val coverUrl: String = "",
     @SerialName("release_date") val releaseDate: String = "",
     @SerialName("track_number") val trackNumber: Int = 0,
+    @SerialName("total_tracks") val totalTracks: Int = 0,
     @SerialName("disc_number") val discNumber: Int = 0,
+    @SerialName("total_discs") val totalDiscs: Int = 0,
+    val genre: String = "",
+    val composer: String = "",
+    val comment: String = "",
+    @SerialName("album_type") val albumType: String = "",
+    val label: String = "",
+    val copyright: String = "",
+    val upc: String = "",
+    @SerialName("external_urls") val externalUrls: String = "",
+    @SerialName("provider_id") val providerId: String = "",
     val isrc: String = "",
     @SerialName("item_type") val itemType: String = "",
     @SerialName("quality_label") val qualityLabel: String = "",
@@ -260,9 +271,20 @@ internal data class DesktopExtensionResolvedAudio(
     @SerialName("audio_codec") val audioCodec: String = "",
     @SerialName("album_artist") val albumArtist: String = "",
     @SerialName("track_number") val trackNumber: Int = 0,
+    @SerialName("total_tracks") val totalTracks: Int = 0,
     @SerialName("disc_number") val discNumber: Int = 0,
+    @SerialName("total_discs") val totalDiscs: Int = 0,
     @SerialName("release_date") val releaseDate: String = "",
     @SerialName("cover_url") val coverUrl: String = "",
+    val genre: String = "",
+    val composer: String = "",
+    val comment: String = "",
+    @SerialName("album_type") val albumType: String = "",
+    val label: String = "",
+    val copyright: String = "",
+    val upc: String = "",
+    @SerialName("external_urls") val externalUrls: String = "",
+    @SerialName("provider_id") val providerId: String = "",
     val isrc: String = "",
 )
 
@@ -273,10 +295,59 @@ internal data class DesktopExtensionAudioTagPayload(
     val album: String = "",
     @SerialName("album_artist") val albumArtist: String = "",
     @SerialName("track_number") val trackNumber: Int = 0,
+    @SerialName("total_tracks") val totalTracks: Int = 0,
     @SerialName("disc_number") val discNumber: Int = 0,
+    @SerialName("total_discs") val totalDiscs: Int = 0,
     @SerialName("release_date") val releaseDate: String = "",
+    val genre: String = "",
+    val composer: String = "",
+    val comment: String = "",
+    @SerialName("album_type") val albumType: String = "",
+    val label: String = "",
+    val copyright: String = "",
     val isrc: String = "",
+    val upc: String = "",
+    @SerialName("external_url") val externalUrl: String = "",
+    @SerialName("provider_id") val providerId: String = "",
+    val lyrics: String = "",
     @SerialName("cover_path") val coverPath: String = "",
+)
+
+@Serializable
+internal data class DesktopExtensionAudioTagReadResult(
+    val title: String = "",
+    val artist: String = "",
+    val album: String = "",
+    @SerialName("album_artist") val albumArtist: String = "",
+    @SerialName("track_number") val trackNumber: Int = 0,
+    @SerialName("total_tracks") val totalTracks: Int = 0,
+    @SerialName("disc_number") val discNumber: Int = 0,
+    @SerialName("total_discs") val totalDiscs: Int = 0,
+    @SerialName("release_date") val releaseDate: String = "",
+    val genre: String = "",
+    val composer: String = "",
+    val comment: String = "",
+    @SerialName("album_type") val albumType: String = "",
+    val label: String = "",
+    val copyright: String = "",
+    val isrc: String = "",
+    val upc: String = "",
+    @SerialName("external_url") val externalUrl: String = "",
+    @SerialName("provider_id") val providerId: String = "",
+    val lyrics: String = "",
+    @SerialName("file_type") val fileType: String = "",
+    @SerialName("tag_type") val tagType: String = "",
+    @SerialName("file_size_bytes") val fileSizeBytes: Long = 0L,
+    @SerialName("modified_ms") val modifiedMs: Long = 0L,
+    @SerialName("duration_ms") val durationMs: Long = 0L,
+    @SerialName("bitrate_kbps") val bitrateKbps: Int = 0,
+    @SerialName("sample_rate_hz") val sampleRateHz: Int = 0,
+    @SerialName("bit_depth") val bitDepth: Int = 0,
+    val channels: Int = 0,
+    @SerialName("has_cover") val hasCover: Boolean = false,
+    @SerialName("cover_mime") val coverMime: String = "",
+    @SerialName("cover_width") val coverWidth: Int = 0,
+    @SerialName("cover_height") val coverHeight: Int = 0,
 )
 
 @Serializable
@@ -349,6 +420,7 @@ internal interface NativeExtensionLibrary : Library {
         offset: Int,
     ): Pointer?
     fun bitchord_ext_js_home_feed(extDir: String, settingsJson: String?): Pointer?
+    fun bitchord_ext_js_get_track(extDir: String, settingsJson: String?, trackId: String): Pointer?
     fun bitchord_ext_js_get_album(extDir: String, settingsJson: String?, albumId: String): Pointer?
     fun bitchord_ext_js_get_artist(extDir: String, settingsJson: String?, artistId: String): Pointer?
     fun bitchord_ext_js_get_playlist(extDir: String, settingsJson: String?, playlistId: String): Pointer?
@@ -384,6 +456,7 @@ internal interface NativeExtensionLibrary : Library {
     fun bitchord_ext_session_preflight(extDir: String, callbackUrl: String?): Pointer?
     fun bitchord_ext_session_complete_grant(extDir: String, grant: String, callbackUrl: String?): Pointer?
     fun bitchord_ext_write_audio_tags(filePath: String, payloadJson: String?): Pointer?
+    fun bitchord_ext_read_audio_tags(filePath: String): Pointer?
     fun bitchord_ext_js_run_action(
         extDir: String,
         settingsJson: String?,
@@ -533,6 +606,14 @@ internal object DesktopExtensionBridge {
         it.bitchord_ext_js_home_feed(extDir.absolutePath, settingsJson)
     }
 
+    fun getTrack(
+        extDir: File,
+        settingsJson: String = "{}",
+        trackId: String,
+    ): Result<DesktopExtensionTrack> = invokeJson {
+        it.bitchord_ext_js_get_track(extDir.absolutePath, settingsJson, trackId)
+    }
+
     fun getAlbum(
         extDir: File,
         settingsJson: String = "{}",
@@ -656,6 +737,10 @@ internal object DesktopExtensionBridge {
         settingKey: String = "",
     ): Result<DesktopExtensionActionResult> = invokeJson {
         it.bitchord_ext_js_run_action(extDir.absolutePath, settingsJson, actionName, settingKey)
+    }
+
+    fun readAudioTags(file: File): Result<DesktopExtensionAudioTagReadResult> = invokeJson {
+        it.bitchord_ext_read_audio_tags(file.absolutePath)
     }
 
     fun buildSettingsJson(

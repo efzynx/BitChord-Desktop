@@ -2217,6 +2217,7 @@ fun BitChordDesktopApp() {
         },
         onSleepAfterTrack = { DesktopSleepTimer.startAfterTrack() },
         onShare = ::shareSong,
+        onOpenDetails = { overlays.songDetailTarget = it },
     )
 
     /** The "…" a song row hangs off, built the same way on every page that offers one. */
@@ -3608,6 +3609,10 @@ fun BitChordDesktopApp() {
         },
         onSleepAfterTrack = { DesktopSleepTimer.startAfterTrack() },
         onShare = ::shareSong,
+        onOpenDetails = { target ->
+            overlays.nowPlaying = false
+            overlays.songDetailTarget = target
+        },
     )
 
     val mainWindowVisible by DesktopWindowVisibility.visible.collectAsState()
@@ -4884,6 +4889,24 @@ fun BitChordDesktopApp() {
                             initialSong = target,
                             availableLocalSongs = (localSongs + downloads).distinctBy { it.localPath ?: it.videoId },
                             onDismiss = { overlays.spectrumTarget = null },
+                        )
+                    }
+                    overlays.songDetailTarget?.let { target ->
+                        val isCurrentPlaying = playback.song?.videoId == target.videoId
+                        DesktopSongDetailDialog(
+                            song = target,
+                            activeFormat = playback.streamFormat.takeIf { isCurrentPlaying },
+                            activeSourceId = playback.streamSourceId.takeIf { isCurrentPlaying },
+                            activeLyricsSource = lyrics?.source.takeIf { isCurrentPlaying || selectedSong?.videoId == target.videoId },
+                            activeLyricsText = lyrics?.plainText.takeIf { isCurrentPlaying || selectedSong?.videoId == target.videoId },
+                            onPlay = { playSong(it) },
+                            onAddToPlaylist = { playlistTarget = it },
+                            onInspectSpectrum = if (target.localUri != null || target.localPath != null) {
+                                { overlays.spectrumTarget = it }
+                            } else {
+                                null
+                            },
+                            onDismiss = { overlays.songDetailTarget = null },
                         )
                     }
                     overlays.replayYearStory?.let { targetYear ->

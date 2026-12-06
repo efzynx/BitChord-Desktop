@@ -61,9 +61,21 @@ internal object DesktopExtensionSource {
 
     internal data class CachedTrackMeta(
         val albumArtist: String = "",
+        val totalTracks: Int = 0,
         val discNumber: Int = 0,
+        val totalDiscs: Int = 0,
         val releaseDate: String = "",
+        val genre: String = "",
+        val composer: String = "",
+        val comment: String = "",
+        val albumType: String = "",
+        val label: String = "",
+        val copyright: String = "",
         val isrc: String = "",
+        val upc: String = "",
+        val externalUrl: String = "",
+        val providerId: String = "",
+        val providerTrackId: String = "",
         val qualityLabel: String = "",
         val maxBitDepth: Int = 0,
         val maxSamplingRate: Double = 0.0,
@@ -256,6 +268,21 @@ internal object DesktopExtensionSource {
                 }
             }.flatMap { it.await() }
         }
+    }
+
+    suspend fun fetchTrackMetadata(
+        extId: String,
+        trackId: String,
+        installRoot: File = DesktopExtensionBridge.defaultInstallRoot(),
+    ): CachedTrackMeta? = withContext(Dispatchers.IO) {
+        if (!DesktopExtensionBridge.available || extId.isBlank() || trackId.isBlank()) return@withContext null
+        val ext = installedExtension(extId, installRoot) ?: return@withContext null
+        val settings = DesktopPersistence().extensionSettingsJson(ext.id)
+        val track = withExtensionVerifyRetry(ext) {
+            DesktopExtensionBridge.getTrack(File(ext.installPath), settings, trackId)
+        }.getOrNull() ?: return@withContext null
+        track.toSong(ext.id)
+        cachedTrackMeta(trackKey(ext.id, track.id.ifBlank { trackId }))
     }
 
     suspend fun loadCollection(
@@ -756,12 +783,57 @@ internal object DesktopExtensionSource {
                 albumArtist = resolved.albumArtist.takeIf(String::isNotBlank)
                     ?: cachedMeta?.albumArtist?.takeIf(String::isNotBlank),
                 trackNumber = resolved.trackNumber.takeIf { it > 0 } ?: song.trackNumber,
+                totalTracks = resolved.totalTracks.takeIf { it > 0 } ?: cachedMeta?.totalTracks?.takeIf { it > 0 },
                 discNumber = resolved.discNumber.takeIf { it > 0 } ?: cachedMeta?.discNumber?.takeIf { it > 0 },
+                totalDiscs = resolved.totalDiscs.takeIf { it > 0 } ?: cachedMeta?.totalDiscs?.takeIf { it > 0 },
                 releaseDate = resolved.releaseDate.takeIf(String::isNotBlank)
                     ?: cachedMeta?.releaseDate?.takeIf(String::isNotBlank),
+                genre = resolved.genre.takeIf(String::isNotBlank) ?: cachedMeta?.genre?.takeIf(String::isNotBlank),
+                composer = resolved.composer.takeIf(String::isNotBlank) ?: cachedMeta?.composer?.takeIf(String::isNotBlank),
+                comment = resolved.comment.takeIf(String::isNotBlank) ?: cachedMeta?.comment?.takeIf(String::isNotBlank),
+                albumType = resolved.albumType.takeIf(String::isNotBlank) ?: cachedMeta?.albumType?.takeIf(String::isNotBlank),
+                label = resolved.label.takeIf(String::isNotBlank) ?: cachedMeta?.label?.takeIf(String::isNotBlank),
+                copyright = resolved.copyright.takeIf(String::isNotBlank) ?: cachedMeta?.copyright?.takeIf(String::isNotBlank),
                 isrc = resolved.isrc.takeIf(String::isNotBlank) ?: cachedMeta?.isrc?.takeIf(String::isNotBlank),
+                upc = resolved.upc.takeIf(String::isNotBlank) ?: cachedMeta?.upc?.takeIf(String::isNotBlank),
+                externalUrl = resolved.externalUrls.takeIf(String::isNotBlank)
+                    ?: cachedMeta?.externalUrl?.takeIf(String::isNotBlank),
+                providerId = resolved.providerId.takeIf(String::isNotBlank)
+                    ?: cachedMeta?.providerId?.takeIf(String::isNotBlank)
+                    ?: ext.id,
+                providerTrackId = resolved.trackId.takeIf(String::isNotBlank)
+                    ?: cachedMeta?.providerTrackId?.takeIf(String::isNotBlank)
+                    ?: trackId.takeIf(String::isNotBlank),
                 coverUrl = resolved.coverUrl.takeIf(String::isNotBlank) ?: song.thumbnailUrl?.takeIf(String::isNotBlank),
             )
+            val cacheKey = trackKey(ext.id, resolved.trackId.ifBlank { trackId })
+            if (resolved.trackId.isNotBlank() || trackId.isNotBlank()) {
+                val prev = trackMetadataCache[cacheKey]
+                trackMetadataCache[cacheKey] = CachedTrackMeta(
+                    albumArtist = streamMeta.albumArtist.orEmpty(),
+                    totalTracks = streamMeta.totalTracks ?: prev?.totalTracks ?: 0,
+                    discNumber = streamMeta.discNumber ?: prev?.discNumber ?: 0,
+                    totalDiscs = streamMeta.totalDiscs ?: prev?.totalDiscs ?: 0,
+                    releaseDate = streamMeta.releaseDate.orEmpty(),
+                    genre = streamMeta.genre.orEmpty(),
+                    composer = streamMeta.composer.orEmpty(),
+                    comment = streamMeta.comment.orEmpty(),
+                    albumType = streamMeta.albumType.orEmpty(),
+                    label = streamMeta.label.orEmpty(),
+                    copyright = streamMeta.copyright.orEmpty(),
+                    isrc = streamMeta.isrc.orEmpty(),
+                    upc = streamMeta.upc.orEmpty(),
+                    externalUrl = streamMeta.externalUrl.orEmpty(),
+                    providerId = streamMeta.providerId.orEmpty(),
+                    providerTrackId = streamMeta.providerTrackId.orEmpty(),
+                    qualityLabel = prev?.qualityLabel.orEmpty(),
+                    maxBitDepth = bitDepth?.takeIf { it > 0 } ?: prev?.maxBitDepth ?: 0,
+                    maxSamplingRate = sampleRateHz?.takeIf { it > 0 }?.let { it / 1000.0 } ?: prev?.maxSamplingRate ?: 0.0,
+                    hires = prev?.hires ?: (((bitDepth ?: 0) > 16) || (sampleRateHz ?: 0) > 48_000),
+                    audioModes = prev?.audioModes.orEmpty(),
+                    hasAtmos = prev?.hasAtmos ?: false,
+                )
+            }
             DesktopStream(
                 url = targetUrl,
                 format = format,
@@ -829,9 +901,21 @@ internal object DesktopExtensionSource {
         }
         trackMetadataCache[key] = CachedTrackMeta(
             albumArtist = albumArtist,
+            totalTracks = totalTracks,
             discNumber = discNumber,
+            totalDiscs = totalDiscs,
             releaseDate = releaseDate,
+            genre = genre,
+            composer = composer,
+            comment = comment,
+            albumType = albumType,
+            label = label,
+            copyright = copyright,
             isrc = isrc,
+            upc = upc,
+            externalUrl = externalUrls,
+            providerId = providerId.ifBlank { extId },
+            providerTrackId = id,
             qualityLabel = qualityLabel,
             maxBitDepth = maxBitDepth,
             maxSamplingRate = maxSamplingRate,
@@ -955,7 +1039,21 @@ internal object DesktopExtensionSource {
         fallbackId: String,
     ): DesktopCollection {
         val rawAlbumId = id.ifBlank { fallbackId }
-        val songs = tracks.map { it.toSong(ext.id) }
+        val songs = tracks.map { track ->
+            track.copy(
+                albumName = track.albumName.ifBlank { name },
+                albumArtist = track.albumArtist.ifBlank { artists },
+                coverUrl = track.coverUrl.ifBlank { coverUrl },
+                releaseDate = track.releaseDate.ifBlank { releaseDate },
+                totalTracks = track.totalTracks.takeIf { it > 0 } ?: totalTracks,
+                albumType = track.albumType.ifBlank { albumType },
+                label = track.label.ifBlank { label },
+                copyright = track.copyright.ifBlank { copyright },
+                genre = track.genre.ifBlank { genre },
+                externalUrls = track.externalUrls.ifBlank { externalUrls },
+                providerId = track.providerId.ifBlank { providerId.ifBlank { ext.id } },
+            ).toSong(ext.id)
+        }
         val sub = listOfNotNull(
             artists.takeIf(String::isNotBlank),
             releaseDate.take(4).takeIf(String::isNotBlank),

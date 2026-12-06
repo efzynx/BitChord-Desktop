@@ -22,6 +22,9 @@ internal class DesktopOverlays {
     /** Spectral inspector and Lossless / Hi-Res comparison modal for a local audio track. */
     var spectrumTarget by mutableStateOf<Song?>(null)
 
+    /** Full metadata, release identifiers, file specs, and lyrics sheet for a selected track. */
+    var songDetailTarget by mutableStateOf<Song?>(null)
+
     /** Which device playback is sent to. */
     var audioOutput by mutableStateOf(false)
 
