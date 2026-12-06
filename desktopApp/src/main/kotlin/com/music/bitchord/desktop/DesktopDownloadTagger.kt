@@ -66,17 +66,61 @@ internal object DesktopDownloadTagger {
             ?: resolvedSong?.artist.meaningful()
             ?: artist
         val trackNumber = enrichedSong.trackNumber ?: 0
+        val totalTracks = streamMeta?.totalTracks?.takeIf { it > 0 }
+            ?: cachedResolvedMeta?.totalTracks?.takeIf { it > 0 }
+            ?: cachedSongMeta?.totalTracks?.takeIf { it > 0 }
+            ?: 0
         val discNumber = streamMeta?.discNumber?.takeIf { it > 0 }
             ?: cachedResolvedMeta?.discNumber?.takeIf { it > 0 }
             ?: cachedSongMeta?.discNumber?.takeIf { it > 0 }
+            ?: 0
+        val totalDiscs = streamMeta?.totalDiscs?.takeIf { it > 0 }
+            ?: cachedResolvedMeta?.totalDiscs?.takeIf { it > 0 }
+            ?: cachedSongMeta?.totalDiscs?.takeIf { it > 0 }
             ?: 0
         val releaseDate = streamMeta?.releaseDate.meaningful()
             ?: cachedResolvedMeta?.releaseDate.meaningful()
             ?: cachedSongMeta?.releaseDate.meaningful()
             ?: ""
+        val genre = streamMeta?.genre.meaningful()
+            ?: cachedResolvedMeta?.genre.meaningful()
+            ?: cachedSongMeta?.genre.meaningful()
+            ?: ""
+        val composer = streamMeta?.composer.meaningful()
+            ?: cachedResolvedMeta?.composer.meaningful()
+            ?: cachedSongMeta?.composer.meaningful()
+            ?: ""
+        val comment = streamMeta?.comment.meaningful()
+            ?: cachedResolvedMeta?.comment.meaningful()
+            ?: cachedSongMeta?.comment.meaningful()
+            ?: ""
+        val albumType = streamMeta?.albumType.meaningful()
+            ?: cachedResolvedMeta?.albumType.meaningful()
+            ?: cachedSongMeta?.albumType.meaningful()
+            ?: ""
+        val label = streamMeta?.label.meaningful()
+            ?: cachedResolvedMeta?.label.meaningful()
+            ?: cachedSongMeta?.label.meaningful()
+            ?: ""
+        val copyright = streamMeta?.copyright.meaningful()
+            ?: cachedResolvedMeta?.copyright.meaningful()
+            ?: cachedSongMeta?.copyright.meaningful()
+            ?: ""
         val isrc = streamMeta?.isrc.meaningful()
             ?: cachedResolvedMeta?.isrc.meaningful()
             ?: cachedSongMeta?.isrc.meaningful()
+            ?: ""
+        val upc = streamMeta?.upc.meaningful()
+            ?: cachedResolvedMeta?.upc.meaningful()
+            ?: cachedSongMeta?.upc.meaningful()
+            ?: ""
+        val externalUrl = streamMeta?.externalUrl.meaningful()
+            ?: cachedResolvedMeta?.externalUrl.meaningful()
+            ?: cachedSongMeta?.externalUrl.meaningful()
+            ?: ""
+        val providerId = streamMeta?.providerId.meaningful()
+            ?: cachedResolvedMeta?.providerId.meaningful()
+            ?: cachedSongMeta?.providerId.meaningful()
             ?: ""
 
         return DesktopExtensionAudioTagPayload(
@@ -85,9 +129,20 @@ internal object DesktopDownloadTagger {
             album = album,
             albumArtist = albumArtist,
             trackNumber = trackNumber,
+            totalTracks = totalTracks,
             discNumber = discNumber,
+            totalDiscs = totalDiscs,
             releaseDate = releaseDate,
+            genre = genre,
+            composer = composer,
+            comment = comment,
+            albumType = albumType,
+            label = label,
+            copyright = copyright,
             isrc = isrc,
+            upc = upc,
+            externalUrl = externalUrl,
+            providerId = providerId,
             coverPath = coverPath,
         )
     }
