@@ -289,7 +289,7 @@ internal fun DesktopSettingsRouter(
                     item(key = "main_account") {
                         DesktopSearchableGroup(search, topSpacing = 4.dp) {
                             val accountTitle = DesktopStrings["account_integrations", "Account & integrations"]
-                            row(accountTitle, "scrobbling", "last.fm", "listenbrainz", "spotify", "discord") {
+                            row(accountTitle, "scrobbling", "last.fm", "listenbrainz", "spotify", "discord", "rich presence", "rpc", "status", "activity", "token") {
                                 DesktopSettingsRow(
                                     icon = Icons.Rounded.Person,
                                     iconContent = state.accountAvatar?.let { avatarUrl ->

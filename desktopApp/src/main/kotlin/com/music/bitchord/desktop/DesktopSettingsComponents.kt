@@ -811,6 +811,8 @@ internal fun settingsPageTitle(page: DesktopSettingsPage): String = when (page) 
     DesktopSettingsPage.CHOICE_REPEAT_MODE -> DesktopStrings["d_repeat", "Repeat"]
     DesktopSettingsPage.CHOICE_PLAYBACK_SPEED -> DesktopStrings["d_playback_speed", "Playback speed"]
     DesktopSettingsPage.CHOICE_SLEEP_TIMER -> DesktopStrings["sleep_timer", "Sleep timer"]
+    DesktopSettingsPage.DISCORD -> DesktopStrings["discord", "Discord"]
+    DesktopSettingsPage.INTEGRATIONS -> DesktopStrings["account_integrations", "Account & integrations"]
     else -> DesktopStrings["settings", "Settings"]
 }
 

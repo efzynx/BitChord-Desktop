@@ -765,4 +765,14 @@
     <string name="d_meta_lyrics_source">Kaynak: %1$s</string>
     <string name="d_meta_loading">Tam üst veri yükleniyor…</string>
     <string name="d_embedded_lyrics">Gömülü etiketler</string>
+    <string name="d_discord_desktop_app">Discord Masaüstü Uygulaması</string>
+    <string name="d_discord_signing_in">Discord'a giriş yapılıyor…</string>
+    <string name="d_discord_connected_local_and_account">Yerel istemci etkin · @%1$s</string>
+    <string name="d_discord_local_subtitle">Bu bilgisayardaki Discord uygulaması üzerinden paylaşılıyor</string>
+    <string name="d_discord_signing_in_subtitle">Discord penceresinde oturum açmayı tamamlayın. İptal için tıklayın</string>
+    <string name="d_discord_sign_in_subtitle">Discord ile giriş yapmak için tıklayın veya masaüstü uygulamasını açın</string>
+    <string name="d_connect">Bağlan</string>
+    <string name="d_discord_sharing_as">@%1$s olarak paylaşılıyor</string>
+    <string name="d_discord_buttons_footer">{song_name}, {artist_name} ve {album_name} parça bilgileriyle değiştirilir. İlk düğme uygun olduğunda parça bağlantısını, ikincisi bu projeyi açar.</string>
+    <string name="d_discord_sign_in_failed">Discord oturumu açılamadı.</string>
 </resources>

@@ -765,4 +765,14 @@
     <string name="d_meta_lyrics_source">Fuente: %1$s</string>
     <string name="d_meta_loading">Cargando metadatos completos…</string>
     <string name="d_embedded_lyrics">Etiquetas incrustadas</string>
+    <string name="d_discord_desktop_app">Aplicación de escritorio de Discord</string>
+    <string name="d_discord_signing_in">Iniciando sesión en Discord…</string>
+    <string name="d_discord_connected_local_and_account">Cliente local activo · @%1$s</string>
+    <string name="d_discord_local_subtitle">Compartiendo mediante la aplicación de Discord en este equipo</string>
+    <string name="d_discord_signing_in_subtitle">Completa el inicio de sesión en la ventana de Discord. Haz clic para cancelar</string>
+    <string name="d_discord_sign_in_subtitle">Haz clic para iniciar sesión en Discord o abre la aplicación de escritorio</string>
+    <string name="d_connect">Conectar</string>
+    <string name="d_discord_sharing_as">Compartiendo como @%1$s</string>
+    <string name="d_discord_buttons_footer">{song_name}, {artist_name} y {album_name} se sustituyen por la pista. El primer botón abre el enlace de la canción cuando está disponible y el segundo abre este proyecto.</string>
+    <string name="d_discord_sign_in_failed">No se pudo completar el inicio de sesión en Discord.</string>
 </resources>

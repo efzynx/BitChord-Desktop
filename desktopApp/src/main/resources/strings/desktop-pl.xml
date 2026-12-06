@@ -765,4 +765,14 @@
     <string name="d_meta_lyrics_source">Źródło: %1$s</string>
     <string name="d_meta_loading">Wczytywanie pełnych metadanych…</string>
     <string name="d_embedded_lyrics">Osadzone tagi</string>
+    <string name="d_discord_desktop_app">Aplikacja desktopowa Discord</string>
+    <string name="d_discord_signing_in">Logowanie do Discorda…</string>
+    <string name="d_discord_connected_local_and_account">Klient lokalny aktywny · @%1$s</string>
+    <string name="d_discord_local_subtitle">Udostępnianie przez aplikację Discord na tym komputerze</string>
+    <string name="d_discord_signing_in_subtitle">Dokończ logowanie w oknie Discorda. Kliknij, aby anulować</string>
+    <string name="d_discord_sign_in_subtitle">Kliknij, aby zalogować się do Discorda lub uruchomić aplikację desktopową</string>
+    <string name="d_connect">Połącz</string>
+    <string name="d_discord_sharing_as">Udostępnianie jako @%1$s</string>
+    <string name="d_discord_buttons_footer">{song_name}, {artist_name} i {album_name} są zastępowane danymi utworu. Pierwszy przycisk otwiera link do utworu, gdy jest dostępny, a drugi otwiera ten projekt.</string>
+    <string name="d_discord_sign_in_failed">Nie udało się ukończyć logowania do Discorda.</string>
 </resources>

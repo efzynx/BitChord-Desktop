@@ -765,4 +765,14 @@
     <string name="d_meta_lyrics_source">Источник: %1$s</string>
     <string name="d_meta_loading">Загрузка полных метаданных…</string>
     <string name="d_embedded_lyrics">Встроенные теги</string>
+    <string name="d_discord_desktop_app">Настольное приложение Discord</string>
+    <string name="d_discord_signing_in">Вход в Discord…</string>
+    <string name="d_discord_connected_local_and_account">Локальный клиент активен · @%1$s</string>
+    <string name="d_discord_local_subtitle">Трансляция через приложение Discord на этом компьютере</string>
+    <string name="d_discord_signing_in_subtitle">Завершите вход в окне Discord. Нажмите для отмены</string>
+    <string name="d_discord_sign_in_subtitle">Нажмите для входа через Discord или запустите настольное приложение</string>
+    <string name="d_connect">Подключить</string>
+    <string name="d_discord_sharing_as">Активно для @%1$s</string>
+    <string name="d_discord_buttons_footer">{song_name}, {artist_name} и {album_name} заменяются данными трека. Первая кнопка открывает ссылку на трек, если она доступна, а вторая — этот проект.</string>
+    <string name="d_discord_sign_in_failed">Не удалось завершить вход в Discord.</string>
 </resources>

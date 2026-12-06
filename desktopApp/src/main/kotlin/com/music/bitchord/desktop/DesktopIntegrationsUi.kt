@@ -609,17 +609,21 @@ internal fun DesktopDiscordTokenDialog(onDismiss: () -> Unit) {
         scope.launch {
             DesktopDiscordRpc.signIn(token.trim())
                 .onSuccess { onDismiss() }
-                .onFailure { error = "Discord would not accept that token" }
+                .onFailure {
+                    error = DesktopStrings["discord_token_rejected", "Discord rejected that token."]
+                }
             busy = false
         }
     }
 
-    DesktopDialogPanel(onDismiss = onDismiss, maxWidth = 400) {
+    DesktopDialogPanel(onDismiss = onDismiss, maxWidth = 400, popup = true) {
         DialogHeading(
             title = DesktopStrings["discord_token", "Discord token"],
             message = error
-                ?: "Your account's own token, since Discord has no other way to let " +
-                "an app set your presence.",
+                ?: DesktopStrings[
+                    "discord_token_description",
+                    "Paste your Discord account token. It stays on this device and is sent only to Discord.",
+                ],
             isError = error != null,
         )
         DialogField(
@@ -632,7 +636,7 @@ internal fun DesktopDiscordTokenDialog(onDismiss: () -> Unit) {
             modifier = Modifier.focusRequester(focus),
         )
         DialogActions(
-            confirm = if (busy) "Checking…" else "Save",
+            confirm = if (busy) DesktopStrings["d_checking", "Checking…"] else DesktopStrings["save", "Save"],
             confirmEnabled = !busy && token.isNotBlank(),
             busy = busy,
             onConfirm = ::save,

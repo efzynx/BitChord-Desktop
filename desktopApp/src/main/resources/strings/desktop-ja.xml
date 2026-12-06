@@ -765,4 +765,14 @@
     <string name="d_meta_lyrics_source">ソース: %1$s</string>
     <string name="d_meta_loading">詳細なメタデータを読み込み中…</string>
     <string name="d_embedded_lyrics">埋め込みタグ</string>
+    <string name="d_discord_desktop_app">Discord デスクトップアプリ</string>
+    <string name="d_discord_signing_in">Discord にサインイン中…</string>
+    <string name="d_discord_connected_local_and_account">ローカルクライアント有効 · @%1$s</string>
+    <string name="d_discord_local_subtitle">このコンピューターの Discord アプリ経由で共有しています</string>
+    <string name="d_discord_signing_in_subtitle">Discord ウィンドウでサインインを完了してください。クリックでキャンセル</string>
+    <string name="d_discord_sign_in_subtitle">クリックして Discord にサインインするか、デスクトップアプリを起動してください</string>
+    <string name="d_connect">接続</string>
+    <string name="d_discord_sharing_as">@%1$s として共有中</string>
+    <string name="d_discord_buttons_footer">{song_name}、{artist_name}、{album_name} は再生中の曲に置き換わります。最初のボタンは利用可能な場合に曲のリンクを開き、2番目のボタンはこのプロジェクトを開きます。</string>
+    <string name="d_discord_sign_in_failed">Discord へのサインインを完了できませんでした。</string>
 </resources>

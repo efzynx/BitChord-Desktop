@@ -765,4 +765,14 @@
     <string name="d_meta_lyrics_source">来源: %1$s</string>
     <string name="d_meta_loading">正在加载完整元数据…</string>
     <string name="d_embedded_lyrics">内嵌标签</string>
+    <string name="d_discord_desktop_app">Discord 桌面客户端</string>
+    <string name="d_discord_signing_in">正在登录 Discord…</string>
+    <string name="d_discord_connected_local_and_account">本地客户端已连接 · @%1$s</string>
+    <string name="d_discord_local_subtitle">正在通过此电脑上的 Discord 应用分享状态</string>
+    <string name="d_discord_signing_in_subtitle">请在 Discord 窗口中完成登录。点击可取消</string>
+    <string name="d_discord_sign_in_subtitle">点击通过 Discord 登录，或启动桌面版 Discord</string>
+    <string name="d_connect">连接</string>
+    <string name="d_discord_sharing_as">正在以 @%1$s 身份分享</string>
+    <string name="d_discord_buttons_footer">{song_name}、{artist_name} 和 {album_name} 将替换为当前曲目信息。第一个按钮会在有可用链接时打开曲目页面，第二个按钮打开此项目。</string>
+    <string name="d_discord_sign_in_failed">无法完成 Discord 登录。</string>
 </resources>
