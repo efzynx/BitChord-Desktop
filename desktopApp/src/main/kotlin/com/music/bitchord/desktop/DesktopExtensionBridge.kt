@@ -1,5 +1,6 @@
 package com.music.bitchord.desktop
 
+import com.sun.jna.Callback
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Pointer
@@ -36,6 +37,34 @@ internal data class DesktopExtensionRegistry(
 )
 
 @Serializable
+internal data class DesktopExtensionSettingOption(
+    val value: String = "",
+    val label: String = "",
+    val description: String = "",
+)
+
+@Serializable
+internal data class DesktopExtensionSettingField(
+    val key: String = "",
+    val label: String = "",
+    @SerialName("setting_type") val settingType: String = "string",
+    val description: String = "",
+    @SerialName("default_value") val defaultValue: String = "",
+    val placeholder: String = "",
+    val options: List<DesktopExtensionSettingOption> = emptyList(),
+    val action: String = "",
+    val required: Boolean = false,
+    val secret: Boolean = false,
+)
+
+@Serializable
+internal data class DesktopExtensionQualityOption(
+    val id: String = "",
+    val label: String = "",
+    val description: String = "",
+)
+
+@Serializable
 internal data class DesktopInstalledExtension(
     val id: String = "",
     val name: String = "",
@@ -45,6 +74,22 @@ internal data class DesktopInstalledExtension(
     val sha256: String = "",
     @SerialName("install_path") val installPath: String = "",
     @SerialName("has_signed_session") val hasSignedSession: Boolean = false,
+    @SerialName("ext_types") val extTypes: List<String> = emptyList(),
+    val capabilities: List<String> = emptyList(),
+    @SerialName("settings_schema") val settingsSchema: List<DesktopExtensionSettingField> = emptyList(),
+    @SerialName("quality_options") val qualityOptions: List<DesktopExtensionQualityOption> = emptyList(),
+    @SerialName("requires_native_container_conversion") val requiresNativeContainerConversion: Boolean = false,
+    @SerialName("url_handler_patterns") val urlHandlerPatterns: List<String> = emptyList(),
+    @SerialName("search_enabled") val searchEnabled: Boolean = true,
+    @SerialName("search_filters") val searchFilters: List<String> = emptyList(),
+)
+
+@Serializable
+internal data class DesktopExtensionActionResult(
+    val ok: Boolean = false,
+    val message: String = "",
+    @SerialName("session_cleared") val sessionCleared: Boolean = false,
+    @SerialName("cache_cleared") val cacheCleared: Boolean = false,
 )
 
 @Serializable
@@ -56,22 +101,145 @@ internal data class DesktopExtensionTrack(
     @SerialName("album_artist") val albumArtist: String = "",
     @SerialName("duration_ms") val durationMs: Long = 0L,
     @SerialName("cover_url") val coverUrl: String = "",
+    @SerialName("release_date") val releaseDate: String = "",
+    @SerialName("track_number") val trackNumber: Int = 0,
+    @SerialName("disc_number") val discNumber: Int = 0,
     val isrc: String = "",
     @SerialName("item_type") val itemType: String = "",
     @SerialName("quality_label") val qualityLabel: String = "",
     @SerialName("max_bit_depth") val maxBitDepth: Int = 0,
     @SerialName("max_sampling_rate") val maxSamplingRate: Double = 0.0,
     val hires: Boolean = false,
+    @SerialName("audio_modes") val audioModes: String = "",
+    @SerialName("has_atmos") val hasAtmos: Boolean = false,
+)
+
+@Serializable
+internal data class DesktopExtensionAvailability(
+    val available: Boolean = false,
+    @SerialName("track_id") val trackId: String = "",
+    val reason: String = "",
+)
+
+@Serializable
+internal data class DesktopExtensionCatalogItem(
+    val id: String = "",
+    @SerialName("item_type") val itemType: String = "",
+    val name: String = "",
+    val artists: String = "",
+    val owner: String = "",
+    @SerialName("album_name") val albumName: String = "",
+    @SerialName("album_id") val albumId: String = "",
+    @SerialName("cover_url") val coverUrl: String = "",
+    @SerialName("featured_cover_url") val featuredCoverUrl: String = "",
+    @SerialName("release_date") val releaseDate: String = "",
+    @SerialName("total_tracks") val totalTracks: Int = 0,
+    @SerialName("album_type") val albumType: String = "",
+    val description: String = "",
+    @SerialName("external_urls") val externalUrls: String = "",
+    @SerialName("provider_id") val providerId: String = "",
+    @SerialName("duration_ms") val durationMs: Long = 0L,
+    val track: DesktopExtensionTrack? = null,
+)
+
+@Serializable
+internal data class DesktopExtensionHomeSection(
+    val uri: String = "",
+    val title: String = "",
+    val layout: String = "",
+    val items: List<DesktopExtensionCatalogItem> = emptyList(),
+)
+
+@Serializable
+internal data class DesktopExtensionHomeFeed(
+    val success: Boolean = false,
+    val greeting: String = "",
+    val error: String = "",
+    val sections: List<DesktopExtensionHomeSection> = emptyList(),
+)
+
+@Serializable
+internal data class DesktopExtensionAlbumDetail(
+    val id: String = "",
+    val name: String = "",
+    val artists: String = "",
+    @SerialName("artist_id") val artistId: String = "",
+    @SerialName("cover_url") val coverUrl: String = "",
+    @SerialName("release_date") val releaseDate: String = "",
+    @SerialName("total_tracks") val totalTracks: Int = 0,
+    @SerialName("album_type") val albumType: String = "",
+    val label: String = "",
+    val copyright: String = "",
+    val genre: String = "",
+    val description: String = "",
+    @SerialName("external_urls") val externalUrls: String = "",
+    @SerialName("provider_id") val providerId: String = "",
+    val tracks: List<DesktopExtensionTrack> = emptyList(),
+)
+
+@Serializable
+internal data class DesktopExtensionArtistDetail(
+    val id: String = "",
+    val name: String = "",
+    @SerialName("image_url") val imageUrl: String = "",
+    @SerialName("header_image") val headerImage: String = "",
+    @SerialName("external_urls") val externalUrls: String = "",
+    @SerialName("provider_id") val providerId: String = "",
+    val albums: List<DesktopExtensionCatalogItem> = emptyList(),
+    @SerialName("albums_next") val albumsNext: String = "",
+    @SerialName("top_tracks") val topTracks: List<DesktopExtensionTrack> = emptyList(),
+)
+
+@Serializable
+internal data class DesktopExtensionPlaylistDetail(
+    val id: String = "",
+    val name: String = "",
+    val description: String = "",
+    val owner: String = "",
+    @SerialName("cover_url") val coverUrl: String = "",
+    @SerialName("total_tracks") val totalTracks: Int = 0,
+    @SerialName("external_urls") val externalUrls: String = "",
+    @SerialName("provider_id") val providerId: String = "",
+    val tracks: List<DesktopExtensionTrack> = emptyList(),
+)
+
+@Serializable
+internal data class DesktopExtensionUrlResult(
+    val success: Boolean = false,
+    val error: String = "",
+    @SerialName("item_type") val itemType: String = "",
+    val track: DesktopExtensionTrack? = null,
+    val album: DesktopExtensionAlbumDetail? = null,
+    val artist: DesktopExtensionArtistDetail? = null,
+    val playlist: DesktopExtensionPlaylistDetail? = null,
+)
+
+@Serializable
+internal data class DesktopExtensionLyricsLine(
+    @SerialName("start_time_ms") val startTimeMs: Long = -1L,
+    @SerialName("end_time_ms") val endTimeMs: Long = -1L,
+    val words: String = "",
+)
+
+@Serializable
+internal data class DesktopExtensionLyricsResult(
+    @SerialName("sync_type") val syncType: String = "",
+    val instrumental: Boolean = false,
+    @SerialName("plain_lyrics") val plainLyrics: String = "",
+    val provider: String = "",
+    val lines: List<DesktopExtensionLyricsLine> = emptyList(),
 )
 
 @Serializable
 internal data class DesktopExtensionResolveRequest(
+    val id: String = "",
     val isrc: String = "",
     val name: String = "",
     val artists: String = "",
     @SerialName("duration_ms") val durationMs: Long = 0L,
     @SerialName("album_name") val albumName: String = "",
     @SerialName("album_artist") val albumArtist: String = "",
+    @SerialName("allow_fallback") val allowFallback: Boolean = true,
 )
 
 @Serializable
@@ -90,6 +258,33 @@ internal data class DesktopExtensionResolvedAudio(
     @SerialName("duration_ms") val durationMs: Long = 0L,
     @SerialName("output_extension") val outputExtension: String = "",
     @SerialName("audio_codec") val audioCodec: String = "",
+    @SerialName("album_artist") val albumArtist: String = "",
+    @SerialName("track_number") val trackNumber: Int = 0,
+    @SerialName("disc_number") val discNumber: Int = 0,
+    @SerialName("release_date") val releaseDate: String = "",
+    @SerialName("cover_url") val coverUrl: String = "",
+    val isrc: String = "",
+)
+
+@Serializable
+internal data class DesktopExtensionAudioTagPayload(
+    val title: String = "",
+    val artist: String = "",
+    val album: String = "",
+    @SerialName("album_artist") val albumArtist: String = "",
+    @SerialName("track_number") val trackNumber: Int = 0,
+    @SerialName("disc_number") val discNumber: Int = 0,
+    @SerialName("release_date") val releaseDate: String = "",
+    val isrc: String = "",
+    @SerialName("cover_path") val coverPath: String = "",
+)
+
+@Serializable
+internal data class DesktopExtensionAudioTagResult(
+    val written: Boolean = false,
+    @SerialName("tag_type") val tagType: String = "",
+    @SerialName("cover_embedded") val coverEmbedded: Boolean = false,
+    val reason: String = "",
 )
 
 @Serializable
@@ -119,6 +314,16 @@ private data class RustFfiEnvelope<T>(
     val error: String? = null,
 )
 
+internal interface NativeMediaConvertCallback : Callback {
+    fun invoke(
+        inputPath: String?,
+        outputPath: String?,
+        format: String?,
+        codec: String?,
+        bitrateKbps: Int,
+    ): Int
+}
+
 internal interface NativeExtensionLibrary : Library {
     fun bitchord_ext_version(): Pointer?
     fun bitchord_ext_free_string(ptr: Pointer?)
@@ -135,6 +340,36 @@ internal interface NativeExtensionLibrary : Library {
         filter: String?,
         limit: Int,
     ): Pointer?
+    fun bitchord_ext_js_search_catalog(
+        extDir: String,
+        settingsJson: String?,
+        query: String,
+        filter: String?,
+        limit: Int,
+        offset: Int,
+    ): Pointer?
+    fun bitchord_ext_js_home_feed(extDir: String, settingsJson: String?): Pointer?
+    fun bitchord_ext_js_get_album(extDir: String, settingsJson: String?, albumId: String): Pointer?
+    fun bitchord_ext_js_get_artist(extDir: String, settingsJson: String?, artistId: String): Pointer?
+    fun bitchord_ext_js_get_playlist(extDir: String, settingsJson: String?, playlistId: String): Pointer?
+    fun bitchord_ext_js_handle_url(extDir: String, settingsJson: String?, url: String): Pointer?
+    fun bitchord_ext_js_fetch_lyrics(
+        extDir: String,
+        settingsJson: String?,
+        trackName: String?,
+        artistName: String?,
+        albumName: String?,
+        durationSec: Long,
+        isrc: String?,
+    ): Pointer?
+    fun bitchord_ext_js_check_availability(
+        extDir: String,
+        settingsJson: String?,
+        workDir: String,
+        trackId: String?,
+        quality: String?,
+        reqJson: String?,
+    ): Pointer?
     fun bitchord_ext_js_resolve_audio(
         extDir: String,
         settingsJson: String?,
@@ -148,6 +383,14 @@ internal interface NativeExtensionLibrary : Library {
     fun bitchord_ext_session_clear(extDir: String): Pointer?
     fun bitchord_ext_session_preflight(extDir: String, callbackUrl: String?): Pointer?
     fun bitchord_ext_session_complete_grant(extDir: String, grant: String, callbackUrl: String?): Pointer?
+    fun bitchord_ext_write_audio_tags(filePath: String, payloadJson: String?): Pointer?
+    fun bitchord_ext_js_run_action(
+        extDir: String,
+        settingsJson: String?,
+        actionName: String?,
+        settingKey: String?,
+    ): Pointer?
+    fun bitchord_ext_register_media_converter(cb: NativeMediaConvertCallback?)
 }
 
 /** JNA bridge to the native Rust BYO extension core (`bitchord_extensions`). */
@@ -156,6 +399,29 @@ internal object DesktopExtensionBridge {
     private const val OVERRIDE_PROP = "bitchord.extensions.lib"
     @Volatile internal var installRootOverride: File? = null
     @Volatile internal var workRootOverride: File? = null
+
+    private val mediaConvertHook = object : NativeMediaConvertCallback {
+        override fun invoke(
+            inputPath: String?,
+            outputPath: String?,
+            format: String?,
+            codec: String?,
+            bitrateKbps: Int,
+        ): Int {
+            val inStr = inputPath?.trim()?.takeIf(String::isNotBlank) ?: return 1
+            val outStr = outputPath?.trim()?.takeIf(String::isNotBlank) ?: return 1
+            val ok = runCatching {
+                DesktopContainerRemuxer.convertAudio(
+                    source = Path.of(inStr),
+                    destination = Path.of(outStr),
+                    format = format.orEmpty(),
+                    codec = codec.orEmpty(),
+                    bitrateKbps = bitrateKbps,
+                )
+            }.getOrDefault(false)
+            return if (ok) 0 else 1
+        }
+    }
 
     internal val json = Json {
         ignoreUnknownKeys = true
@@ -175,7 +441,10 @@ internal object DesktopExtensionBridge {
             val loaded = runCatching {
                 Native.load(target, NativeExtensionLibrary::class.java, options)
             }.getOrNull()
-            if (loaded != null) return@lazy loaded
+            if (loaded != null) {
+                runCatching { loaded.bitchord_ext_register_media_converter(mediaConvertHook) }
+                return@lazy loaded
+            }
         }
         null
     }
@@ -246,6 +515,95 @@ internal object DesktopExtensionBridge {
         it.bitchord_ext_js_search(extDir.absolutePath, settingsJson, query, filter, limit)
     }
 
+    fun searchCatalog(
+        extDir: File,
+        settingsJson: String = "{}",
+        query: String,
+        filter: String = "all",
+        limit: Int = 20,
+        offset: Int = 0,
+    ): Result<List<DesktopExtensionCatalogItem>> = invokeJson {
+        it.bitchord_ext_js_search_catalog(extDir.absolutePath, settingsJson, query, filter, limit, offset)
+    }
+
+    fun homeFeed(
+        extDir: File,
+        settingsJson: String = "{}",
+    ): Result<DesktopExtensionHomeFeed> = invokeJson {
+        it.bitchord_ext_js_home_feed(extDir.absolutePath, settingsJson)
+    }
+
+    fun getAlbum(
+        extDir: File,
+        settingsJson: String = "{}",
+        albumId: String,
+    ): Result<DesktopExtensionAlbumDetail> = invokeJson {
+        it.bitchord_ext_js_get_album(extDir.absolutePath, settingsJson, albumId)
+    }
+
+    fun getArtist(
+        extDir: File,
+        settingsJson: String = "{}",
+        artistId: String,
+    ): Result<DesktopExtensionArtistDetail> = invokeJson {
+        it.bitchord_ext_js_get_artist(extDir.absolutePath, settingsJson, artistId)
+    }
+
+    fun getPlaylist(
+        extDir: File,
+        settingsJson: String = "{}",
+        playlistId: String,
+    ): Result<DesktopExtensionPlaylistDetail> = invokeJson {
+        it.bitchord_ext_js_get_playlist(extDir.absolutePath, settingsJson, playlistId)
+    }
+
+    fun handleUrl(
+        extDir: File,
+        settingsJson: String = "{}",
+        url: String,
+    ): Result<DesktopExtensionUrlResult> = invokeJson {
+        it.bitchord_ext_js_handle_url(extDir.absolutePath, settingsJson, url)
+    }
+
+    fun fetchLyrics(
+        extDir: File,
+        settingsJson: String = "{}",
+        trackName: String,
+        artistName: String,
+        albumName: String = "",
+        durationSec: Long = 0L,
+        isrc: String = "",
+    ): Result<DesktopExtensionLyricsResult?> = invokeJson {
+        it.bitchord_ext_js_fetch_lyrics(
+            extDir.absolutePath,
+            settingsJson,
+            trackName,
+            artistName,
+            albumName,
+            durationSec,
+            isrc,
+        )
+    }
+
+    fun checkAvailability(
+        extDir: File,
+        settingsJson: String = "{}",
+        workDir: File = defaultWorkRoot(),
+        trackId: String = "",
+        quality: String = "LOSSLESS",
+        request: DesktopExtensionResolveRequest = DesktopExtensionResolveRequest(),
+    ): Result<DesktopExtensionAvailability> = invokeJson {
+        val reqJson = json.encodeToString(DesktopExtensionResolveRequest.serializer(), request)
+        it.bitchord_ext_js_check_availability(
+            extDir.absolutePath,
+            settingsJson,
+            workDir.absolutePath,
+            trackId,
+            quality,
+            reqJson,
+        )
+    }
+
     fun resolveAudio(
         extDir: File,
         settingsJson: String = "{}",
@@ -283,13 +641,41 @@ internal object DesktopExtensionBridge {
     ): Result<DesktopExtensionGrantResult> =
         invokeJson { it.bitchord_ext_session_complete_grant(extDir.absolutePath, grant, callbackUrl) }
 
+    fun writeAudioTags(
+        audioFile: File,
+        payload: DesktopExtensionAudioTagPayload,
+    ): Result<DesktopExtensionAudioTagResult> = invokeJson {
+        val payloadJson = json.encodeToString(DesktopExtensionAudioTagPayload.serializer(), payload)
+        it.bitchord_ext_write_audio_tags(audioFile.absolutePath, payloadJson)
+    }
+
+    fun runAction(
+        extDir: File,
+        settingsJson: String = "{}",
+        actionName: String,
+        settingKey: String = "",
+    ): Result<DesktopExtensionActionResult> = invokeJson {
+        it.bitchord_ext_js_run_action(extDir.absolutePath, settingsJson, actionName, settingKey)
+    }
+
     fun buildSettingsJson(
         customEndpoint: String,
         customEndpointApiKey: String,
         callbackUrl: String = "",
+        extraSettings: Map<String, String> = emptyMap(),
     ): String = buildJsonObject {
-        if (customEndpoint.isNotBlank()) put("customEndpoint", customEndpoint.trim())
-        if (customEndpointApiKey.isNotBlank()) put("customEndpointApiKey", customEndpointApiKey.trim())
+        for ((k, v) in extraSettings) {
+            val cleanKey = k.trim()
+            if (cleanKey.isNotEmpty() && v.isNotEmpty()) {
+                put(cleanKey, v)
+            }
+        }
+        if (customEndpoint.isNotBlank() && "customEndpoint" !in extraSettings) {
+            put("customEndpoint", customEndpoint.trim())
+        }
+        if (customEndpointApiKey.isNotBlank() && "customEndpointApiKey" !in extraSettings) {
+            put("customEndpointApiKey", customEndpointApiKey.trim())
+        }
         if (callbackUrl.isNotBlank()) put("__callbackUrl", callbackUrl.trim())
     }.toString()
 

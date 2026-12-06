@@ -59,6 +59,18 @@ data class DesktopPlaybackState(
         com.music.bitchord.data.settings.SmartAnalysis(),
 )
 
+internal data class DesktopStreamMetadata(
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    val albumArtist: String? = null,
+    val trackNumber: Int? = null,
+    val discNumber: Int? = null,
+    val releaseDate: String? = null,
+    val isrc: String? = null,
+    val coverUrl: String? = null,
+)
+
 internal data class DesktopStream(
     val url: String,
     val format: DesktopStreamFormat = DesktopStreamFormat(),
@@ -76,6 +88,8 @@ internal data class DesktopStream(
      * [DesktopRangeStream].
      */
     val windowedReads: Boolean = false,
+    /** Optional structured track metadata reported when resolving via an extension/source. */
+    val metadata: DesktopStreamMetadata? = null,
 )
 
 data class DesktopStreamFormat(

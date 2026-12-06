@@ -208,6 +208,24 @@ internal object DesktopMusicSources {
         qualityOverride: String? = null,
     ): Result<DesktopStream> = DesktopSourceRegistry.resolveForSource(song, sourceId, qualityOverride)
 
+    suspend fun resolveForDownload(
+        song: Song,
+        qualityOverride: String? = null,
+        preferredSourceId: String? = null,
+        resolvedSong: Song? = null,
+        allowAutoSwitch: Boolean = false,
+        allowProviderSwitch: Boolean = DesktopPersistence().downloadAutoSwitch(),
+        excludedSourceIds: Set<String> = emptySet(),
+    ): Result<DesktopStream> = DesktopSourceRegistry.resolveForDownload(
+        song = song,
+        quality = qualityOverride,
+        preferredSourceId = preferredSourceId,
+        resolvedSong = resolvedSong,
+        allowAutoSwitch = allowAutoSwitch,
+        allowProviderSwitch = allowProviderSwitch,
+        excludedSourceIds = excludedSourceIds,
+    )
+
     /** As [resolve], but for playback: races the sources and reports what is still running. */
     suspend fun resolveLive(
         song: Song,

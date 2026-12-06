@@ -42,8 +42,32 @@ object DesktopLyricsClient {
     /** One lyric database, as the settings screen needs to describe it. */
     internal data class Source(val name: String, val detail: String, val wordSynced: Boolean)
 
-    /** Every provider the phone has, in the order it asks them out of the box. */
+    /** Every built-in lyric database, in the order it asks them out of the box. */
     internal val sources: List<Source> = LyricsSource.offered.map { Source(it.label, it.detail, it.wordSynced) }
+
+    internal fun extensionSourceName(ext: DesktopInstalledExtension): String = "${ext.displayName} (Extension)"
+
+    internal fun extensionSources(): List<Source> =
+        DesktopExtensionSource.enabledLyricsExtensions().map { ext ->
+            Source(
+                name = extensionSourceName(ext),
+                detail = DesktopStrings.format(
+                    "d_ext_lyrics_detail",
+                    ext.displayName,
+                    fallback = "Synced lyrics via %1\$s extension",
+                ),
+                wordSynced = true,
+            )
+        }
+
+    internal fun allSources(): List<Source> = sources + extensionSources()
+
+    internal fun extensionForSourceName(name: String): DesktopInstalledExtension? =
+        DesktopExtensionSource.enabledLyricsExtensions().firstOrNull {
+            extensionSourceName(it).equals(name, ignoreCase = true) ||
+                it.displayName.equals(name, ignoreCase = true) ||
+                it.id.equals(name, ignoreCase = true)
+        }
 
     /** The sources that will actually be asked, in the order they are asked. */
     internal fun enabledSources(order: List<String>, enabled: Set<String>): List<String> =
@@ -74,12 +98,15 @@ object DesktopLyricsClient {
         if (!persistence.boolean(KEY_SYNCED_LYRICS, true)) {
             return Result.failure(IllegalStateException("Synced lyrics are switched off"))
         }
-        val configured = enabledSources(persistence.lyricsSourceOrder(), persistence.lyricsEnabledSources())
-            .mapNotNull(::lyricsSourceNamed)
-        val asked = only?.let(::lyricsSourceNamed)?.let(::listOf) ?: configured
+        val configuredNames = enabledSources(persistence.lyricsSourceOrder(), persistence.lyricsEnabledSources())
+        val askedNames = only?.let { listOf(it) } ?: configuredNames
+        val askedBuiltIns = askedNames.mapNotNull(::lyricsSourceNamed)
+        val hasOnlyExtension = only != null && extensionForSourceName(only) != null
         // Every source unticked is a state the listener can reach, and it means the same thing as
         // the feature being off.
-        if (asked.isEmpty()) return Result.failure(IllegalStateException("No lyrics sources are enabled"))
+        if (askedNames.isEmpty() || (only != null && askedBuiltIns.isEmpty() && !hasOnlyExtension)) {
+            return Result.failure(IllegalStateException("No lyrics sources are enabled"))
+        }
 
         // The title and artist are part of the key, not just the video id: the
         // player's manual search asks the same track's providers under a typed
@@ -94,22 +121,74 @@ object DesktopLyricsClient {
         val result = if (embedded != null) {
             Result.success(DesktopLyrics("Downloaded", embedded))
         } else {
-            val found = LyricsRepository.lyrics(
-                videoId = song.videoId,
-                title = song.title,
-                artist = song.artist,
-                durationMs = durationMs,
-                album = song.albumName,
-                sources = asked.toSet(),
-                order = asked,
-                prioritizeSyllableSync = persistence.boolean(KEY_PRIORITIZE_SYLLABLES, false),
-                onSourceStarted = onSourceStarted,
-                onSourceResult = { source, result -> onSourceResult?.invoke(source, result != null) },
-            )
-            if (found == null) {
+            val prioritizeSyllables = persistence.boolean(KEY_PRIORITIZE_SYLLABLES, false)
+            val firstBuiltInIdx = askedNames.indexOfFirst { lyricsSourceNamed(it) != null }
+            val leadingExtensions = if (firstBuiltInIdx >= 0) {
+                askedNames.take(firstBuiltInIdx).mapNotNull(::extensionForSourceName)
+            } else {
+                askedNames.mapNotNull(::extensionForSourceName)
+            }
+            val trailingExtensions = if (firstBuiltInIdx >= 0) {
+                askedNames.drop(firstBuiltInIdx + 1).mapNotNull(::extensionForSourceName)
+            } else {
+                emptyList()
+            }
+
+            var resolved: DesktopLyrics? = null
+            var fallbackExt: DesktopLyrics? = null
+
+            for (ext in leadingExtensions) {
+                val lines = DesktopExtensionSource.fetchLyrics(ext, song, durationMs) ?: continue
+                val candidate = DesktopLyrics(extensionSourceName(ext), lines)
+                if (!prioritizeSyllables || candidate.wordSynced) {
+                    resolved = candidate
+                    break
+                } else if (fallbackExt == null) {
+                    fallbackExt = candidate
+                }
+            }
+
+            if (resolved == null && askedBuiltIns.isNotEmpty()) {
+                val found = LyricsRepository.lyrics(
+                    videoId = song.videoId,
+                    title = song.title,
+                    artist = song.artist,
+                    durationMs = durationMs,
+                    album = song.albumName,
+                    sources = askedBuiltIns.toSet(),
+                    order = askedBuiltIns,
+                    prioritizeSyllableSync = prioritizeSyllables,
+                    onSourceStarted = onSourceStarted,
+                    onSourceResult = { source, res -> onSourceResult?.invoke(source, res != null) },
+                )
+                if (found != null) {
+                    val candidate = DesktopLyrics(found.source.label, found.lines)
+                    if (!prioritizeSyllables || candidate.wordSynced || trailingExtensions.isEmpty()) {
+                        resolved = candidate
+                    } else if (fallbackExt == null) {
+                        fallbackExt = candidate
+                    }
+                }
+            }
+
+            if (resolved == null) {
+                for (ext in trailingExtensions) {
+                    val lines = DesktopExtensionSource.fetchLyrics(ext, song, durationMs) ?: continue
+                    val candidate = DesktopLyrics(extensionSourceName(ext), lines)
+                    if (!prioritizeSyllables || candidate.wordSynced) {
+                        resolved = candidate
+                        break
+                    } else if (fallbackExt == null) {
+                        fallbackExt = candidate
+                    }
+                }
+            }
+
+            val winner = resolved ?: fallbackExt
+            if (winner == null) {
                 Result.failure(IllegalStateException("Lyrics unavailable"))
             } else {
-                Result.success(DesktopLyrics(found.source.label, found.lines))
+                Result.success(winner)
             }
         }
         cache[cacheKey] = Cached(System.currentTimeMillis(), result)

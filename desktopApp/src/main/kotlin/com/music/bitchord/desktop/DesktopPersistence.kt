@@ -36,19 +36,38 @@ class DesktopPersistence(
 
     fun saveDislikedIdsAsync(ids: Set<String>) = enqueueWrite(KEY_DISLIKED_IDS) { saveDislikedIds(ids) }
 
-    /** Every lyric database, in the order they are asked. */
-    fun lyricsSourceOrder(): List<String> =
-        // The phone's rule for a saved order meeting a newer build: hidden sources drop out, a new
-        // one slots in beside its declared neighbour.
-        LyricsSource.ordered(readNames(DesktopLyricsClient.KEY_LYRICS_ORDER).mapNotNull(::lyricsSourceNamed))
-            .map { it.label }
+    /** Every lyric database, in the order they are asked (built-ins + enabled lyrics extensions). */
+    fun lyricsSourceOrder(): List<String> {
+        val extSources = DesktopExtensionSource.enabledLyricsExtensions()
+            .map(DesktopLyricsClient::extensionSourceName)
+        val saved = readNames(DesktopLyricsClient.KEY_LYRICS_ORDER)
+        val orderedBuiltIns = LyricsSource.ordered(saved.mapNotNull(::lyricsSourceNamed)).map { it.label }
+        if (extSources.isEmpty()) return orderedBuiltIns
+        val extSet = extSources.toSet()
+        val result = orderedBuiltIns.toMutableList()
+        val savedKnown = saved.filter { it in extSet || lyricsSourceNamed(it) != null }
+        for (extName in extSources) {
+            val savedIdx = savedKnown.indexOf(extName)
+            if (savedIdx >= 0) {
+                val nextBuiltIn = savedKnown.drop(savedIdx + 1)
+                    .firstOrNull { it !in extSet }
+                    ?.let(::lyricsSourceNamed)
+                    ?.label
+                val insertAt = nextBuiltIn?.let { result.indexOf(it) }?.takeIf { it >= 0 } ?: result.size
+                result.add(insertAt.coerceIn(0, result.size), extName)
+            } else {
+                result.add(extName)
+            }
+        }
+        return result.distinct()
+    }
 
     fun saveLyricsSourceOrder(names: List<String>) =
         saveString(DesktopLyricsClient.KEY_LYRICS_ORDER, names.joinToString(","))
 
     /** The ticked sources. */
     fun lyricsEnabledSources(): Set<String> {
-        val known = DesktopLyricsClient.sources.map { it.name }
+        val known = DesktopLyricsClient.allSources().map { it.name }
         val stored = string(DesktopLyricsClient.KEY_LYRICS_SOURCES, UNSET)
         if (stored == UNSET) return known.toSet()
         val ticked = stored.split(',').map(String::trim).filter(String::isNotBlank).toSet()
@@ -62,7 +81,7 @@ class DesktopPersistence(
         // unticked here is a decision rather than an omission.
         saveString(
             DesktopLyricsClient.KEY_LYRICS_SOURCES_SEEN,
-            DesktopLyricsClient.sources.joinToString(",") { it.name },
+            DesktopLyricsClient.allSources().joinToString(",") { it.name },
         )
     }
 
@@ -103,6 +122,10 @@ class DesktopPersistence(
     fun autoDownloadLiked(): Boolean = boolean(KEY_AUTO_DOWNLOAD_LIKED, false)
 
     fun saveAutoDownloadLiked(value: Boolean) = saveBoolean(KEY_AUTO_DOWNLOAD_LIKED, value)
+
+    fun downloadAutoSwitch(): Boolean = boolean(KEY_DOWNLOAD_AUTO_SWITCH, true)
+
+    fun saveDownloadAutoSwitch(value: Boolean) = saveBoolean(KEY_DOWNLOAD_AUTO_SWITCH, value)
 
     fun playlists(): List<DesktopPlaylist> = readLines(KEY_PLAYLISTS).mapNotNull(::decodePlaylist)
 
@@ -270,12 +293,45 @@ class DesktopPersistence(
         val id = extId.trim()
         saveString("byo_ext_endpoint_$id", customEndpoint.trim())
         saveString("byo_ext_apikey_$id", apiKey.trim())
+        val updated = extensionSettingsMap(id).toMutableMap()
+        if (customEndpoint.isBlank()) updated.remove("customEndpoint") else updated["customEndpoint"] = customEndpoint.trim()
+        if (apiKey.isBlank()) updated.remove("customEndpointApiKey") else updated["customEndpointApiKey"] = apiKey.trim()
+        saveExtensionSettingsMap(id, updated)
+    }
+
+    fun extensionSettingsMap(extId: String): Map<String, String> {
+        val id = extId.trim()
+        val storedRaw = string("byo_ext_settings_$id")
+        val parsed = if (storedRaw.isNotBlank()) {
+            runCatching { sourceJson.decodeFromString<Map<String, String>>(storedRaw) }.getOrDefault(emptyMap())
+        } else {
+            emptyMap()
+        }
+        val merged = parsed.toMutableMap()
+        extensionCustomEndpoint(id).takeIf { it.isNotBlank() && "customEndpoint" !in merged }?.let {
+            merged["customEndpoint"] = it
+        }
+        extensionCustomEndpointApiKey(id).takeIf { it.isNotBlank() && "customEndpointApiKey" !in merged }?.let {
+            merged["customEndpointApiKey"] = it
+        }
+        return merged
+    }
+
+    fun saveExtensionSettingsMap(extId: String, values: Map<String, String>) {
+        val id = extId.trim()
+        val cleaned = values.entries
+            .mapNotNull { (k, v) -> k.trim().takeIf(String::isNotEmpty)?.let { key -> key to v } }
+            .toMap()
+        saveString("byo_ext_settings_$id", sourceJson.encodeToString(cleaned))
+        cleaned["customEndpoint"]?.let { saveString("byo_ext_endpoint_$id", it.trim()) }
+        cleaned["customEndpointApiKey"]?.let { saveString("byo_ext_apikey_$id", it.trim()) }
     }
 
     fun extensionSettingsJson(extId: String): String =
         DesktopExtensionBridge.buildSettingsJson(
             extensionCustomEndpoint(extId),
             extensionCustomEndpointApiKey(extId),
+            extraSettings = extensionSettingsMap(extId),
         )
 
     /** Whether YouTube Music serves live streams directly instead of racing add-ons/extensions. */
@@ -451,6 +507,7 @@ class DesktopPersistence(
         const val KEY_QUEUE = "queue"
         const val KEY_DOWNLOADS = "downloads"
         const val KEY_AUTO_DOWNLOAD_LIKED = "auto_download_liked"
+        const val KEY_DOWNLOAD_AUTO_SWITCH = "download_auto_switch"
         const val KEY_PLAYLISTS = "playlists"
         const val KEY_MODULE_INDEX_URL = "module_index_url"
         private const val KEY_ORIGINAL_VERSIONS = "original_versions"

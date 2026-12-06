@@ -88,6 +88,7 @@ internal object DesktopBackup {
         DesktopLyricsClient.KEY_LYRICS_BLUR,
         DesktopLyricsClient.KEY_PRIORITIZE_SYLLABLES,
         DesktopLocalMusic.KEY_FILTER_NON_MUSIC_AUDIO,
+        DesktopPersistence.KEY_DOWNLOAD_AUTO_SWITCH,
     )
 
     private val STRING_KEYS = listOf(

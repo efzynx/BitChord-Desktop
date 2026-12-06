@@ -1,16 +1,17 @@
 package com.music.bitchord.desktop
 
 import com.music.bitchord.data.model.Song
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
 
 /** Where a track is between "not on this computer" and "on it". */
@@ -21,6 +22,20 @@ sealed interface DesktopDownloadState {
 
     /** [fraction] is 0f until the length is known, which is the first thing asked for. */
     data class Running(val fraction: Float) : DesktopDownloadState
+
+    /** Paused because the provider's signed session expired or needs browser verification. */
+    data class PausedVerification(
+        val extId: String,
+        val extName: String,
+        val authUrl: String = "",
+        val reason: String,
+    ) : DesktopDownloadState
+
+    /** Paused because Auto-switch is off and the requested quality tier is unavailable. */
+    data class AwaitingQualityConfirmation(
+        val requestedQuality: String,
+        val reason: String,
+    ) : DesktopDownloadState
 
     data class Failed(val reason: String) : DesktopDownloadState
 }
@@ -34,14 +49,15 @@ data class DesktopDownloadItem(
     val quality: String? = null,
     val preferredSourceId: String? = null,
     val matchedSong: Song? = null,
+    val excludedSourceIds: Set<String> = emptySet(),
+    val allowQualitySwitchOverride: Boolean? = null,
+    val allowProviderSwitchOverride: Boolean? = null,
+    val retryAfterVerify: Boolean = false,
+    val autoRetryCount: Int = 0,
 )
 
 /**
  * The download queue, and what came out of it.
- *
- * Android's `Downloads` split, kept: [active] is what is happening now and lives only in memory,
- * because a transfer interrupted by the process dying did not happen; what exists on disk is the
- * files themselves, which the library scan finds on its own.
  *
  * [WORKERS] run at once, each pulling from the same queue, so one slow track does not hold up the
  * rest and a release asked for as a whole arrives in the order it was asked for.
@@ -50,6 +66,22 @@ object DesktopDownloadQueue {
 
     /** How many transfers run at once. Android's `DownloadService` uses the same number. */
     internal const val WORKERS = 4
+
+    internal var downloadExecutor: suspend (
+        item: DesktopDownloadItem,
+        onProgress: (downloaded: Long, total: Long?) -> Unit,
+    ) -> Result<Song> = { item, onProgress ->
+        DesktopDownloadManager.download(
+            song = item.song,
+            quality = item.quality ?: DesktopPersistence().string("download_quality", "AUTO"),
+            preferredSourceId = item.preferredSourceId,
+            resolvedSong = item.matchedSong,
+            excludedSourceIds = item.excludedSourceIds,
+            allowQualitySwitchOverride = item.allowQualitySwitchOverride,
+            allowProviderSwitchOverride = item.allowProviderSwitchOverride,
+            onProgress = onProgress,
+        )
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Any()
@@ -65,13 +97,21 @@ object DesktopDownloadQueue {
 
     private val _active = MutableStateFlow<Map<String, DesktopDownloadItem>>(emptyMap())
 
-    /** Everything queued, running or just failed, keyed by videoId. */
+    /** Everything queued, running, paused or failed, keyed by videoId. */
     val active: StateFlow<Map<String, DesktopDownloadItem>> = _active
 
     private val _finished = MutableSharedFlow<Song>(extraBufferCapacity = 64)
 
     /** Tracks that reached disk, for the library to record. */
     val finished: SharedFlow<Song> = _finished
+
+    init {
+        scope.launch {
+            DesktopExtensionAuth.completions.collect { verifiedExtId ->
+                resumePausedForExtension(verifiedExtId)
+            }
+        }
+    }
 
     /**
      * Adds [song] to the queue, unless it is already in it.
@@ -84,33 +124,53 @@ object DesktopDownloadQueue {
         quality: String? = null,
         preferredSourceId: String? = null,
         matchedSong: Song? = null,
+    ) = enqueueInternal(
+        song = song,
+        quality = quality,
+        preferredSourceId = preferredSourceId,
+        matchedSong = matchedSong,
+    )
+
+    private fun enqueueInternal(
+        song: Song,
+        quality: String?,
+        preferredSourceId: String?,
+        matchedSong: Song?,
+        excludedSourceIds: Set<String> = emptySet(),
+        allowQualitySwitchOverride: Boolean? = null,
+        allowProviderSwitchOverride: Boolean? = null,
+        retryAfterVerify: Boolean = false,
+        autoRetryCount: Int = 0,
     ) {
         val id = song.videoId
         if (id.isBlank()) return
-        val item = synchronized(lock) {
+        synchronized(lock) {
             if (id in pending || id in running) return
-            DesktopDownloadItem(
+            val item = DesktopDownloadItem(
                 song = song,
                 state = DesktopDownloadState.Queued,
                 sequence = sequence.incrementAndGet(),
                 quality = quality,
                 preferredSourceId = preferredSourceId,
                 matchedSong = matchedSong,
-            ).also { pending[id] = it }
+                excludedSourceIds = excludedSourceIds,
+                allowQualitySwitchOverride = allowQualitySwitchOverride,
+                allowProviderSwitchOverride = allowProviderSwitchOverride,
+                retryAfterVerify = retryAfterVerify,
+                autoRetryCount = autoRetryCount,
+            )
+            pending[id] = item
+            _active.update { it + (id to item) }
         }
-        _active.update { it + (id to item) }
         ensureWorkers()
     }
 
-    fun enqueueAll(songs: List<Song>) = songs.forEach(::enqueue)
+    fun enqueueAll(
+        songs: List<Song>,
+        preferredSourceId: String? = null,
+    ) = songs.forEach { enqueue(song = it, preferredSourceId = preferredSourceId) }
 
-    /**
-     * Drops [videoId] from the queue, or stops it if it is one of the ones running.
-     *
-     * Dropping it from [running] is what makes this safe in the gap between a track being dequeued
-     * and its job existing: a cancel landing in that window finds no job to stop, but [onRunning]
-     * then finds the id it was told to run is no longer wanted and stops it on arrival.
-     */
+    /** Drops [videoId] from the queue, or stops it if it is one of the ones running. */
     fun cancel(videoId: String) {
         val job = synchronized(lock) {
             pending.remove(videoId)
@@ -119,25 +179,113 @@ object DesktopDownloadQueue {
         }
         job?.cancel()
         DesktopDownloadManager.cancel(videoId)
-        // A download called off is not something anyone needs reminding to check on, so it leaves
-        // the manager rather than sitting in it as a permanent "cancelled" row.
         _active.update { it - videoId }
     }
 
     fun cancelAll() = _active.value.keys.toList().forEach(::cancel)
 
-    /** Drops the finished and failed rows, leaving whatever is still going. */
+    /** Drops finished/failed rows, leaving active and paused rows intact. */
     fun clearFinished() {
         _active.update { current ->
             current.filterValues { it.state !is DesktopDownloadState.Failed }
         }
     }
 
-    /** Puts a failed track back at the end of the queue. */
+    /** Puts a failed or paused track back at the end of the queue from scratch. */
     fun retry(videoId: String) {
         val item = _active.value[videoId] ?: return
         _active.update { it - videoId }
-        enqueue(item.song, item.quality, item.preferredSourceId, item.matchedSong)
+        enqueueInternal(
+            song = item.song,
+            quality = item.quality,
+            preferredSourceId = item.preferredSourceId,
+            matchedSong = item.matchedSong,
+            excludedSourceIds = item.excludedSourceIds,
+            allowQualitySwitchOverride = item.allowQualitySwitchOverride,
+            allowProviderSwitchOverride = item.allowProviderSwitchOverride,
+            retryAfterVerify = false,
+            autoRetryCount = 0,
+        )
+    }
+
+    /** Automatically resumes all paused downloads waiting on [extId] once verification completes. */
+    fun resumePausedForExtension(extId: String) {
+        val matches = _active.value.values.filter { item ->
+            val paused = item.state as? DesktopDownloadState.PausedVerification ?: return@filter false
+            paused.extId.equals(extId, ignoreCase = true)
+        }
+        if (matches.isEmpty()) return
+        DesktopTrackLog.log("resuming ${matches.size} download(s) after $extId verification")
+        matches.sortedBy(DesktopDownloadItem::sequence).forEach { item ->
+            _active.update { it - item.song.videoId }
+            enqueueInternal(
+                song = item.song,
+                quality = item.quality,
+                preferredSourceId = item.preferredSourceId,
+                matchedSong = item.matchedSong,
+                excludedSourceIds = item.excludedSourceIds,
+                allowQualitySwitchOverride = item.allowQualitySwitchOverride,
+                allowProviderSwitchOverride = item.allowProviderSwitchOverride,
+                retryAfterVerify = true,
+                autoRetryCount = 0,
+            )
+        }
+    }
+
+    /** Switches a paused or failed track away from its current/expired extension provider to other providers. */
+    fun switchProvider(videoId: String) {
+        val item = _active.value[videoId] ?: return
+        val pausedExtSource = (item.state as? DesktopDownloadState.PausedVerification)
+            ?.extId
+            ?.let(DesktopExtensionSource::sourceId)
+        val excluded = buildSet {
+            addAll(item.excludedSourceIds)
+            item.preferredSourceId?.let(::add)
+            pausedExtSource?.let(::add)
+        }
+        _active.update { it - videoId }
+        enqueueInternal(
+            song = item.song,
+            quality = item.quality,
+            preferredSourceId = null,
+            matchedSong = null,
+            excludedSourceIds = excluded,
+            allowQualitySwitchOverride = item.allowQualitySwitchOverride,
+            allowProviderSwitchOverride = true,
+            retryAfterVerify = false,
+            autoRetryCount = 0,
+        )
+    }
+
+    fun switchAllPausedForExtension(extId: String) {
+        _active.value.values
+            .filter { (it.state as? DesktopDownloadState.PausedVerification)?.extId.equals(extId, ignoreCase = true) }
+            .sortedBy(DesktopDownloadItem::sequence)
+            .forEach { switchProvider(it.song.videoId) }
+    }
+
+    /** Lets a strict-quality download proceed with another available quality or provider. */
+    fun confirmQualitySwitch(videoId: String) {
+        val item = _active.value[videoId] ?: return
+        _active.update { it - videoId }
+        enqueueInternal(
+            song = item.song,
+            quality = item.quality,
+            preferredSourceId = item.preferredSourceId,
+            matchedSong = item.matchedSong,
+            excludedSourceIds = item.excludedSourceIds,
+            allowQualitySwitchOverride = true,
+            allowProviderSwitchOverride = item.allowProviderSwitchOverride,
+            retryAfterVerify = false,
+            autoRetryCount = 0,
+        )
+    }
+
+    fun confirmAllQualitySwitches() {
+        _active.value.values
+            .filter { it.state is DesktopDownloadState.AwaitingQualityConfirmation }
+            .sortedBy(DesktopDownloadItem::sequence)
+            .forEach { confirmQualitySwitch(it.song.videoId) }
     }
 
     private fun ensureWorkers() {
@@ -151,27 +299,24 @@ object DesktopDownloadQueue {
     }
 
     private suspend fun work() {
+        var decremented = false
         try {
             while (true) {
-                val item = takeNext() ?: return
+                val item = takeNextOrReleaseWorker { decremented = true } ?: return
                 val id = item.song.videoId
                 onRunning(id, currentJob())
-                _active.update { it + (id to item.copy(state = DesktopDownloadState.Running(0f))) }
+                _active.update { current ->
+                    if (id !in current && synchronized(lock) { id !in running }) current
+                    else current + (id to item.copy(state = DesktopDownloadState.Running(0f)))
+                }
                 val result = runCatching {
-                    DesktopDownloadManager.download(
-                        song = item.song,
-                        quality = item.quality ?: DesktopPersistence().string("download_quality", "LOSSLESS"),
-                        preferredSourceId = item.preferredSourceId,
-                        resolvedSong = item.matchedSong,
-                    ) { downloaded, total ->
+                    downloadExecutor(item) { downloaded, total ->
                         val fraction = if (total != null && total > 0L) {
                             (downloaded.toDouble() / total).toFloat().coerceIn(0f, 1f)
                         } else {
                             0f
                         }
                         _active.update { current ->
-                            // Only while it is still the running row: a cancel removes it, and
-                            // putting it back here would resurrect a row nobody asked for.
                             if (id !in current) current
                             else current + (id to item.copy(state = DesktopDownloadState.Running(fraction)))
                         }
@@ -192,34 +337,130 @@ object DesktopDownloadQueue {
                 )
             }
         } finally {
-            synchronized(lock) { workers-- }
+            if (!decremented) {
+                synchronized(lock) { workers-- }
+            }
         }
     }
 
     private fun failed(id: String, item: DesktopDownloadItem, cause: Throwable) {
-        // A cancelled transfer already left the manager; it is not a failure to report.
-        if (cause is kotlinx.coroutines.CancellationException) return
+        if (cause is CancellationException) return
         if (id !in _active.value) return
+
+        when (cause) {
+            is DesktopVerificationRequiredException -> {
+                if (item.retryAfterVerify && item.autoRetryCount < 1) {
+                    val excluded = item.excludedSourceIds + DesktopExtensionSource.sourceId(cause.extId)
+                    DesktopTrackLog.log(
+                        "download '${item.song.title}': ${cause.extName} still needs verification after grant; switching provider automatically",
+                    )
+                    _active.update { it - id }
+                    enqueueInternal(
+                        song = item.song,
+                        quality = item.quality,
+                        preferredSourceId = null,
+                        matchedSong = null,
+                        excludedSourceIds = excluded,
+                        allowQualitySwitchOverride = item.allowQualitySwitchOverride,
+                        allowProviderSwitchOverride = true,
+                        retryAfterVerify = false,
+                        autoRetryCount = item.autoRetryCount + 1,
+                    )
+                    return
+                }
+                val pausedState = DesktopDownloadState.PausedVerification(
+                    extId = cause.extId,
+                    extName = cause.extName,
+                    authUrl = cause.authUrl,
+                    reason = cause.message?.takeIf(String::isNotBlank)
+                        ?: "${cause.extName} requires browser verification",
+                )
+                pauseVerificationForItemAndSiblingPending(id, item, pausedState)
+                DesktopTrackLog.log("download paused for '${item.song.title}' — ${pausedState.reason}")
+                return
+            }
+
+            is DesktopStrictQualityUnavailableException -> {
+                val awaiting = DesktopDownloadState.AwaitingQualityConfirmation(
+                    requestedQuality = cause.requestedQuality,
+                    reason = cause.message?.takeIf(String::isNotBlank)
+                        ?: "Requested quality (${cause.requestedQuality}) is unavailable",
+                )
+                _active.update { it + (id to item.copy(state = awaiting)) }
+                DesktopTrackLog.log("download awaiting quality confirmation for '${item.song.title}' — ${awaiting.reason}")
+                return
+            }
+        }
+
+        // Automatic post-verify recovery: try switching provider first, then perform one clean restart retry.
+        if (item.retryAfterVerify && item.autoRetryCount < 2) {
+            val nextExcluded = if (item.autoRetryCount == 0 && !item.preferredSourceId.isNullOrBlank()) {
+                item.excludedSourceIds + item.preferredSourceId
+            } else {
+                emptySet()
+            }
+            val actionLabel = if (nextExcluded.isNotEmpty()) "switching provider" else "restarting from start"
+            DesktopTrackLog.log("post-verify download retry for '${item.song.title}' ($actionLabel)")
+            _active.update { it - id }
+            enqueueInternal(
+                song = item.song,
+                quality = item.quality,
+                preferredSourceId = null,
+                matchedSong = if (nextExcluded.isNotEmpty()) null else item.matchedSong,
+                excludedSourceIds = nextExcluded,
+                allowQualitySwitchOverride = item.allowQualitySwitchOverride,
+                allowProviderSwitchOverride = if (nextExcluded.isNotEmpty()) true else item.allowProviderSwitchOverride,
+                retryAfterVerify = true,
+                autoRetryCount = item.autoRetryCount + 1,
+            )
+            return
+        }
+
         val reason = cause.message?.takeIf(String::isNotBlank) ?: "The download did not finish"
         _active.update { it + (id to item.copy(state = DesktopDownloadState.Failed(reason))) }
         DesktopTrackLog.log("download failed for '${item.song.title}' — $reason")
     }
 
-    /**
-     * The next track to fetch, or null when the queue is empty.
-     *
-     * Claims it as running under the same lock that removed it, so there is no instant where a
-     * track is in neither the queue nor the running slot and a [cancel] for it would quietly do
-     * nothing.
-     */
-    private fun takeNext(): DesktopDownloadItem? = synchronized(lock) {
-        val entry = pending.entries.firstOrNull() ?: return null
-        pending.remove(entry.key)
-        running[entry.key] = null
-        entry.value
+    private fun pauseVerificationForItemAndSiblingPending(
+        id: String,
+        item: DesktopDownloadItem,
+        pausedState: DesktopDownloadState.PausedVerification,
+    ) {
+        val targetSourceId = DesktopExtensionSource.sourceId(pausedState.extId)
+        val siblingIds = synchronized(lock) {
+            pending.entries
+                .filter { (_, queued) ->
+                    queued.preferredSourceId == targetSourceId ||
+                        (queued.preferredSourceId == null && targetSourceId !in queued.excludedSourceIds)
+                }
+                .map { it.key }
+                .onEach { key -> pending.remove(key) }
+        }
+        _active.update { current ->
+            val updated = current.toMutableMap()
+            updated[id] = item.copy(state = pausedState)
+            for (siblingId in siblingIds) {
+                current[siblingId]?.let { sibling ->
+                    updated[siblingId] = sibling.copy(state = pausedState)
+                }
+            }
+            updated
+        }
     }
 
-    /** Attaches the job fetching [videoId], unless it has been cancelled meanwhile. */
+    private inline fun takeNextOrReleaseWorker(onRelease: () -> Unit): DesktopDownloadItem? =
+        synchronized(lock) {
+            val entry = pending.entries.firstOrNull()
+            if (entry == null) {
+                workers--
+                onRelease()
+                return null
+            }
+            pending.remove(entry.key)
+            running[entry.key] = null
+            entry.value
+        }
+
     private fun onRunning(videoId: String, job: Job?) {
         val cancelled = synchronized(lock) {
             if (videoId !in running) return@synchronized true

@@ -9,8 +9,11 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.awt.Desktop
@@ -30,12 +33,20 @@ import java.util.concurrent.ConcurrentHashMap
  * `mornye://session-grant` callback via OS scheme relay, single-instance IPC, or manual paste.
  */
 internal object DesktopExtensionAuth {
+    internal data class VerificationPrompt(
+        val extId: String,
+        val extName: String,
+        val authUrl: String,
+    )
+
     private val lastPromptedMs = ConcurrentHashMap<String, Long>()
     private val authScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val inFlight = ConcurrentHashMap<String, Deferred<Result<DesktopExtensionGrantResult?>>>()
     private val pendingGrants = ConcurrentHashMap<String, CompletableDeferred<String>>()
     private val _completions = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val completions: SharedFlow<String> = _completions.asSharedFlow()
+    private val _activePrompt = MutableStateFlow<VerificationPrompt?>(null)
+    val activePrompt: StateFlow<VerificationPrompt?> = _activePrompt.asStateFlow()
     private const val PROMPT_COOLDOWN_MS = 30_000L
     internal const val MORNYE_CALLBACK_URL = "mornye://session-grant"
     private const val CALLBACK_DESKTOP_NAME = "bitchord-callback.desktop"
@@ -136,11 +147,20 @@ internal object DesktopExtensionAuth {
         return delivered
     }
 
+    fun cancelVerification(extId: String) {
+        pendingGrants.remove(extId)?.cancel()
+        inFlight.remove(extId)?.cancel()
+        if (_activePrompt.value?.extId.equals(extId, ignoreCase = true)) {
+            _activePrompt.value = null
+        }
+    }
+
     suspend fun verifyInBrowser(
         extId: String,
         extDir: File,
         explicitAuthUrl: String? = null,
         timeoutMs: Long = 180_000L,
+        extName: String = "",
         openUrl: ((String) -> Boolean)? = null,
     ): Result<DesktopExtensionGrantResult?> {
         val existing = inFlight[extId]?.takeIf { it.isActive }
@@ -170,6 +190,14 @@ internal object DesktopExtensionAuth {
                     if (!useCustomLauncher) {
                         writeActivePortFile(handle.port)
                         ensureLinuxSchemeRelay()
+                        val display = extName.takeIf(String::isNotBlank)
+                            ?: DesktopExtensionSource.installedExtension(extId)?.displayName?.takeIf(String::isNotBlank)
+                            ?: extId
+                        _activePrompt.value = VerificationPrompt(
+                            extId = extId,
+                            extName = display,
+                            authUrl = authUrl,
+                        )
                     }
                     try {
                         DesktopTrackLog.log("$extId: opening browser verification")
@@ -191,6 +219,9 @@ internal object DesktopExtensionAuth {
                         pendingGrants.remove(extId, handle.deferredGrant)
                         if (!useCustomLauncher) {
                             clearActivePortFileIfMatches(handle.port)
+                            if (_activePrompt.value?.extId.equals(extId, ignoreCase = true)) {
+                                _activePrompt.value = null
+                            }
                         }
                     }
                 }
