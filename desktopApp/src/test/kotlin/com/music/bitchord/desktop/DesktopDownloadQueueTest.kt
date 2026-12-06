@@ -109,4 +109,192 @@ class DesktopDownloadQueueTest {
             dir.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun `verified removes deleted disk files from downloads list and watcher covers downloads folder`() {
+        val dir = java.nio.file.Files.createTempDirectory("bitchord-sync-test")
+        try {
+            val presentFile = dir.resolve("Artist - Present.flac")
+            val deletedFile = dir.resolve("Artist - Deleted.flac")
+            java.nio.file.Files.write(presentFile, ByteArray(16) { 1 })
+            java.nio.file.Files.write(deletedFile, ByteArray(16) { 2 })
+
+            val presentSong = Song(
+                videoId = "s-present",
+                title = "Present",
+                artist = "Artist",
+                thumbnailUrl = "",
+                localPath = presentFile.toString(),
+                localUri = presentFile.toUri().toString(),
+            )
+            val deletedSong = Song(
+                videoId = "s-deleted",
+                title = "Deleted",
+                artist = "Artist",
+                thumbnailUrl = "",
+                localPath = deletedFile.toString(),
+                localUri = deletedFile.toUri().toString(),
+            )
+
+            assertEquals(2, DesktopDownloadManager.verified(listOf(presentSong, deletedSong)).size)
+
+            java.nio.file.Files.deleteIfExists(deletedFile)
+            val synced = DesktopDownloadManager.verified(listOf(presentSong, deletedSong))
+            assertEquals(listOf("s-present"), synced.map(Song::videoId))
+
+            val downloadRoot = DesktopDownloadManager.downloadDirectory().toAbsolutePath().normalize()
+            assertTrue(DesktopLocalMusicWatcher.watchedDirectories().contains(downloadRoot))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `verification required pauses bulk items then auto-resumes and switches provider on post-verify failure`() =
+        kotlinx.coroutines.runBlocking {
+            val original = DesktopDownloadQueue.downloadExecutor
+            val calls = java.util.concurrent.CopyOnWriteArrayList<DesktopDownloadItem>()
+            val stage = java.util.concurrent.atomic.AtomicInteger(0)
+            try {
+                DesktopDownloadQueue.cancelAll()
+                DesktopDownloadQueue.downloadExecutor = { item, _ ->
+                    calls += item
+                    when {
+                        stage.get() == 0 -> Result.failure(
+                            DesktopVerificationRequiredException(
+                                extId = "qobuz-web",
+                                extName = "Qobuz",
+                                authUrl = "https://example.com/verify",
+                                message = "Qobuz verification required",
+                            ),
+                        )
+                        stage.get() == 1 && item.preferredSourceId == "ext:qobuz-web" ->
+                            Result.failure(IllegalStateException("Qobuz server temporarily unavailable"))
+                        else -> Result.success(item.song.copy(localPath = "/tmp/ok.flac"))
+                    }
+                }
+
+                val track = Song(videoId = "q-verify-1", title = "Bittersuite", artist = "Billie Eilish", thumbnailUrl = "")
+                DesktopDownloadQueue.enqueue(
+                    song = track,
+                    quality = "LOSSLESS",
+                    preferredSourceId = "ext:qobuz-web",
+                )
+
+                waitUntil {
+                    DesktopDownloadQueue.active.value["q-verify-1"]?.state is DesktopDownloadState.PausedVerification
+                }
+                val paused = DesktopDownloadQueue.active.value["q-verify-1"]?.state as DesktopDownloadState.PausedVerification
+                assertEquals("qobuz-web", paused.extId)
+
+                // User finishes browser verification; post-verify call fails on qobuz-web -> queue automatically switches provider and succeeds.
+                stage.set(1)
+                DesktopDownloadQueue.resumePausedForExtension("qobuz-web")
+
+                waitUntil {
+                    DesktopDownloadQueue.active.value["q-verify-1"] == null && calls.size >= 3
+                }
+                val lastAttempt = calls.last()
+                assertEquals(null, lastAttempt.preferredSourceId)
+                assertTrue("ext:qobuz-web" in lastAttempt.excludedSourceIds)
+            } finally {
+                DesktopDownloadQueue.cancelAll()
+                DesktopDownloadQueue.downloadExecutor = original
+            }
+        }
+
+    @Test
+    fun `strict quality unavailability pauses for user confirmation and continues when confirmed`() =
+        kotlinx.coroutines.runBlocking {
+            val original = DesktopDownloadQueue.downloadExecutor
+            try {
+                DesktopDownloadQueue.cancelAll()
+                DesktopDownloadQueue.downloadExecutor = { item, _ ->
+                    if (item.allowQualitySwitchOverride == true) {
+                        Result.success(item.song.copy(localPath = "/tmp/fallback.m4a"))
+                    } else {
+                        Result.failure(
+                            DesktopStrictQualityUnavailableException(
+                                requestedQuality = "HI_RES_LOSSLESS",
+                                message = "HI_RES_LOSSLESS unavailable",
+                            ),
+                        )
+                    }
+                }
+
+                val track = Song(videoId = "q-strict-1", title = "Wildflower", artist = "Billie Eilish", thumbnailUrl = "")
+                DesktopDownloadQueue.enqueue(song = track, quality = "HI_RES_LOSSLESS")
+
+                waitUntil {
+                    DesktopDownloadQueue.active.value["q-strict-1"]?.state is DesktopDownloadState.AwaitingQualityConfirmation
+                }
+                val awaiting = DesktopDownloadQueue.active.value["q-strict-1"]?.state
+                    as DesktopDownloadState.AwaitingQualityConfirmation
+                assertEquals("HI_RES_LOSSLESS", awaiting.requestedQuality)
+
+                DesktopDownloadQueue.confirmQualitySwitch("q-strict-1")
+                waitUntil {
+                    DesktopDownloadQueue.active.value["q-strict-1"] == null
+                }
+            } finally {
+                DesktopDownloadQueue.cancelAll()
+                DesktopDownloadQueue.downloadExecutor = original
+            }
+        }
+
+    @Test
+    fun `batch verification failure pauses queued siblings and switchProvider enables override`() =
+        kotlinx.coroutines.runBlocking {
+            val original = DesktopDownloadQueue.downloadExecutor
+            try {
+                DesktopDownloadQueue.cancelAll()
+                val calls = java.util.concurrent.CopyOnWriteArrayList<DesktopDownloadItem>()
+                val allowSwitch = java.util.concurrent.atomic.AtomicBoolean(false)
+                DesktopDownloadQueue.downloadExecutor = { item, _ ->
+                    calls += item
+                    if (allowSwitch.get() && item.allowProviderSwitchOverride == true && "ext:qobuz-web" in item.excludedSourceIds) {
+                        Result.success(item.song.copy(localPath = "/tmp/switched.flac"))
+                    } else {
+                        kotlinx.coroutines.delay(50L)
+                        Result.failure(
+                            DesktopVerificationRequiredException(
+                                extId = "qobuz-web",
+                                extName = "Qobuz",
+                                authUrl = "",
+                                message = "Qobuz verification required",
+                            ),
+                        )
+                    }
+                }
+
+                val batch = (1..8).map { idx ->
+                    Song(videoId = "batch-$idx", title = "Track $idx", artist = "Artist", thumbnailUrl = "")
+                }
+                DesktopDownloadQueue.enqueueAll(batch)
+
+                waitUntil {
+                    DesktopDownloadQueue.active.value.size == 8 &&
+                        DesktopDownloadQueue.active.value.values.all { it.state is DesktopDownloadState.PausedVerification }
+                }
+                assertTrue(calls.size <= 4, "Expected sibling pending batch items to pause without spawning all 8, got ${calls.size}")
+
+                allowSwitch.set(true)
+                DesktopDownloadQueue.switchAllPausedForExtension("qobuz-web")
+                waitUntil {
+                    DesktopDownloadQueue.active.value.isEmpty()
+                }
+            } finally {
+                DesktopDownloadQueue.cancelAll()
+                DesktopDownloadQueue.downloadExecutor = original
+            }
+        }
+
+    private suspend fun waitUntil(timeoutMs: Long = 5_000L, predicate: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (predicate()) return
+            kotlinx.coroutines.delay(25L)
+        }
+        assertTrue(predicate(), "Condition did not become true within ${timeoutMs}ms")
+    }
 }
