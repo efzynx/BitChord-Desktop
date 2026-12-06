@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
@@ -100,6 +101,7 @@ internal data class DesktopSongActions(
     val onSleepTimer: (Int?) -> Unit,
     val onSleepAfterTrack: () -> Unit,
     val onShare: (Song) -> Unit,
+    val onOpenDetails: (Song) -> Unit = {},
 )
 
 /**
@@ -252,6 +254,7 @@ internal fun DesktopSongMenuFor(
         onSleepTimer = { actions.onSleepTimer(it); close() },
         onSleepAfterTrack = { actions.onSleepAfterTrack(); close() },
         onShare = { actions.onShare(song); close() },
+        onOpenDetails = { actions.onOpenDetails(song); close() },
         onMore = onMore,
         onOpenLyrics = onOpenLyrics?.let { { it(); close() } },
         onOpenQueue = onOpenQueue?.let { { it(); close() } },
@@ -308,6 +311,7 @@ internal fun DesktopSongMenu(
     onSleepTimer: (Int?) -> Unit,
     onSleepAfterTrack: () -> Unit,
     onShare: () -> Unit,
+    onOpenDetails: (() -> Unit)? = null,
     /** Opens the player's own overflow; null on a menu raised from a list. */
     onMore: (() -> Unit)? = null,
     onOpenLyrics: (() -> Unit)? = null,
@@ -489,6 +493,13 @@ internal fun DesktopSongMenu(
                 icon = Icons.Rounded.GraphicEq,
                 label = DesktopStrings["d_spectrum_menu_inspect", "Inspect audio spectrum"],
                 onClick = onInspectSpectrum,
+            )
+        }
+        onOpenDetails?.let { openDetails ->
+            DesktopMenuRow(
+                icon = Icons.Rounded.Info,
+                label = DesktopStrings["d_song_details", "Song details"],
+                onClick = openDetails,
             )
         }
         // What the player's content column shows, and the ways of reading the
