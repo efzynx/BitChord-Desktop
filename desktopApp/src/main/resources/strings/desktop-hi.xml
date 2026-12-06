@@ -765,4 +765,14 @@
     <string name="d_meta_lyrics_source">स्रोत: %1$s</string>
     <string name="d_meta_loading">पूर्ण मेटाडेटा लोड हो रहा है…</string>
     <string name="d_embedded_lyrics">एम्बेडेड टैग</string>
+    <string name="d_discord_desktop_app">Discord डेस्कटॉप ऐप</string>
+    <string name="d_discord_signing_in">Discord में साइन इन हो रहा है…</string>
+    <string name="d_discord_connected_local_and_account">लोकल क्लाइंट सक्रिय · @%1$s</string>
+    <string name="d_discord_local_subtitle">इस कंप्यूटर पर Discord ऐप के माध्यम से साझा किया जा रहा है</string>
+    <string name="d_discord_signing_in_subtitle">Discord विंडो में साइन इन पूरा करें। रद्द करने के लिए क्लिक करें</string>
+    <string name="d_discord_sign_in_subtitle">Discord से साइन इन करने या Discord डेस्कटॉप ऐप चलाने के लिए क्लिक करें</string>
+    <string name="d_connect">कनेक्ट करें</string>
+    <string name="d_discord_sharing_as">@%1$s के रूप में साझा किया जा रहा है</string>
+    <string name="d_discord_buttons_footer">{song_name}, {artist_name} और {album_name} ट्रैक से बदल जाते हैं। पहला बटन उपलब्ध होने पर ट्रैक लिंक खोलता है और दूसरा यह प्रोजेक्ट खोलता है।</string>
+    <string name="d_discord_sign_in_failed">Discord साइन इन पूरा नहीं हो सका।</string>
 </resources>

@@ -765,4 +765,14 @@
     <string name="d_meta_lyrics_source">Sumber: %1$s</string>
     <string name="d_meta_loading">Memuat metadata lengkap…</string>
     <string name="d_embedded_lyrics">Tag tertanam</string>
+    <string name="d_discord_desktop_app">Aplikasi Desktop Discord</string>
+    <string name="d_discord_signing_in">Masuk ke Discord…</string>
+    <string name="d_discord_connected_local_and_account">Klien lokal aktif · @%1$s</string>
+    <string name="d_discord_local_subtitle">Berbagi melalui aplikasi Discord di komputer ini</string>
+    <string name="d_discord_signing_in_subtitle">Selesaikan proses masuk di jendela Discord. Klik untuk batal</string>
+    <string name="d_discord_sign_in_subtitle">Klik untuk masuk melalui Discord atau buka aplikasi desktop Discord</string>
+    <string name="d_connect">Hubungkan</string>
+    <string name="d_discord_sharing_as">Berbagi sebagai @%1$s</string>
+    <string name="d_discord_buttons_footer">{song_name}, {artist_name} dan {album_name} diganti dengan data lagu. Tombol pertama membuka tautan lagu jika tersedia dan tombol kedua membuka proyek ini.</string>
+    <string name="d_discord_sign_in_failed">Gagal menyelesaikan proses masuk Discord.</string>
 </resources>
