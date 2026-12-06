@@ -230,6 +230,22 @@ pub extern "C" fn bitchord_ext_js_home_feed(
     })
 }
 
+/// Fetch track detail via `getTrack(trackId)` from an installed extension.
+#[unsafe(no_mangle)]
+pub extern "C" fn bitchord_ext_js_get_track(
+    ext_dir_ptr: *const c_char,
+    settings_json_ptr: *const c_char,
+    track_id_ptr: *const c_char,
+) -> *mut c_char {
+    guarded(|| {
+        let ext_dir = read_c_str(ext_dir_ptr, "ext_dir")?;
+        let settings_json = read_opt_c_str(settings_json_ptr)?.unwrap_or_else(|| "{}".into());
+        let track_id = read_c_str(track_id_ptr, "track_id")?;
+        js_runtime::get_track(Path::new(&ext_dir), &settings_json, &track_id)
+            .map_err(|e| e.to_string())
+    })
+}
+
 /// Fetch album detail via `getAlbum(albumId)` from an installed extension.
 #[unsafe(no_mangle)]
 pub extern "C" fn bitchord_ext_js_get_album(
@@ -516,6 +532,15 @@ pub extern "C" fn bitchord_ext_write_audio_tags(
         let payload: metadata_tagger::AudioTagPayload =
             serde_json::from_str(&raw_payload).map_err(|e| format!("invalid tag payload JSON: {e}"))?;
         metadata_tagger::write_audio_tags(Path::new(&file_path), &payload)
+    })
+}
+
+/// Read rich metadata tags, audio container properties, and cover dimensions from an audio file.
+#[unsafe(no_mangle)]
+pub extern "C" fn bitchord_ext_read_audio_tags(file_path_ptr: *const c_char) -> *mut c_char {
+    guarded(|| {
+        let file_path = read_c_str(file_path_ptr, "file_path")?;
+        metadata_tagger::read_audio_tags(Path::new(&file_path))
     })
 }
 
