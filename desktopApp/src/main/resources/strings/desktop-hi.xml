@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="d_a_slim_bar_above_the_toolbar">टूलबार के ऊपर एक पतली पट्टी, जिसमें विंडो के अपने बटन होते हैं। बंद होने पर विंडो में कोई शीर्षक पट्टी नहीं होती।</string>
     <string name="d_about_artist">कलाकार के बारे में</string>
@@ -144,8 +143,6 @@
     <string name="d_copy_cookie_step_4">4. "Headers" के तहत "cookie:" खोजें, राइट-क्लिक करें और "Copy value" चुनें।</string>
     <string name="d_copy_cookie_step_5">5. नीचे कुकी हेडर पेस्ट करें और साइन इन पर क्लिक करें।</string>
     <string name="d_maximize_player">प्लेयर बड़ा करें</string>
-
-    <!-- Additional Desktop Strings -->
     <string name="d_tunnel_title">Cloudflare Quick Tunnel</string>
     <string name="d_tunnel_online">ऑनलाइन</string>
     <string name="d_tunnel_starting">शुरू हो रहा है…</string>
@@ -219,7 +216,6 @@
     <string name="d_refresh">रिफ्रेश करें</string>
     <string name="d_auto_download_liked_title">पसंद किए गए गानों को स्वचालित रूप से डाउनलोड करें</string>
     <string name="d_auto_download_liked_desc">पसंद किए गए गानों में जोड़े जाने पर गानों को स्वचालित रूप से डाउनलोड करें</string>
-
     <string name="d_automix_art_transition">कवर आर्ट ट्रांज़िशन</string>
     <string name="d_automix_art_transition_desc">AutoMix के दौरान गानों के बीच कवर आर्ट को सहजता से मिश्रित करता है</string>
     <string name="d_automix_mini_art_transition">मिनी-प्लेयर आर्ट ट्रांज़िशन</string>
@@ -228,7 +224,6 @@
     <string name="d_show_best_part_desc">आर्टवर्क पर एक बटन जो गाने के सबसे अधिक सुने गए हिस्से पर जाता है</string>
     <string name="d_show_total_duration_title">कुल अवधि दिखाएं</string>
     <string name="d_show_total_duration_desc">शेष समय के बजाय गाने की पूरी अवधि दिखाता है</string>
-
     <string name="d_delete_local_playlist_desc">“%1$s” इस कंप्यूटर से स्थायी रूप से हटा दी जाएगी। इसके गाने नहीं हटाए जाएंगे।</string>
     <string name="d_delete_account_playlist_desc">“%1$s” आपके YouTube Music खाते से सभी उपकरणों पर हटा दी जाएगी। इसके गाने नहीं हटाए जाएंगे।</string>
     <string name="d_playlist_deleted">प्लेलिस्ट “%1$s” हटा दी गई</string>
@@ -692,4 +687,43 @@
     <string name="d_download_choose_source">प्लेटफ़ॉर्म और फ़ॉर्मेट चुनें</string>
     <string name="d_download_scanning_sources">उपलब्ध प्लेटफ़ॉर्म जाँचे जा रहे हैं…</string>
     <string name="d_download_no_other_sources">इस ट्रैक के लिए कोई मेल खाने वाला प्लेटफ़ॉर्म उपलब्ध नहीं है</string>
+    <string name="d_sources_and_extensions">स्रोत और एक्सटेंशन</string>
+    <string name="d_downloads_section_footer">ऑफलाइन सुनने के लिए डाउनलोड आपके BitChord संगीत फ़ोल्डर में सहेजे जाते हैं। ऑटो-स्विच प्रदाता BitChord को बिना पूछे स्रोत बदलने या बैच डाउनलोड शुरू करने देता है।</string>
+    <string name="d_download_quality_desc">ऑटो पहले Lossless आज़माता है और ज़रूरत पड़ने पर अपने आप कम गुणवत्ता चुनता है। अन्य विकल्प चुनी गई गुणवत्ता पर सख्त रहते हैं।</string>
+    <string name="d_download_auto_switch_title">डाउनलोड प्रदाता ऑटो-स्विच करें</string>
+    <string name="d_download_auto_switch_desc">किसी प्रदाता के विफल होने या ट्रैक न मिलने पर अपने आप अन्य इंस्टॉल किए गए एक्सटेंशन या स्रोतों पर स्विच करें। सभी डाउनलोड करें से पहले एक प्रदाता चुनने के लिए बंद करें।</string>
+    <string name="d_download_quality_choice_footer">ऑटो डिफ़ॉल्ट रूप से Lossless डाउनलोड करता है और तभी नीचे आता है जब Lossless कहीं उपलब्ध न हो। निश्चित स्तर गुणवत्ता घटाने से पहले पूछते हैं।</string>
+    <string name="d_add_extension_repo_desc">संगत प्रदाता पैकेज ब्राउज़ और इंस्टॉल करने के लिए registry.json URL जोड़ें</string>
+    <string name="d_install_local_sflx_desc">अपने कंप्यूटर से स्थानीय .sflx या .spotiflac-ext पैकेज फ़ाइल लोड करें</string>
+    <string name="d_extensions_mornye_credit_title">Mornye द्वारा एक्सटेंशन इकोसिस्टम</string>
+    <string name="d_extensions_mornye_credit_desc">एक्सटेंशन रनटाइम और प्रदाता पैकेज zarzet के Mornye से अनुकूलित हैं। Ko-fi पर Mornye के मेंटेनर का समर्थन करें।</string>
+    <string name="d_support_on_kofi">Ko-fi पर समर्थन करें</string>
+    <string name="d_download_session_expired_title">%1$s सत्यापन आवश्यक (%2$d प्रतीक्षारत)</string>
+    <string name="d_download_session_expired_desc">डाउनलोड के दौरान आपका सत्र समाप्त हो गया। स्वचालित रूप से फिर शुरू करने के लिए सत्यापित करें, या अन्य प्रदाता चुनें।</string>
+    <string name="d_switch_provider">प्रदाता बदलें</string>
+    <string name="d_download_quality_confirm_title">%2$s के लिए %1$s उपलब्ध नहीं है</string>
+    <string name="d_download_quality_confirm_desc">ऑटो-स्विच बंद है। अन्य उपलब्ध गुणवत्ता या प्रदाता के साथ जारी रखें, या डाउनलोड रोकें।</string>
+    <string name="d_continue_other_quality">फिर भी जारी रखें</string>
+    <string name="d_continue_other_quality_all">सभी जारी रखें (%2$d)</string>
+    <string name="d_stop_download">रोकें</string>
+    <string name="d_quality_auto">ऑटो</string>
+    <string name="d_quality_auto_detail">डिफ़ॉल्ट रूप से Lossless; उपलब्ध न होने पर अपने आप कम होता है</string>
+    <string name="d_verify_session_pending">सत्यापन की प्रतीक्षा में</string>
+    <string name="d_download_all_choose_provider">सभी डाउनलोड करें के लिए प्रदाता चुनें</string>
+    <string name="d_download_all_choose_provider_desc">%1$d ट्रैक · ऑटो-स्विच प्रदाता बंद है। इस बैच के लिए एक प्रदाता चुनें या पहले उसका सत्र सत्यापित करें।</string>
+    <string name="d_download_all_quality_note">लक्ष्य गुणवत्ता: %1$s</string>
+    <string name="d_show">दिखाएँ</string>
+    <string name="d_hide">छिपाएँ</string>
+    <string name="d_ext_beta_badge">बीटा</string>
+    <string name="d_not_supported_in_desktop">BitChord Desktop में समर्थित नहीं है</string>
+    <string name="d_apple_alac_supporter_warning">चेतावनी: Apple Music ALAC Lossless केवल एक्सटेंशन समर्थकों के लिए है और BitChord Desktop में समर्थित नहीं है।</string>
+    <string name="d_ext_lyrics_detail">%1$s एक्सटेंशन के माध्यम से सिंक किए गए बोल</string>
+    <string name="d_installed_extensions">इंस्टॉल किए गए एक्सटेंशन</string>
+    <string name="d_no_extensions_installed">अभी तक कोई एक्सटेंशन इंस्टॉल नहीं है</string>
+    <string name="d_no_extensions_installed_desc">एक्सटेंशन इंस्टॉल करने के लिए नीचे रिपॉज़िटरी लिंक जोड़कर खोलें, या लोकल .sflx फ़ाइल लोड करें</string>
+    <string name="d_extension_sources_section">रिपॉज़िटरी और लोकल फ़ाइलें</string>
+    <string name="d_extensions_about_section">परिचय</string>
+    <string name="d_verify_ext_popup_title">%1$s सत्यापित करें</string>
+    <string name="d_verify_ext_popup_desc">ब्राउज़र सत्यापन अपने आप खुल गया है। यदि यह स्वतः BitChord पर वापस न लौटे, तो Mornye लिंक या ग्रांट कोड कॉपी कर नीचे चिपकाएँ।</string>
+    <string name="d_open_browser_again">ब्राउज़र खोलें</string>
 </resources>

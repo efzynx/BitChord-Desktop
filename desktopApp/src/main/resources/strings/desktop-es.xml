@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="d_a_slim_bar_above_the_toolbar">Una barra estrecha sobre la barra de herramientas con los botones de la ventana. Desactivada, la ventana no tiene ninguna barra de título.</string>
     <string name="d_about_artist">Sobre el artista</string>
@@ -141,11 +140,9 @@
     <string name="d_copy_cookie_step_1">1. Abre music.youtube.com en tu navegador e inicia sesión.</string>
     <string name="d_copy_cookie_step_2">2. Presiona F12 (Herramientas para desarrolladores) y selecciona la pestaña "Red".</string>
     <string name="d_copy_cookie_step_3">3. Recarga la página (F5) y haz clic en cualquier petición (ej. "browse").</string>
-    <string name="d_copy_cookie_step_4">4. En "Encabezados" > "Encabezados de solicitud", busca "cookie:", clic derecho y "Copiar valor".</string>
+    <string name="d_copy_cookie_step_4">4. En "Encabezados" &gt; "Encabezados de solicitud", busca "cookie:", clic derecho y "Copiar valor".</string>
     <string name="d_copy_cookie_step_5">5. Pega el encabezado cookie abajo y haz clic en Iniciar sesión.</string>
     <string name="d_maximize_player">Maximizar reproductor</string>
-
-    <!-- Additional Desktop Strings -->
     <string name="d_tunnel_title">Cloudflare Quick Tunnel</string>
     <string name="d_tunnel_online">En línea</string>
     <string name="d_tunnel_starting">Iniciando…</string>
@@ -219,7 +216,6 @@
     <string name="d_refresh">Actualizar</string>
     <string name="d_auto_download_liked_title">Descargar automáticamente canciones que te gustan</string>
     <string name="d_auto_download_liked_desc">Descarga canciones automáticamente cuando se agregan a tus canciones que te gustan</string>
-
     <string name="d_automix_art_transition">Transición de portada</string>
     <string name="d_automix_art_transition_desc">Combina suavemente las portadas entre pistas durante AutoMix</string>
     <string name="d_automix_mini_art_transition">Transición de portada en mini-reproductor</string>
@@ -228,7 +224,6 @@
     <string name="d_show_best_part_desc">Un botón en la portada que salta a la parte más reproducida de la canción</string>
     <string name="d_show_total_duration_title">Mostrar duración total</string>
     <string name="d_show_total_duration_desc">Muestra la duración completa de la canción en lugar del tiempo restante</string>
-
     <string name="d_delete_local_playlist_desc">“%1$s” se eliminará permanentemente de este equipo. Las canciones que contiene no se eliminarán.</string>
     <string name="d_delete_account_playlist_desc">“%1$s” se eliminará de tu cuenta de YouTube Music en todos los dispositivos. Las canciones que contiene no se eliminarán.</string>
     <string name="d_playlist_deleted">Playlist “%1$s” eliminada</string>
@@ -692,4 +687,43 @@
     <string name="d_download_choose_source">Elegir plataforma y formato</string>
     <string name="d_download_scanning_sources">Buscando plataformas disponibles…</string>
     <string name="d_download_no_other_sources">No hay plataformas compatibles disponibles para esta pista</string>
+    <string name="d_sources_and_extensions">Fuentes y extensiones</string>
+    <string name="d_downloads_section_footer">Las descargas se guardan en tu carpeta de música de BitChord para escuchar sin conexión. El cambio automático de proveedor permite cambiar de fuente o iniciar descargas por lotes sin preguntar antes.</string>
+    <string name="d_download_quality_desc">Automático intenta Lossless primero y baja de nivel si hace falta. Las demás opciones mantienen estrictamente esa calidad.</string>
+    <string name="d_download_auto_switch_title">Cambiar proveedor de descarga automáticamente</string>
+    <string name="d_download_auto_switch_desc">Cambia automáticamente a otras extensiones o fuentes instaladas si un proveedor falla o no tiene la pista. Desactívalo para elegir un proveedor antes de Descargar todo.</string>
+    <string name="d_download_quality_choice_footer">Automático descarga Lossless por defecto y solo baja si no está disponible en ningún proveedor. Los niveles fijos preguntan antes de bajar la calidad.</string>
+    <string name="d_add_extension_repo_desc">Agrega una URL de registry.json para explorar e instalar paquetes compatibles</string>
+    <string name="d_install_local_sflx_desc">Carga un archivo de paquete .sflx o .spotiflac-ext local desde tu equipo</string>
+    <string name="d_extensions_mornye_credit_title">Ecosistema de extensiones por Mornye</string>
+    <string name="d_extensions_mornye_credit_desc">Entorno de extensiones y proveedores adaptados de Mornye por zarzet. Apoya al mantenedor de Mornye en Ko-fi.</string>
+    <string name="d_support_on_kofi">Apoyar en Ko-fi</string>
+    <string name="d_download_session_expired_title">Verificación de %1$s requerida (%2$d en espera)</string>
+    <string name="d_download_session_expired_desc">Tu sesión caducó durante la descarga. Verifica para reanudar automáticamente o cambia a otro proveedor.</string>
+    <string name="d_switch_provider">Cambiar proveedor</string>
+    <string name="d_download_quality_confirm_title">%1$s no disponible para %2$s</string>
+    <string name="d_download_quality_confirm_desc">El cambio automático está desactivado. Continúa descargando con otra calidad o proveedor disponible, o detén la descarga.</string>
+    <string name="d_continue_other_quality">Continuar de todos modos</string>
+    <string name="d_continue_other_quality_all">Continuar todos (%2$d)</string>
+    <string name="d_stop_download">Detener</string>
+    <string name="d_quality_auto">Automático</string>
+    <string name="d_quality_auto_detail">Lossless por defecto; baja automáticamente si no está disponible</string>
+    <string name="d_verify_session_pending">Esperando verificación</string>
+    <string name="d_download_all_choose_provider">Elegir proveedor para Descargar todo</string>
+    <string name="d_download_all_choose_provider_desc">%1$d pista(s) · El cambio automático de proveedor está desactivado. Elige un proveedor o verifica primero su sesión.</string>
+    <string name="d_download_all_quality_note">Calidad objetivo: %1$s</string>
+    <string name="d_show">Mostrar</string>
+    <string name="d_hide">Ocultar</string>
+    <string name="d_ext_beta_badge">BETA</string>
+    <string name="d_not_supported_in_desktop">No compatible en BitChord Desktop</string>
+    <string name="d_apple_alac_supporter_warning">Advertencia: Apple Music ALAC Lossless es solo para colaboradores de la extensión y no es compatible con BitChord Desktop.</string>
+    <string name="d_ext_lyrics_detail">Letras sincronizadas mediante la extensión %1$s</string>
+    <string name="d_installed_extensions">Extensiones instaladas</string>
+    <string name="d_no_extensions_installed">Aún no hay extensiones instaladas</string>
+    <string name="d_no_extensions_installed_desc">Añade un enlace de repositorio abajo y ábrelo para instalar extensiones, o carga un archivo .sflx local</string>
+    <string name="d_extension_sources_section">Repositorios y archivos locales</string>
+    <string name="d_extensions_about_section">Acerca de</string>
+    <string name="d_verify_ext_popup_title">Verificar %1$s</string>
+    <string name="d_verify_ext_popup_desc">La verificación en el navegador se abrió automáticamente. Si no vuelve a BitChord por sí sola, copia el enlace o código grant de Mornye y pégalo abajo.</string>
+    <string name="d_open_browser_again">Abrir navegador</string>
 </resources>
