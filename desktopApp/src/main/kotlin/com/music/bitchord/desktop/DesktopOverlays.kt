@@ -98,6 +98,7 @@ internal enum class DesktopSettingsPage {
     LYRICS_SOURCES,
     TRANSLATION_LANGUAGE,
     SPOTIFY_CANVAS,
+    DISCORD,
     INTEGRATIONS,
     LICENSES,
     UPDATES,

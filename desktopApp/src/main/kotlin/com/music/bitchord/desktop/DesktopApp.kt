@@ -631,6 +631,8 @@ fun BitChordDesktopApp() {
     // sign-in window.
     var spotifySignInJob by remember { mutableStateOf<Job?>(null) }
     var spotifySignInError by remember { mutableStateOf<String?>(null) }
+    var discordSignInJob by remember { mutableStateOf<Job?>(null) }
+    var discordSignInError by remember { mutableStateOf<String?>(null) }
     var showNerdStats by remember { mutableStateOf(persistence.boolean("show_nerd_stats", false)) }
     var syncedLyrics by remember {
         mutableStateOf(persistence.boolean(DesktopLyricsClient.KEY_SYNCED_LYRICS, true))
@@ -844,6 +846,37 @@ fun BitChordDesktopApp() {
                 spotifySignInError = failure.message ?: "Could not complete the Spotify sign-in."
             } finally {
                 spotifySignInJob = null
+            }
+        }
+    }
+
+    /** Opens the Discord sign-in window to capture a user token, or closes the one already open. */
+    fun signInToDiscord() {
+        discordSignInJob?.let {
+            it.cancel()
+            return
+        }
+        discordSignInError = null
+        discordSignInJob = scope.launch {
+            try {
+                val capturedToken = DesktopWebSignIn.captureDiscord()
+                DesktopDiscordRpc.signIn(capturedToken)
+                    .onFailure {
+                        discordSignInError = DesktopStrings[
+                            "discord_token_rejected",
+                            "Discord rejected that token.",
+                        ]
+                    }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                DesktopTrackLog.log("sign-in: Discord failed: ${failure.message}")
+                discordSignInError = failure.message ?: DesktopStrings[
+                    "d_discord_sign_in_failed",
+                    "Could not complete the Discord sign-in.",
+                ]
+            } finally {
+                discordSignInJob = null
             }
         }
     }
@@ -2117,9 +2150,44 @@ fun BitChordDesktopApp() {
             )
         } ?: current
     }
-    // Keyed on the same things, plus the rate: Discord counts the bar down on
-    // its own clock, so only a change to what it was told is worth another push.
-    LaunchedEffect(playback.song?.videoId, playback.isPlaying, playback.durationMs, playbackSpeed, playback.streamFormat) {
+    val discordEnabled by DesktopDiscordRpc.enabled.collectAsState()
+    val discordLocal by DesktopDiscordRpc.localClient.collectAsState()
+    val discordToken by DesktopDiscordRpc.token.collectAsState()
+    val discordUseDetails by DesktopDiscordSettings.useDetails.collectAsState()
+    val discordStatus by DesktopDiscordSettings.status.collectAsState()
+    val discordActivityType by DesktopDiscordSettings.activityType.collectAsState()
+    val discordActivityName by DesktopDiscordSettings.activityName.collectAsState()
+    val discordButton1Text by DesktopDiscordSettings.button1Text.collectAsState()
+    val discordButton1Visible by DesktopDiscordSettings.button1Visible.collectAsState()
+    val discordButton2Text by DesktopDiscordSettings.button2Text.collectAsState()
+    val discordButton2Visible by DesktopDiscordSettings.button2Visible.collectAsState()
+    val discordShowQuality by DesktopDiscordSettings.showAudioQuality.collectAsState()
+    LaunchedEffect(Unit) {
+        DesktopDiscordRpc.refreshLocalClient()
+        DesktopDiscordRpc.refreshAccountInfo()
+    }
+    // Keyed on playback, connection state, and all customization toggles so Discord
+    // updates immediately whenever the track, rate, or any Rich Presence option changes.
+    LaunchedEffect(
+        playback.song?.videoId,
+        playback.isPlaying,
+        playback.durationMs,
+        playbackSpeed,
+        playback.streamFormat,
+        playback.streamSourceId,
+        discordEnabled,
+        discordLocal,
+        discordToken,
+        discordUseDetails,
+        discordStatus,
+        discordActivityType,
+        discordActivityName,
+        discordButton1Text,
+        discordButton1Visible,
+        discordButton2Text,
+        discordButton2Visible,
+        discordShowQuality,
+    ) {
         DesktopDiscordRpc.onPlaybackStateChanged(playbackEngine.state.value, playbackSpeed)
     }
     // The account's own history on YouTube Music, which is what the home feed is built out of.
@@ -5254,8 +5322,23 @@ fun BitChordDesktopApp() {
                                     onDismiss = ::goBack,
                                     onSaved = { spotifyCanvasCookie = it },
                                 )
-                                DesktopSettingsPage.INTEGRATIONS -> DesktopIntegrationsDialog(
+                                DesktopSettingsPage.DISCORD -> DesktopDiscordPage(
                                     song = playback.song,
+                                    positionMs = playerPosition.positionMs,
+                                    durationMs = playback.durationMs,
+                                    playerPosition = playerPosition,
+                                    isPlaying = playback.isPlaying,
+                                    playbackSpeed = playbackSpeed,
+                                    discord = DesktopDiscordConnection(
+                                        canSignIn = DesktopWebSignIn.available,
+                                        signingIn = discordSignInJob != null,
+                                        error = discordSignInError,
+                                        onSignIn = ::signInToDiscord,
+                                        onEnterToken = { overlays.discordToken = true },
+                                    ),
+                                    onDismiss = ::goBack,
+                                )
+                                DesktopSettingsPage.INTEGRATIONS -> DesktopIntegrationsDialog(
                                     spotify = DesktopSpotifyConnection(
                                         connected = spotifyCanvasCookie.isNotBlank(),
                                         canSignIn = DesktopWebSignIn.available,
@@ -5268,9 +5351,9 @@ fun BitChordDesktopApp() {
                                             spotifyCanvasCookie = ""
                                         },
                                     ),
+                                    onOpenDiscord = { overlays.settingsPage = DesktopSettingsPage.DISCORD },
                                     onOpenLastfm = { overlays.lastfmLogin = true },
                                     onOpenListenBrainz = { overlays.listenBrainzToken = true },
-                                    onOpenDiscordToken = { overlays.discordToken = true },
                                     onDismiss = ::goBack,
                                 )
                                 DesktopSettingsPage.LICENSES -> DesktopLicensesPage(onDismiss = ::goBack)
