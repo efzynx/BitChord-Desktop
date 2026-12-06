@@ -31,7 +31,7 @@ When interacting with the repository maintainer (`efzyn`):
 ## 3. Git & Asset Management Rules
 
 ### 3.1. Zero Binary Bloat in Code Branches (The `assets` Branch Rule)
-* **NEVER commit binary media files** (screenshots, mockup PNGs, promotional banners, app icons, badges) directly into the `main` branch or feature branches (`feat/*`, `fix/*`).
+* **NEVER commit binary media files** (screenshots, mockup PNGs, promotional banners, app icons, badges) directly into `main`, version branches, `beta`, `rc`, or topic branches (`feat/*`, `fix/*`, `perf/*`).
 * All media assets must be stored exclusively on the dedicated orphan branch: **`assets`**.
 * Images referenced in `README.md` and documentation must use raw GitHub URLs pointing to the `assets` branch:
   ```markdown
@@ -41,18 +41,20 @@ When interacting with the repository maintainer (`efzyn`):
 
 ### 3.2. Branching & PR Workflows
 * **Target Remote:** All Pull Requests and workflows target `efzynx/BitChord-Desktop`. Never submit or redirect pull requests to the upstream repository (`kushagrasinghx/BitChord`).
-* **Branch Strategy:**
+* **Branch Strategy (`topic -> version -> beta -> alpha/rc -> main`):**
+  * `feat/**`, `fix/**`, `perf/**` (Topic branches): Every new feature, bugfix, or optimization must be started on its own dedicated branch created from the active version branch (e.g., `1.10.3`). Once tested and confirmed by the maintainer, merge it into the active version branch.
+  * `<version>` (e.g., `1.10.3`): Active version development & integration branch. Collects approved topic branches for combined testing before promotion. Do not push or merge directly into `beta` until the maintainer confirms the version branch is ready.
+  * `beta`: Origin beta staging branch. Used for integrated beta testing and `desktop-preview.yml` (`Desktop Beta Preview Build`) artifacts **without publishing to GitHub Releases**.
+  * `alpha` / `rc`: Gradual pre-release hardening stages promoted only after extended validation on `beta`. `rc` is used for **GitHub Pre-releases** (`v*-rc.*` via `desktop-release.yml`) before final release.
   * `main`: Protected production branch. Merging or pushing tagged commits here triggers `desktop-release.yml` and publishes **stable public releases** to GitHub Releases.
-  * `rc`: Release-candidate staging branch used exclusively for **GitHub Pre-releases** (`v*-rc.*` via `desktop-release.yml`) before promoting to `main`.
-  * `beta`: Internal/community beta staging branch. Used with `desktop-preview.yml` (`Desktop Beta Preview Build`) to generate downloadable workflow artifacts (e.g., `1.10.3-beta.1`) **without publishing to GitHub Releases**.
-  * `feat/**` or `fix/**`: Feature or bugfix branches (e.g., `fix/download-platform-picker`). Merged first to `beta` for preview testing (or directly to `main` for hotfixes) before promoting to `rc` and `main`.
   * `assets`: Dedicated orphan branch for media assets.
-* **Commit Messages:** Follow Conventional Commits (`feat(desktop): ...`, `fix(desktop): ...`, `docs: ...`, `chore: ...`, `ci: ...`).
+* **Commit Messages:** Follow Conventional Commits (`feat(desktop): ...`, `fix(desktop): ...`, `perf(desktop): ...`, `docs: ...`, `chore: ...`, `ci: ...`).
 
 ### 3.3. Phased Execution & Verification
-* Do not skip phases or prematurely bump versions without user testing and approval.
+* Never skip phases, merge unverified topic branches into the version branch, or bump versions prematurely without user testing and approval.
+* Keep each new feature, bugfix, or optimization isolated on its own topic branch until verified and explicitly approved for integration into the active version branch (e.g., `1.10.3`).
 * Never publish beta preview builds from `beta` into GitHub Releases; only `rc` (pre-releases) and `main` (stable releases) may publish to GitHub Releases.
-* Confirm features locally and on `beta` preview builds before promoting to `rc` or `main`.
+* Confirm integrated builds locally on the version branch and thoroughly on `beta` preview builds before staging into `alpha`/`rc` or promoting to `main`.
 
 ---
 
