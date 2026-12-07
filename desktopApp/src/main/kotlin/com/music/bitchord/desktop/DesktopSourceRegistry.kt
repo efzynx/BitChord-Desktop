@@ -287,14 +287,23 @@ internal object DesktopSourceRegistry {
                     DesktopSourceKind.YOUTUBE -> YouTubeAdapter(config)
                 }
             }
-        val extensionAdapters = DesktopExtensionSource.enabledExtensions()
-            .filter { ext ->
-                ext.extTypes.isEmpty() || ext.extTypes.any { t ->
-                    t in setOf("download_provider", "download", "stream_provider", "stream")
-                }
-            }
-            .map(::ExtensionAdapter)
-        return extensionAdapters + configuredAdapters
+        val extensionAdapters = if (forDownload) {
+            DesktopExtensionSource.enabledExtensions()
+                .filter(DesktopExtensionSource::isDownloadCapable)
+                .map(::ExtensionAdapter)
+        } else {
+            // Only stream-capable, already-verified extensions participate in passive playback/autoplay.
+            // Download/metadata-only extensions (e.g. Apple Music, Tidal, Qobuz, Deezer) are invoked
+            // strictly when the user explicitly selects them for search, browsing, or downloads.
+            DesktopExtensionSource.enabledExtensions()
+                .filter { DesktopExtensionSource.isStreamCapable(it) && DesktopExtensionSource.isSessionReady(it) }
+                .map(::ExtensionAdapter)
+        }
+        return if (forDownload) {
+            extensionAdapters + configuredAdapters
+        } else {
+            configuredAdapters + extensionAdapters
+        }
     }
 
     fun descriptors(): List<DesktopSourceDescriptor> = configs()
@@ -314,7 +323,22 @@ internal object DesktopSourceRegistry {
         /** A download: addons that said `allowDownloads: 0` are left out, see [adapters]. */
         forDownload: Boolean = false,
     ): Result<DesktopStream> = runCatching {
+        val startedAt = System.currentTimeMillis()
+        val mode = ceiling(quality)
         val available = playbackAdapters(quality, forDownload)
+        var lastFailure: Throwable? = null
+
+        fun rememberFailure(candidate: Throwable?) {
+            if (candidate == null) return
+            if (lastFailure == null || DesktopPlaybackErrorFormatter.isNetworkFailure(candidate)) {
+                lastFailure = candidate
+            }
+        }
+
+        if (available.isEmpty() && mode.isStrict) {
+            throw DesktopStrictQualityException(mode, DesktopStrictQualityException.Reason.SOURCE_DISABLED)
+        }
+
         val moduleReference = DesktopModuleSource.parseTrack(song.videoId)
         val extensionReference = DesktopExtensionSource.parseTrack(song.videoId)
         val addonReference = DesktopAddonSource.parseTrack(song.videoId)
@@ -343,81 +367,135 @@ internal object DesktopSourceRegistry {
                 configs().any { it.id == addonReference.sourceId && it.enabled && it.isComplete }
         )
         if (!heldBack && (extensionReference != null || addonReference != null || moduleReference != null || song.videoId.startsWith("jiosaavn:"))) {
-            if (owned == null) error("The source for this track is disabled or no longer configured")
+            if (owned == null) {
+                if (mode.isStrict) {
+                    throw DesktopStrictQualityException(mode, DesktopStrictQualityException.Reason.SOURCE_NOT_FOUND)
+                }
+                error("The source for this track is disabled or no longer configured")
+            }
             // This path has nothing to race.
             DesktopTrackLog.log(
                 "resolving '${song.title}' — this row belongs to ${owned.descriptor.name}" +
-                    ", asking at the ${(quality ?: DesktopPersistence().audioQuality().name).lowercase()} rung",
+                    ", asking at the ${mode.name.lowercase()} rung",
             )
             if (owned.config.id != excludedSourceId) {
                 val ownedRes = owned.resolveOwned(song, quality)
-                ownedRes.getOrNull()
-                    ?.takeIf { playableHere(owned, it) }
-                    ?.let {
+                val ownedStream = ownedRes.getOrNull()
+                if (ownedStream != null && playableHere(owned, ownedStream)) {
+                    if (mode.satisfiesFormat(ownedStream.format)) {
                         DesktopTrackLog.log(
                             "  ${owned.descriptor.name} served it at " +
-                                it.format.summary.ifBlank { "an unstated format" },
+                                ownedStream.format.summary.ifBlank { "an unstated format" },
                         )
-                        return@runCatching it
+                        return@runCatching ownedStream
                     }
-                val ownedErr = ownedRes.exceptionOrNull()?.message?.takeIf(String::isNotBlank)
-                DesktopTrackLog.log(
-                    "  ${owned.descriptor.name} had no usable stream for it" +
-                        (ownedErr?.let { " ($it)" } ?: ""),
-                )
+                    DesktopTrackLog.log(
+                        "  ${owned.descriptor.name} offered ${ownedStream.format.summary.ifBlank { "an unstated format" }}" +
+                            ", which does not satisfy strict ${mode.name}",
+                    )
+                } else {
+                    rememberFailure(ownedRes.exceptionOrNull())
+                    rememberFailure(DesktopAddonSource.recentNetworkFailure(owned.config.id, startedAt))
+                    val ownedErr = ownedRes.exceptionOrNull()?.message?.takeIf(String::isNotBlank)
+                    DesktopTrackLog.log(
+                        "  ${owned.descriptor.name} had no usable stream for it" +
+                            (ownedErr?.let { " ($it)" } ?: ""),
+                    )
+                }
             }
-            // Android walks on to other active sources when the pinned source cannot produce a
-            // stream.
+            // Walk only sources permitted by the active quality tier.
             // Never YouTube under an addon's own row: its Opus is not the copy that was picked.
             for (fallback in available.filter {
                 it !== owned && it.config.id != excludedSourceId &&
                     !(addonReference != null && it.config.kind == DesktopSourceKind.YOUTUBE)
             }) {
-                val matched = fallback.match(song) ?: continue
-                fallback.resolve(matched, quality).getOrNull()
-                    ?.takeIf { playableHere(fallback, it) }
-                    ?.let {
-                        DesktopTrackLog.log(
-                            "  fell through to ${fallback.descriptor.name} at " +
-                                it.format.summary.ifBlank { "an unstated format" },
-                        )
-                        return@runCatching it
-                    }
+                val found = openBest(fallback, song, quality, onFailure = ::rememberFailure)
+                if (found != null) {
+                    DesktopTrackLog.log(
+                        "  fell through to ${fallback.descriptor.name} at " +
+                            found.format.summary.ifBlank { "an unstated format" },
+                    )
+                    return@runCatching found
+                }
+                rememberFailure(DesktopAddonSource.recentNetworkFailure(fallback.config.id, startedAt))
+            }
+            if (mode.isStrict) {
+                if (owned.config.isBuiltInAddon && DesktopSeededAddon.isKeyExpired()) {
+                    throw DesktopStrictQualityException(mode, DesktopStrictQualityException.Reason.BUILTIN_KEY_EXPIRED)
+                }
+                throw DesktopPlaybackErrorFormatter.strictFailure(mode, lastFailure)
             }
             error("${owned.descriptor.name} did not return an audio stream")
         }
 
-        // A normal YouTube row is offered to every higher-priority source first so a configured
-        // FLAC/module or JioSaavn copy is used when available, unless YouTube primary streaming is kept on.
-        val preferYouTubeStream = !forDownload && DesktopPersistence().streamPrimaryYouTube()
+        // In Auto mode, respect YouTube primary streaming if enabled; in strict Lossless/High modes,
+        // always query the tier's permitted sources without falling back to YouTube.
+        val preferYouTubeStream = !forDownload && mode.isAuto && DesktopPersistence().streamPrimaryYouTube()
         if (!preferYouTubeStream) {
             for (source in available.filter {
                 it.config.kind != DesktopSourceKind.YOUTUBE &&
                     it.config.id != excludedSourceId &&
                     !DesktopOriginalVersion.isPinned(song.videoId)
             }) {
-                val matched = source.match(song) ?: continue
-                source.resolve(matched, quality).getOrNull()
-                    ?.takeIf { playableHere(source, it) }
-                    ?.let { return@runCatching it }
+                val found = openBest(source, song, quality, onFailure = ::rememberFailure)
+                if (found != null) return@runCatching found
+                rememberFailure(DesktopAddonSource.recentNetworkFailure(source.config.id, startedAt))
             }
         }
         val youtube = available.firstOrNull {
             it.config.kind == DesktopSourceKind.YOUTUBE && it.config.id != excludedSourceId
         }
-            // YouTube is the non-removable fallback and is force-enabled on read.
-            ?: error(
+        if (youtube == null) {
+            if (mode.isStrict) {
+                val onlyBuiltInExpired = available.isNotEmpty() &&
+                    available.all { it.config.isBuiltInAddon } &&
+                    DesktopSeededAddon.isKeyExpired()
+                if (onlyBuiltInExpired) {
+                    throw DesktopStrictQualityException(mode, DesktopStrictQualityException.Reason.BUILTIN_KEY_EXPIRED)
+                }
+                throw DesktopPlaybackErrorFormatter.strictFailure(mode, lastFailure)
+            }
+            error(
                 if (excludedSourceId != null) {
                     "No other source has a copy of this track"
                 } else {
                     "No enabled music source is configured"
                 },
             )
+        }
         // A held-back addon row carries that addon's id, which means nothing to YouTube.
-        val target = if (heldBack) youtube.match(song) ?: error("No other source has a copy of this track") else song
+        val target = if (heldBack) {
+            youtube.match(song) ?: if (mode.isStrict) {
+                throw DesktopStrictQualityException(mode, DesktopStrictQualityException.Reason.SOURCE_NOT_FOUND)
+            } else {
+                error("No other source has a copy of this track")
+            }
+        } else {
+            song
+        }
         youtube.resolve(target, quality).fold(
-            onSuccess = { it ?: error("${youtube.descriptor.name} did not return an audio stream") },
-            onFailure = { throw it },
+            onSuccess = { stream ->
+                if (stream == null) {
+                    if (mode.isStrict) {
+                        throw DesktopPlaybackErrorFormatter.strictFailure(mode, lastFailure)
+                    }
+                    error("${youtube.descriptor.name} did not return an audio stream")
+                }
+                if (mode.isStrict && !mode.satisfiesFormat(stream.format)) {
+                    DesktopTrackLog.log(
+                        "${youtube.descriptor.name} offered ${stream.format.summary.ifBlank { "an unstated format" }}" +
+                            ", which does not satisfy strict ${mode.name}",
+                    )
+                    throw DesktopStrictQualityException(mode, DesktopStrictQualityException.Reason.SOURCE_NOT_FOUND)
+                }
+                stream
+            },
+            onFailure = { failure ->
+                if (mode.isStrict) {
+                    throw DesktopPlaybackErrorFormatter.strictFailure(mode, failure)
+                }
+                throw failure
+            },
         )
     }
 
@@ -430,11 +508,12 @@ internal object DesktopSourceRegistry {
         quality: String?,
         excludedSourceId: String? = null,
     ): Result<DesktopLiveResolution> = runCatching {
+        val mode = ceiling(quality)
         val available = playbackAdapters(quality)
         val owned = available.any { it.owns(song) } ||
             DesktopModuleSource.parseTrack(song.videoId) != null ||
             song.videoId.startsWith("jiosaavn:")
-        if (owned) {
+        if (owned || mode.isStrict) {
             return@runCatching DesktopLiveResolution(resolve(song, quality, excludedSourceId).getOrThrow())
         }
 
@@ -597,8 +676,11 @@ internal object DesktopSourceRegistry {
         source: SourceAdapter,
         song: Song,
         quality: String?,
+        onFailure: (Throwable) -> Unit = {},
     ): DesktopStream? {
-        val matches = source.matches(song)
+        val matches = runCatching { source.matches(song) }
+            .onFailure(onFailure)
+            .getOrDefault(emptyList())
         if (matches.isEmpty()) {
             // A leg cancelled by a sibling winning the race has not missed anything.
             if (currentCoroutineContext().isActive) {
@@ -606,12 +688,32 @@ internal object DesktopSourceRegistry {
             }
             return null
         }
-        val wantsLossless = ceiling(quality) == DesktopAudioQuality.LOSSLESS
+        val mode = ceiling(quality)
+        val wantsLossless = mode == DesktopAudioQuality.AUTO || mode == DesktopAudioQuality.LOSSLESS
         var settleFor: DesktopStream? = null
         for (match in preferred(matches, song, wantsLossless).take(STREAM_ATTEMPTS)) {
-            val stream = source.resolve(match, quality).getOrNull() ?: continue
+            val resolved = source.resolve(match, quality)
+            val stream = resolved.getOrNull()
+            if (stream == null) {
+                resolved.exceptionOrNull()?.let(onFailure)
+                continue
+            }
             if (!playableHere(source, stream)) continue
             val served = stream.format
+            if (mode.isStrict) {
+                if (mode.satisfiesFormat(served)) {
+                    DesktopTrackLog.log(
+                        "${source.descriptor.name} matched '${match.title}' by '${match.artist}'" +
+                            " → ${served.summary.ifBlank { "an unstated format" }}",
+                    )
+                    return stream
+                }
+                DesktopTrackLog.log(
+                    "${source.descriptor.name} offered ${served.summary.ifBlank { "an unstated format" }}" +
+                        " for '${match.title}'; rejected under strict ${mode.name}",
+                )
+                continue
+            }
             if (!wantsLossless || served.isLossless || served.isDolbyAtmos) {
                 DesktopTrackLog.log(
                     "${source.descriptor.name} matched '${match.title}' by '${match.artist}'" +
@@ -666,6 +768,67 @@ internal object DesktopSourceRegistry {
             return false
         }
         return true
+    }
+
+    /**
+     * Lightweight sequential catalog lookup for strict Lossless mode.
+     *
+     * Checks enabled lossless sources (addons / lossless extensions) one by one without calling
+     * `/stream`, returning the matched song carrying its addon/extension track ID when found.
+     */
+    suspend fun findStrictLosslessMatch(song: Song): Song? {
+        if (song.localPath != null || song.localUri != null) return song
+        val losslessAdapters = playbackAdapters(DesktopAudioQuality.LOSSLESS.name)
+        if (losslessAdapters.isEmpty()) return null
+        val owned = losslessAdapters.firstOrNull { it.owns(song) }
+        if (owned != null) {
+            val quality = song.sourceQuality
+            return if (quality == null || quality == DesktopModuleSource.LOSSLESS || quality == DesktopModuleSource.DOLBY) {
+                song
+            } else {
+                null
+            }
+        }
+        if (song.isVideo) return null
+        for (source in losslessAdapters) {
+            val matches = runCatching { source.matches(song) }.getOrDefault(emptyList())
+            val best = preferred(matches, song, wantsLossless = true).firstOrNull { candidate ->
+                val q = candidate.sourceQuality
+                q == null || q == DesktopModuleSource.LOSSLESS || q == DesktopModuleSource.DOLBY
+            }
+            if (best != null) {
+                return best.copy(
+                    albumName = best.albumName ?: song.albumName,
+                    thumbnailUrl = best.thumbnailUrl ?: song.thumbnailUrl,
+                    durationText = best.durationText ?: song.durationText,
+                    queueTier = song.queueTier,
+                    radioName = song.radioName,
+                )
+            }
+        }
+        return null
+    }
+
+    /**
+     * Builds a fallback addon-native station from the first enabled addon when YouTube Radio
+     * cannot seed a track in strict Lossless mode.
+     */
+    suspend fun searchAddonStation(seedSong: Song, limit: Int): List<Song> {
+        val query = seedSong.artist.trim().ifBlank { seedSong.title.trim() }
+        if (query.isBlank()) return emptyList()
+        val addon = configs()
+            .inSourceOrder()
+            .firstOrNull { it.enabled && it.kind == DesktopSourceKind.ADDON && it.isComplete }
+            ?: return emptyList()
+        val rows = DesktopAddonSource.search(addon, query, (limit * 2).coerceAtLeast(10))
+            .getOrDefault(emptyList())
+        return rows.mapNotNull { (it as? SearchResult.Track)?.song }
+            .filterNot {
+                it.videoId == seedSong.videoId ||
+                    (it.title.equals(seedSong.title, ignoreCase = true) && it.artist.equals(seedSong.artist, ignoreCase = true))
+            }
+            .sortedByDescending { it.sourceQuality == DesktopModuleSource.LOSSLESS }
+            .take(limit)
     }
 
     /** Whether this row has a YouTube upload behind it to go back to. */

@@ -169,10 +169,12 @@ class DesktopPersistence(
         // Something is stored and could not be read.
         if ((raw != null || protected != null) && stored == null) {
             DesktopTrackLog.log("stored sources could not be read; leaving them untouched")
-            return listOf(
-                DesktopSourceConfig("jiosaavn", DesktopSourceKind.JIOSAAVN, enabled = sourceEnabled("jiosaavn")),
-                DesktopSourceConfig("youtube", DesktopSourceKind.YOUTUBE),
-            )
+            return DesktopSeededAddon.ensureBuiltIn(
+                listOf(
+                    DesktopSourceConfig("jiosaavn", DesktopSourceKind.JIOSAAVN, enabled = sourceEnabled("jiosaavn")),
+                    DesktopSourceConfig("youtube", DesktopSourceKind.YOUTUBE),
+                ),
+            ).inSourceOrder()
         }
         // A build-seeded module index is no longer carried, and the one this app used to ship has
         // been withdrawn — it answers HTTP 404 now.
@@ -192,13 +194,15 @@ class DesktopPersistence(
                 add(DesktopSourceConfig("youtube", DesktopSourceKind.YOUTUBE))
             }
         }
+        val withSeeded = DesktopSeededAddon.ensureBuiltIn(withBuiltIns)
 
         // YouTube remains the non-removable catalogue fallback, matching the Android source
         // registry.
-        val normalized = withBuiltIns.map {
+        val normalized = withSeeded.map {
             if (it.kind == DesktopSourceKind.YOUTUBE && !it.enabled) it.copy(enabled = true) else it
         }.inSourceOrder()
-        if (stored == null || normalized != stored || (DesktopPlatform.isWindows && protected == null)) {
+        val persistable = normalized.map(DesktopSeededAddon::stripUrlForStorage)
+        if (stored == null || persistable != stored || (DesktopPlatform.isWindows && protected == null)) {
             saveSourceConfigs(normalized)
             if (DesktopPlatform.isWindows && stored == null) {
                 DesktopPreferenceChunks.remove(preferences, KEY_MODULE_INDEX_URL)
@@ -209,10 +213,11 @@ class DesktopPersistence(
 
     internal fun saveSourceConfigs(configs: List<DesktopSourceConfig>) {
         val normalized = configs.map { config ->
-            if (config.kind == DesktopSourceKind.ADDON) {
-                config.copy(baseUrl = DesktopAddonClient.normalizeBase(config.baseUrl))
-            } else {
-                config
+            when {
+                config.isBuiltInAddon -> DesktopSeededAddon.stripUrlForStorage(config)
+                config.kind == DesktopSourceKind.ADDON ->
+                    config.copy(baseUrl = DesktopAddonClient.normalizeBase(config.baseUrl))
+                else -> config
             }
         }
         val raw = sourceJson.encodeToString(normalized)

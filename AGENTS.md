@@ -13,7 +13,7 @@ This document defines the architecture principles, workflow conventions, and str
 * **Target Platforms:** Linux (AppImage, DEB, RPM, local install), Windows (Portable ZIP, Installer EXE/MSI), and macOS.
 * **Scope Focus:** **Desktop only** (`desktopApp` module, `sharedUi`, and `shared`). Mobile (Android) and TV targets/workflows are intentionally omitted to maximize desktop performance, dedicated packaging, and focused maintenance.
 * **License:** GNU General Public License v3.0 (GPLv3). All contributions, modifications, and dependencies must strictly comply with GPLv3. Attribution to upstream creator Kushagra Singh must always be preserved.
-* **Support / Donations:** Pointed exclusively to the maintainer's personal link (`https://ko-fi.com/efzyn`) alongside credit to the base repository.
+* **Support / Donations:** Pointed exclusively to the maintainer's personal link (`https://ko-fi.com/efzynx`) alongside credit to the base repository.
 
 ---
 

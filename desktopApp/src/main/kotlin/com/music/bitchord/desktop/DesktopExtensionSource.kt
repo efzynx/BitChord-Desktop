@@ -151,6 +151,19 @@ internal object DesktopExtensionSource {
         it.id.equals(extId, ignoreCase = true)
     }
 
+    fun isStreamCapable(ext: DesktopInstalledExtension): Boolean =
+        ext.extTypes.any { it in setOf("stream_provider", "stream") }
+
+    fun isDownloadCapable(ext: DesktopInstalledExtension): Boolean =
+        ext.extTypes.isEmpty() || ext.extTypes.any {
+            it in setOf("download_provider", "download", "stream_provider", "stream")
+        }
+
+    fun isSessionReady(ext: DesktopInstalledExtension): Boolean {
+        if (!ext.hasSignedSession) return true
+        return DesktopExtensionBridge.sessionStatus(File(ext.installPath)).getOrNull()?.authenticated == true
+    }
+
     fun isSearchCapable(ext: DesktopInstalledExtension): Boolean =
         ext.searchEnabled &&
             (ext.extTypes.isEmpty() || ext.extTypes.any {

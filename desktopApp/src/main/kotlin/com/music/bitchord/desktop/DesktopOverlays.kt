@@ -49,6 +49,7 @@ internal class DesktopOverlays {
      * wherever it was opened from.
      */
     var settingsPage by mutableStateOf<DesktopSettingsPage?>(null)
+    var extensionRepoUrl by mutableStateOf<String?>(null)
     var lastfmLogin by mutableStateOf(false)
     var listenBrainzToken by mutableStateOf(false)
     var discordToken by mutableStateOf(false)
@@ -71,6 +72,8 @@ internal class DesktopOverlays {
 internal enum class DesktopSettingsPage {
     MAIN,
     SOURCES,
+    EXTENSIONS,
+    EXTENSION_REPO,
     DOWNLOADS,
     PLAYBACK,
     APPEARANCE,

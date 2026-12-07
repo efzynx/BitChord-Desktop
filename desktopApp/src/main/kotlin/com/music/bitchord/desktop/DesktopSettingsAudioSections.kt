@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
@@ -59,7 +60,7 @@ internal fun LazyListScope.desktopSettingsSourcesSection(
                             config = config,
                             status = state.sourceStatus[config.id],
                             skippedByQuality = config.enabled && !state.audioQuality.permits(config.kind),
-                            onEdit = if (config.kind.needsServer) {
+                            onEdit = if (config.kind.needsServer && !config.isBuiltInAddon) {
                                 { onEditSource(config) }
                             } else null,
                             onToggle = if (config.kind == DesktopSourceKind.YOUTUBE) {
@@ -117,7 +118,39 @@ internal fun LazyListScope.desktopSettingsSourcesSection(
             }
         }
     }
-    desktopSettingsByoExtensionsSection(search)
+    item(key = "cat_byo_extensions_entry") {
+        val persistence = remember { DesktopPersistence() }
+        val repoCount = remember(state.sourceConfigs) { persistence.extensionRepoUrls().size }
+        val installedCount = remember(state.sourceConfigs) { DesktopExtensionSource.installedExtensions().size }
+        val betaBadge = DesktopStrings["d_ext_beta_badge", "BETA"]
+        val extTitle = DesktopStrings["d_extensions_title", "Extensions"]
+        val extSubtitle = when {
+            repoCount > 0 || installedCount > 0 -> DesktopStrings.format(
+                "d_extensions_entry_summary",
+                repoCount,
+                installedCount,
+                fallback = "%1\$d repositories · %2\$d installed",
+            )
+            else -> DesktopStrings[
+                "d_extensions_entry_empty",
+                "Add extension repositories or local .sflx packages",
+            ]
+        }
+        DesktopSearchableGroup(
+            search = search,
+            header = extTitle,
+        ) {
+            row(extTitle, "extension", "mornye", "sflx", "repository", "registry", "qobuz", "tidal", "spotify", "apple music", "deezer") {
+                DesktopSettingsRow(
+                    icon = Icons.Rounded.Extension,
+                    title = extTitle,
+                    badge = betaBadge,
+                    subtitle = extSubtitle,
+                    onClick = { state.onNavigate(DesktopSettingsPage.EXTENSIONS) },
+                )
+            }
+        }
+    }
 }
 
 internal fun LazyListScope.desktopSettingsDownloadsSection(
@@ -590,7 +623,10 @@ internal fun LazyListScope.desktopSettingsChoiceSubPage(
                 selected = state.audioQuality,
                 label = { it.label },
                 detail = { it.detail },
-                footer = DesktopStrings["d_audio_quality_footer", "Controls which source tiers may answer when starting or upgrading a track."],
+                footer = DesktopStrings[
+                    "d_audio_quality_footer",
+                    "Auto selects the highest available quality and steps down automatically if unavailable or unstable. Fixed tiers strictly require that quality without falling back.",
+                ],
                 onSelect = {
                     state.onAudioQualityChange(it)
                     state.onBack()

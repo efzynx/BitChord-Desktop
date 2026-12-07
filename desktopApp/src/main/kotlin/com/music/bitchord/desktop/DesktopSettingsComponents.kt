@@ -556,6 +556,10 @@ internal fun DesktopSettingsFooter(onLicenses: () -> Unit, onUpdates: () -> Unit
                 append("GitHub")
             }
             append("  ")
+            withLink(LinkAnnotation.Url("https://ko-fi.com/efzynx", linkStyles)) {
+                append("Ko-fi")
+            }
+            append("  ")
             withLink(LinkAnnotation.Clickable("updates", linkStyles) { onUpdates() }) {
                 append(DesktopStrings["d_updates", "Updates"])
             }
@@ -563,7 +567,14 @@ internal fun DesktopSettingsFooter(onLicenses: () -> Unit, onUpdates: () -> Unit
             withLink(LinkAnnotation.Clickable("licenses", linkStyles) { onLicenses() }) {
                 append(DesktopStrings["d_licenses", "Licenses"])
             }
-            append("\n~YouTube Music Client")
+            append("\nDesktop port by ")
+            withLink(LinkAnnotation.Url("https://github.com/efzynx", linkStyles)) {
+                append("efzynx")
+            }
+            append(" · Based on BitChord by ")
+            withLink(LinkAnnotation.Url("https://github.com/kushagrasinghx/BitChord", linkStyles)) {
+                append("Kushagra Singh")
+            }
         },
         style = MaterialTheme.typography.labelSmall,
         color = DesktopSecondary,
@@ -605,15 +616,29 @@ internal fun DesktopSourceSettingsRow(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).alpha(enabledAlpha)) {
             Text(config.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val builtInExpired = config.isBuiltInAddon && config.enabled && DesktopSeededAddon.isKeyExpired()
             Text(
                 when {
+                    builtInExpired -> "${DesktopStrings["d_builtin_badge", "Built-in"]} · ${DesktopSeededAddon.expiredNotice()}"
                     skippedByQuality -> "Skipped at this audio quality"
-                    status != null -> status
+                    config.isBuiltInAddon && !config.enabled -> DesktopStrings[
+                        "d_builtin_addon_detail",
+                        "Built-in · FLAC · Lossless · Hi-Res",
+                    ]
+                    status != null -> if (config.isBuiltInAddon) {
+                        "${DesktopStrings["d_builtin_badge", "Built-in"]} · $status"
+                    } else {
+                        status
+                    }
+                    config.isBuiltInAddon -> DesktopStrings[
+                        "d_builtin_addon_detail",
+                        "Built-in · FLAC · Lossless · Hi-Res",
+                    ]
                     !config.isComplete -> "Setup required"
                     config.kind.needsServer -> "Checking…"
                     else -> config.kind.detail
                 } + if (!config.allowDownloads) " · " + DesktopStrings["source_downloads_off", "Streaming only"] else "",
-                color = if (skippedByQuality) DesktopAccent else DesktopSecondary,
+                color = if (skippedByQuality || builtInExpired) DesktopAccent else DesktopSecondary,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -790,6 +815,8 @@ internal fun DesktopSourceEditorDialog(
 internal fun settingsPageTitle(page: DesktopSettingsPage): String = when (page) {
     DesktopSettingsPage.MAIN -> DesktopStrings["settings", "Settings"]
     DesktopSettingsPage.SOURCES -> DesktopStrings["d_sources_and_extensions", "Sources and extensions"]
+    DesktopSettingsPage.EXTENSIONS -> DesktopStrings["d_extensions_title", "Extensions"]
+    DesktopSettingsPage.EXTENSION_REPO -> DesktopStrings["d_extensions_repo_title", "Extension repository"]
     DesktopSettingsPage.DOWNLOADS -> DesktopStrings["download_channel_name", "Downloads"]
     DesktopSettingsPage.PLAYBACK -> DesktopStrings["playback", "Playback"]
     DesktopSettingsPage.APPEARANCE -> DesktopStrings["appearance", "Appearance"]

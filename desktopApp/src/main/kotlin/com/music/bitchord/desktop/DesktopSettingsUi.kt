@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Language
@@ -245,11 +246,11 @@ internal fun DesktopSettingsRouter(
     var pendingConfirmPerformance by remember { mutableStateOf(false) }
 
     val sourceProbeKey = state.sourceConfigs
-        .filter { it.kind.needsServer && it.isComplete }
-        .joinToString { "${it.id}@${it.baseUrl}" }
+        .filter { it.enabled && it.kind.needsServer && it.isComplete }
+        .joinToString { "${it.id}@${it.baseUrl.hashCode()}" }
     LaunchedEffect(sourceProbeKey) {
         state.sourceConfigs
-            .filter { it.kind.needsServer && it.isComplete }
+            .filter { it.enabled && it.kind.needsServer && it.isComplete }
             .forEach(state.onTestSource)
     }
 
@@ -326,8 +327,12 @@ internal fun DesktopSettingsRouter(
                             val active = state.sourceConfigs.inSourceOrder()
                                 .filter { it.enabled && state.audioQuality.permits(it.kind) }
                                 .map { it.displayName }
-                            val installedExts = DesktopExtensionSource.enabledExtensions()
-                                .map { it.displayName }
+                            val installedExts = if (state.audioQuality.permits(DesktopSourceKind.CUSTOM_MODULE)) {
+                                DesktopExtensionSource.enabledExtensions()
+                                    .map { it.displayName }
+                            } else {
+                                emptyList()
+                            }
                             val combined = active + installedExts
                             if (combined.isEmpty()) DesktopStrings["source_none", "None"]
                             else combined.joinToString(" · ")
@@ -347,7 +352,7 @@ internal fun DesktopSettingsRouter(
                                 )
                             }
                             val qualityTitle = DesktopStrings["audio_quality", "Audio quality"]
-                            row(qualityTitle, "bitrate", "lossless", "high", "medium", "low") {
+                            row(qualityTitle, "auto", "bitrate", "lossless", "high", "medium", "low") {
                                 DesktopSettingsRow(
                                     icon = Icons.Rounded.HighQuality,
                                     title = qualityTitle,
@@ -491,6 +496,25 @@ internal fun DesktopSettingsRouter(
                                     title = updTitle,
                                     subtitle = updSubtitle,
                                     onClick = { state.onNavigate(DesktopSettingsPage.UPDATES) },
+                                )
+                            }
+                            val maintainerTitle = DesktopStrings["d_maintainer_credit_title", "BitChord Desktop by efzynx"]
+                            row(maintainerTitle, "efzynx", "efzyn", "maintainer", "author", "credit", "donate", "ko-fi", "support", "kushagra") {
+                                DesktopSettingsRow(
+                                    icon = Icons.Rounded.Favorite,
+                                    title = maintainerTitle,
+                                    subtitle = DesktopStrings[
+                                        "d_maintainer_credit_desc",
+                                        "Community desktop port by efzynx, based on BitChord by Kushagra Singh. Support development on Ko-fi.",
+                                    ],
+                                    onClick = { DesktopExternalLinks.open("https://ko-fi.com/efzynx") },
+                                    trailing = {
+                                        DesktopGlassPillButton(
+                                            text = DesktopStrings["d_support_on_kofi", "Support on Ko-fi"],
+                                            accent = true,
+                                            onClick = { DesktopExternalLinks.open("https://ko-fi.com/efzynx") },
+                                        )
+                                    },
                                 )
                             }
                         }
