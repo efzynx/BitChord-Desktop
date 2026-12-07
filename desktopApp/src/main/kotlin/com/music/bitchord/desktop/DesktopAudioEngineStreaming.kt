@@ -59,10 +59,14 @@ internal fun DesktopPlaybackEngine.loadInternal(
             },
             onFailure = { failure ->
                 val reported = priorFailure ?: failure
+                val mode = DesktopMusicSources.ceiling(audioQuality)
+                DesktopTrackLog.log(
+                    "playback failed for '${song.title}' (${mode.name}): ${reported.javaClass.simpleName}: ${reported.message}",
+                )
                 _state.value = DesktopPlaybackState(
                     song = song,
                     volume = volume,
-                    error = reported.message ?: "Playback failed",
+                    error = DesktopPlaybackErrorFormatter.format(reported, mode),
                 )
             },
         )
@@ -139,10 +143,14 @@ internal fun DesktopPlaybackEngine.retryAfterFailure(
         stream.sourceId?.let { refusedSources[song.videoId] = it }
         loadInternal(song, playWhenReady, excludedSourceId = stream.sourceId, priorFailure = failure)
     } else {
+        val mode = DesktopMusicSources.ceiling(audioQuality)
+        DesktopTrackLog.log(
+            "exhausted playback retries for '${song.title}' (${mode.name}): ${failure.javaClass.simpleName}: ${failure.message}",
+        )
         _state.value = DesktopPlaybackState(
             song = song,
             volume = volume,
-            error = "Could not play this track: ${failure.message}",
+            error = DesktopPlaybackErrorFormatter.format(failure, mode),
         )
     }
 }
@@ -163,7 +171,8 @@ internal fun DesktopPlaybackEngine.watchForUpgrade(song: Song, pending: Deferred
                 if (current.song?.videoId != song.videoId) return@launch
                 if (current.streamFormat?.isLossless == true) return@launch
                 if (current.streamFormat?.isDolbyAtmos == true) return@launch
-                if (DesktopMusicSources.ceiling(null) != DesktopAudioQuality.LOSSLESS) return@launch
+                val currentMode = DesktopMusicSources.ceiling(null)
+                if (currentMode != DesktopAudioQuality.AUTO && currentMode != DesktopAudioQuality.LOSSLESS) return@launch
                 val playing = DesktopStream(url = "", format = current.streamFormat ?: DesktopStreamFormat(), sourceId = current.streamSourceId)
                 if (take(song, DesktopMusicSources.upgradeFor(song, playing))) return@launch
             }

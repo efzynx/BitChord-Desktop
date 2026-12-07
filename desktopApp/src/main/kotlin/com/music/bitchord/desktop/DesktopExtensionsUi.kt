@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -18,16 +20,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -62,215 +65,437 @@ import java.io.File
 import java.net.URI
 import java.util.Locale
 
-internal fun LazyListScope.desktopSettingsByoExtensionsSection(search: SettingsSearchFilter) {
-    item(key = "cat_byo_extensions") {
-        val persistence = remember { DesktopPersistence() }
-        var refreshTick by remember { mutableIntStateOf(0) }
-        val repoUrls = remember(refreshTick) { persistence.extensionRepoUrls() }
-        val installed = remember(refreshTick) { DesktopExtensionSource.installedExtensions() }
-        var showAddRepo by remember { mutableStateOf(false) }
-        var browseRepoUrl by remember { mutableStateOf<String?>(null) }
-        var editingExt by remember { mutableStateOf<DesktopInstalledExtension?>(null) }
-        var statusMessage by remember { mutableStateOf<String?>(null) }
-        val scope = rememberCoroutineScope()
-
-        LaunchedEffect(Unit) {
-            DesktopExtensionAuth.completions.collect { refreshTick++ }
+internal fun extensionRepoDisplayName(repoUrl: String): String {
+    val trimmed = repoUrl.trim()
+    if (trimmed.contains("mornye", ignoreCase = true)) {
+        return "Mornye Extensions"
+    }
+    val uri = runCatching { URI.create(trimmed) }.getOrNull()
+    val host = uri?.host.orEmpty()
+    val segments = uri?.path.orEmpty().split('/').filter(String::isNotBlank)
+    if (host.equals("github.com", ignoreCase = true) ||
+        host.equals("raw.githubusercontent.com", ignoreCase = true)
+    ) {
+        val repoName = segments.getOrNull(1)?.removeSuffix(".git")
+        if (!repoName.isNullOrBlank()) {
+            val formatted = repoName.replace('-', ' ').replace('_', ' ')
+                .split(' ')
+                .filter(String::isNotBlank)
+                .joinToString(" ") { part ->
+                    part.replaceFirstChar { it.titlecase(Locale.ROOT) }
+                }
+            return if (formatted.contains("extension", ignoreCase = true)) {
+                formatted
+            } else {
+                "$formatted Extensions"
+            }
         }
+    }
+    return host.ifBlank { trimmed }
+}
 
-        val betaBadge = DesktopStrings["d_ext_beta_badge", "BETA"]
-        val coreStatusFooter = if (DesktopExtensionBridge.available) {
-            "${DesktopStrings["d_byo_extensions_footer", "Empty by default. Add your own compatible repository URL or install a local .sflx package powered by the native Rust runtime."]} (Rust core v${DesktopExtensionBridge.version().orEmpty()})"
-        } else {
-            "Native Rust library unavailable in this build"
-        }
+/**
+ * Tier 2 page: `Settings -> Sources and extensions -> Extensions`.
+ * Lists added repositories (clicking one opens Tier 3 [DesktopExtensionRepoPage]),
+ * local `.sflx` install, installed extensions, and Mornye credit.
+ */
+@Composable
+internal fun DesktopExtensionsPage(
+    onOpenRepo: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    val persistence = remember { DesktopPersistence() }
+    var refreshTick by remember { mutableIntStateOf(0) }
+    val repoUrls = remember(refreshTick) { persistence.extensionRepoUrls() }
+    val installed = remember(refreshTick) { DesktopExtensionSource.installedExtensions() }
+    var showAddRepo by remember { mutableStateOf(false) }
+    var editingExt by remember { mutableStateOf<DesktopInstalledExtension?>(null) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
-        Column(modifier = Modifier.fillMaxWidth()) {
-            DesktopSearchableGroup(
-                search = search,
-                header = "${DesktopStrings["d_installed_extensions", "Installed extensions"]} · ${betaBadge.uppercase(Locale.ROOT)}",
+    LaunchedEffect(Unit) {
+        DesktopExtensionAuth.completions.collect { refreshTick++ }
+    }
+
+    val betaBadge = DesktopStrings["d_ext_beta_badge", "BETA"]
+    val coreStatusFooter = if (DesktopExtensionBridge.available) {
+        "${DesktopStrings["d_byo_extensions_footer", "Empty by default. Add your own compatible repository URL or install a local .sflx package powered by the native Rust runtime."]} (Rust core v${DesktopExtensionBridge.version().orEmpty()})"
+    } else {
+        "Native Rust library unavailable in this build"
+    }
+
+    DesktopSettingsPageFrame {
+        Column(Modifier.fillMaxSize()) {
+            DesktopSettingsSubPageHeader(
+                title = DesktopStrings["d_extensions_title", "Extensions"],
+                subtitle = DesktopStrings[
+                    "d_extensions_page_subtitle",
+                    "Manage extension repositories, local packages, and installed providers",
+                ],
+                onBack = onBack,
+            )
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = 32.dp),
             ) {
-                if (installed.isEmpty()) {
-                    row(
-                        DesktopStrings["d_no_extensions_installed", "No extensions installed yet"],
-                        "extension",
-                        "empty",
+                item(key = "ext_repos_group") {
+                    DesktopGroupedCard(
+                        header = DesktopStrings["d_extension_sources_section", "Repositories & local files"],
+                        footer = statusMessage ?: coreStatusFooter,
+                        topSpacing = 8.dp,
                     ) {
-                        DesktopSettingsRow(
-                            icon = Icons.Rounded.Extension,
-                            title = DesktopStrings["d_no_extensions_installed", "No extensions installed yet"],
-                            subtitle = DesktopStrings[
-                                "d_no_extensions_installed_desc",
-                                "Add a repository link below and open it to install extensions, or load a local .sflx file",
-                            ],
-                        )
-                    }
-                } else {
-                    installed.forEach { ext ->
-                        var enabled by remember(ext.id, refreshTick) {
-                            mutableStateOf(persistence.extensionEnabled(ext.id))
-                        }
-                        row(ext.displayName, ext.id, "extension", "sflx", "rust") {
+                        repoUrls.forEachIndexed { idx, repoUrl ->
+                            if (idx > 0) DesktopGroupedDivider()
                             DesktopSettingsRow(
                                 icon = Icons.Rounded.Extension,
-                                title = ext.displayName,
+                                title = extensionRepoDisplayName(repoUrl),
                                 badge = betaBadge,
-                                subtitle = buildString {
-                                    append("v").append(ext.version.ifBlank { "0.0.0" })
-                                    if (ext.hasSignedSession) {
-                                        val authed = DesktopExtensionBridge.sessionStatus(File(ext.installPath))
-                                            .getOrNull()?.authenticated == true
-                                        append(if (authed) " · Verified" else " · Verification required")
-                                    }
-                                },
-                                onClick = { editingExt = ext },
-                                trailing = {
-                                    Switch(
-                                        checked = enabled,
-                                        onCheckedChange = { checked ->
-                                            enabled = checked
-                                            persistence.setExtensionEnabled(ext.id, checked)
-                                            refreshTick++
-                                        },
-                                        colors = desktopSwitchColors(),
-                                    )
-                                },
+                                subtitle = repoUrl,
+                                onClick = { onOpenRepo(repoUrl) },
                             )
                         }
-                    }
-                }
-            }
-
-            DesktopSearchableGroup(
-                search = search,
-                header = DesktopStrings["d_extension_sources_section", "Repositories & local files"],
-                footer = statusMessage ?: coreStatusFooter,
-            ) {
-                repoUrls.forEach { repoUrl ->
-                    val host = runCatching { URI.create(repoUrl).host }.getOrNull().orEmpty().ifBlank { repoUrl }
-                    row(host, repoUrl, "repository", "registry") {
+                        if (repoUrls.isNotEmpty()) DesktopGroupedDivider()
                         DesktopSettingsRow(
-                            icon = Icons.Rounded.Link,
-                            title = host,
-                            subtitle = repoUrl,
-                            onClick = { browseRepoUrl = repoUrl },
+                            icon = BitChordIcons.Plus,
+                            title = DesktopStrings["d_add_extension_repo", "Add extension repository"],
+                            subtitle = DesktopStrings[
+                                "d_add_extension_repo_desc",
+                                "Add a registry.json feed URL to browse and install compatible provider packages",
+                            ],
+                            enabled = DesktopExtensionBridge.available,
+                            onClick = { showAddRepo = true },
+                        )
+                        DesktopGroupedDivider()
+                        DesktopSettingsRow(
+                            icon = Icons.Rounded.FolderOpen,
+                            title = DesktopStrings["d_install_local_sflx", "Install .sflx package"],
+                            subtitle = DesktopStrings[
+                                "d_install_local_sflx_desc",
+                                "Load a local .sflx or .spotiflac-ext package file from your computer",
+                            ],
+                            enabled = DesktopExtensionBridge.available,
+                            onClick = {
+                                scope.launch {
+                                    val picked = withContext(Dispatchers.IO) {
+                                        val dialog = FileDialog(null as Frame?, "Select .sflx package", FileDialog.LOAD)
+                                        dialog.setFilenameFilter { _, name ->
+                                            val lower = name.lowercase()
+                                            lower.endsWith(".sflx") || lower.endsWith(".spotiflac-ext") || lower.endsWith(".zip")
+                                        }
+                                        dialog.isVisible = true
+                                        val dir = dialog.directory
+                                        val file = dialog.file
+                                        if (dir != null && file != null) File(dir, file) else null
+                                    } ?: return@launch
+                                    val res = withContext(Dispatchers.IO) {
+                                        DesktopExtensionBridge.installPackageFile(picked)
+                                    }
+                                    res.fold(
+                                        onSuccess = {
+                                            statusMessage = "Installed ${it.displayName} v${it.version}"
+                                            refreshTick++
+                                        },
+                                        onFailure = { statusMessage = it.message ?: "Install failed" },
+                                    )
+                                }
+                            },
                         )
                     }
                 }
 
-                row(DesktopStrings["d_add_extension_repo", "Add extension repository"], "registry", "extension", "url") {
-                    DesktopSettingsRow(
-                        icon = BitChordIcons.Plus,
-                        title = DesktopStrings["d_add_extension_repo", "Add extension repository"],
-                        subtitle = DesktopStrings[
-                            "d_add_extension_repo_desc",
-                            "Add a registry.json feed URL to browse and install compatible provider packages",
-                        ],
-                        enabled = DesktopExtensionBridge.available,
-                        onClick = { showAddRepo = true },
-                    )
-                }
-
-                row(DesktopStrings["d_install_local_sflx", "Install .sflx package"], "sflx", "spotiflac-ext", "file") {
-                    DesktopSettingsRow(
-                        icon = Icons.Rounded.FolderOpen,
-                        title = DesktopStrings["d_install_local_sflx", "Install .sflx package"],
-                        subtitle = DesktopStrings[
-                            "d_install_local_sflx_desc",
-                            "Load a local .sflx or .spotiflac-ext package file from your computer",
-                        ],
-                        enabled = DesktopExtensionBridge.available,
-                        onClick = {
-                            scope.launch {
-                                val picked = withContext(Dispatchers.IO) {
-                                    val dialog = FileDialog(null as Frame?, "Select .sflx package", FileDialog.LOAD)
-                                    dialog.setFilenameFilter { _, name ->
-                                        val lower = name.lowercase()
-                                        lower.endsWith(".sflx") || lower.endsWith(".spotiflac-ext") || lower.endsWith(".zip")
-                                    }
-                                    dialog.isVisible = true
-                                    val dir = dialog.directory
-                                    val file = dialog.file
-                                    if (dir != null && file != null) File(dir, file) else null
-                                } ?: return@launch
-                                val res = withContext(Dispatchers.IO) {
-                                    DesktopExtensionBridge.installPackageFile(picked)
+                item(key = "ext_installed_group") {
+                    DesktopGroupedCard(
+                        header = "${DesktopStrings["d_installed_extensions", "Installed extensions"]} · ${betaBadge.uppercase(Locale.ROOT)}",
+                    ) {
+                        if (installed.isEmpty()) {
+                            DesktopSettingsRow(
+                                icon = Icons.Rounded.Extension,
+                                title = DesktopStrings["d_no_extensions_installed", "No extensions installed yet"],
+                                subtitle = DesktopStrings[
+                                    "d_no_extensions_installed_desc",
+                                    "Add a repository link below and open it to install extensions, or load a local .sflx file",
+                                ],
+                            )
+                        } else {
+                            installed.forEachIndexed { idx, ext ->
+                                if (idx > 0) DesktopGroupedDivider()
+                                var enabled by remember(ext.id, refreshTick) {
+                                    mutableStateOf(persistence.extensionEnabled(ext.id))
                                 }
-                                res.fold(
-                                    onSuccess = {
-                                        statusMessage = "Installed ${it.displayName} v${it.version}"
-                                        refreshTick++
+                                DesktopSettingsRow(
+                                    icon = Icons.Rounded.Extension,
+                                    title = ext.displayName,
+                                    badge = betaBadge,
+                                    subtitle = buildString {
+                                        append("v").append(ext.version.ifBlank { "0.0.0" })
+                                        if (ext.hasSignedSession) {
+                                            val authed = DesktopExtensionBridge.sessionStatus(File(ext.installPath))
+                                                .getOrNull()?.authenticated == true
+                                            append(if (authed) " · Verified" else " · Verification required")
+                                        }
                                     },
-                                    onFailure = { statusMessage = it.message ?: "Install failed" },
+                                    onClick = { editingExt = ext },
+                                    trailing = {
+                                        Switch(
+                                            checked = enabled,
+                                            onCheckedChange = { checked ->
+                                                enabled = checked
+                                                persistence.setExtensionEnabled(ext.id, checked)
+                                                refreshTick++
+                                            },
+                                            colors = desktopSwitchColors(),
+                                        )
+                                    },
                                 )
                             }
-                        },
-                    )
+                        }
+                    }
+                }
+
+                item(key = "ext_about_group") {
+                    val creditTitle = DesktopStrings["d_extensions_mornye_credit_title", "Extension ecosystem by Mornye"]
+                    DesktopGroupedCard(
+                        header = DesktopStrings["d_extensions_about_section", "About"],
+                    ) {
+                        DesktopSettingsRow(
+                            icon = Icons.Rounded.Favorite,
+                            title = creditTitle,
+                            subtitle = DesktopStrings[
+                                "d_extensions_mornye_credit_desc",
+                                "Extension runtime and provider packages adapted from Mornye by zarzet. Support the Mornye maintainer on Ko-fi.",
+                            ],
+                            onClick = { DesktopExternalLinks.open("https://ko-fi.com/zarzet") },
+                            trailing = {
+                                DesktopGlassPillButton(
+                                    text = DesktopStrings["d_support_on_kofi", "Support on Ko-fi"],
+                                    onClick = { DesktopExternalLinks.open("https://ko-fi.com/zarzet") },
+                                )
+                            },
+                        )
+                    }
                 }
             }
+        }
+    }
 
-            val creditTitle = DesktopStrings["d_extensions_mornye_credit_title", "Extension ecosystem by Mornye"]
-            DesktopSearchableGroup(
-                search = search,
-                header = DesktopStrings["d_extensions_about_section", "About"],
+    if (showAddRepo) {
+        DesktopByoAddRepoDialog(
+            onDismiss = { showAddRepo = false },
+            onAdded = { url ->
+                persistence.addExtensionRepoUrl(url)
+                showAddRepo = false
+                refreshTick++
+                onOpenRepo(url)
+            },
+        )
+    }
+
+    editingExt?.let { ext ->
+        DesktopByoExtensionConfigDialog(
+            ext = ext,
+            persistence = persistence,
+            onDismiss = { editingExt = null },
+            onChanged = {
+                editingExt = null
+                refreshTick++
+            },
+        )
+    }
+}
+
+/**
+ * Tier 3 page: `Settings -> Sources and extensions -> Extensions -> <Repo Name>` (e.g. `Mornye Extensions`).
+ * Shows all providers offered by [repoUrl] with one-click install/remove and configuration.
+ */
+@Composable
+internal fun DesktopExtensionRepoPage(
+    repoUrl: String,
+    onBack: () -> Unit,
+) {
+    val persistence = remember { DesktopPersistence() }
+    var refreshTick by remember { mutableIntStateOf(0) }
+    var reloadKey by remember { mutableIntStateOf(0) }
+    var loading by remember(repoUrl) { mutableStateOf(true) }
+    var registry by remember(repoUrl) { mutableStateOf<DesktopExtensionRegistry?>(null) }
+    var status by remember(repoUrl) { mutableStateOf<String?>(null) }
+    var busyId by remember { mutableStateOf<String?>(null) }
+    var editingExt by remember { mutableStateOf<DesktopInstalledExtension?>(null) }
+    val installed = remember(refreshTick) { DesktopExtensionSource.installedExtensions() }
+    val installedById = remember(installed) { installed.associateBy { it.id } }
+    val scope = rememberCoroutineScope()
+    val repoTitle = remember(repoUrl) { extensionRepoDisplayName(repoUrl) }
+
+    LaunchedEffect(Unit) {
+        DesktopExtensionAuth.completions.collect { refreshTick++ }
+    }
+
+    LaunchedEffect(repoUrl, reloadKey) {
+        if (repoUrl.isBlank()) {
+            loading = false
+            return@LaunchedEffect
+        }
+        loading = true
+        status = null
+        val res = withContext(Dispatchers.IO) { DesktopExtensionBridge.fetchRegistry(repoUrl) }
+        loading = false
+        res.fold(
+            onSuccess = { registry = it },
+            onFailure = { status = it.message ?: "Failed to load repository" },
+        )
+    }
+
+    DesktopSettingsPageFrame {
+        Column(Modifier.fillMaxSize()) {
+            DesktopSettingsSubPageHeader(
+                title = repoTitle,
+                subtitle = repoUrl,
+                onBack = onBack,
+            )
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = 32.dp),
             ) {
-                row(creditTitle, "mornye", "zarzet", "credit", "donate", "ko-fi") {
-                    DesktopSettingsRow(
-                        icon = Icons.Rounded.Favorite,
-                        title = creditTitle,
-                        subtitle = DesktopStrings[
-                            "d_extensions_mornye_credit_desc",
-                            "Extension runtime and provider packages adapted from Mornye by zarzet. Support the Mornye maintainer on Ko-fi.",
-                        ],
-                        onClick = { DesktopExternalLinks.open("https://ko-fi.com/zarzet") },
-                        trailing = {
-                            DesktopGlassPillButton(
-                                text = DesktopStrings["d_support_on_kofi", "Support on Ko-fi"],
-                                onClick = { DesktopExternalLinks.open("https://ko-fi.com/zarzet") },
-                            )
-                        },
-                    )
+                item(key = "repo_providers_group") {
+                    DesktopGroupedCard(
+                        header = DesktopStrings["d_extension_repo_providers", "Available providers"],
+                        footer = status,
+                        topSpacing = 8.dp,
+                    ) {
+                        when {
+                            loading -> {
+                                DesktopSettingsRow(
+                                    icon = Icons.Rounded.Refresh,
+                                    title = DesktopStrings["d_checking", "Checking…"],
+                                    subtitle = repoUrl,
+                                )
+                            }
+                            registry?.extensions.orEmpty().isEmpty() -> {
+                                DesktopSettingsRow(
+                                    icon = Icons.Rounded.Refresh,
+                                    title = DesktopStrings["d_extension_repo_empty", "No providers found"],
+                                    subtitle = status ?: DesktopStrings["d_retry", "Retry"],
+                                    onClick = { reloadKey++ },
+                                )
+                            }
+                            else -> {
+                                val entries = registry?.extensions.orEmpty()
+                                entries.forEachIndexed { idx, entry ->
+                                    if (idx > 0) DesktopGroupedDivider()
+                                    val installedExt = installedById[entry.id]
+                                    val isInstalled = installedExt != null
+                                    DesktopSettingsRow(
+                                        icon = Icons.Rounded.Extension,
+                                        title = entry.displayName.ifBlank { entry.id },
+                                        subtitle = buildString {
+                                            append("v").append(entry.version.ifBlank { "0.0.0" })
+                                            if (entry.category.isNotBlank()) {
+                                                append(" · ").append(entry.category)
+                                            }
+                                            if (entry.description.isNotBlank()) {
+                                                append("\n").append(entry.description)
+                                            }
+                                        },
+                                        onClick = if (installedExt != null) {
+                                            { editingExt = installedExt }
+                                        } else null,
+                                        trailing = {
+                                            DesktopGlassPillButton(
+                                                text = when {
+                                                    busyId == entry.id -> "…"
+                                                    isInstalled -> DesktopStrings["remove", "Remove"]
+                                                    else -> DesktopStrings["d_install", "Install"]
+                                                },
+                                                destructive = isInstalled,
+                                                accent = !isInstalled,
+                                                enabled = busyId == null,
+                                                onClick = {
+                                                    busyId = entry.id
+                                                    status = null
+                                                    scope.launch {
+                                                        val result = withContext(Dispatchers.IO) {
+                                                            if (isInstalled) {
+                                                                DesktopExtensionBridge.uninstall(entry.id).map { Unit }
+                                                            } else {
+                                                                DesktopExtensionBridge.installPackageUrl(
+                                                                    entry.downloadUrl,
+                                                                    entry.sha256.ifBlank { null },
+                                                                ).map { Unit }
+                                                            }
+                                                        }
+                                                        busyId = null
+                                                        result.fold(
+                                                            onSuccess = {
+                                                                status = if (isInstalled) {
+                                                                    "Removed ${entry.displayName.ifBlank { entry.id }}"
+                                                                } else {
+                                                                    "Installed ${entry.displayName.ifBlank { entry.id }}"
+                                                                }
+                                                                refreshTick++
+                                                            },
+                                                            onFailure = { status = it.message ?: "Operation failed" },
+                                                        )
+                                                    }
+                                                },
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item(key = "repo_manage_group") {
+                    DesktopGroupedCard(
+                        header = DesktopStrings["d_extension_repo_manage", "Repository"],
+                    ) {
+                        DesktopSettingsRow(
+                            icon = Icons.Rounded.Refresh,
+                            title = DesktopStrings["d_extension_repo_refresh", "Refresh provider list"],
+                            subtitle = repoUrl,
+                            onClick = { reloadKey++ },
+                        )
+                        DesktopGroupedDivider()
+                        DesktopSettingsRow(
+                            icon = Icons.Rounded.DeleteOutline,
+                            title = DesktopStrings["d_remove_extension_repo", "Remove repository"],
+                            subtitle = DesktopStrings[
+                                "d_remove_extension_repo_desc",
+                                "Removes this repository URL from BitChord without uninstalling installed providers",
+                            ],
+                            trailing = {
+                                DesktopGlassPillButton(
+                                    text = DesktopStrings["remove", "Remove"],
+                                    destructive = true,
+                                    onClick = {
+                                        persistence.removeExtensionRepoUrl(repoUrl)
+                                        onBack()
+                                    },
+                                )
+                            },
+                            onClick = {
+                                persistence.removeExtensionRepoUrl(repoUrl)
+                                onBack()
+                            },
+                        )
+                    }
                 }
             }
         }
+    }
 
-        if (showAddRepo) {
-            DesktopByoAddRepoDialog(
-                onDismiss = { showAddRepo = false },
-                onAdded = { url ->
-                    persistence.addExtensionRepoUrl(url)
-                    showAddRepo = false
-                    browseRepoUrl = url
-                    refreshTick++
-                },
-            )
-        }
-
-        browseRepoUrl?.let { url ->
-            DesktopByoRegistryDialog(
-                repoUrl = url,
-                installedIds = installed.mapTo(mutableSetOf()) { it.id },
-                onDismiss = { browseRepoUrl = null },
-                onChanged = { refreshTick++ },
-                onRemoveRepo = {
-                    persistence.removeExtensionRepoUrl(url)
-                    browseRepoUrl = null
-                    refreshTick++
-                },
-            )
-        }
-
-        editingExt?.let { ext ->
-            DesktopByoExtensionConfigDialog(
-                ext = ext,
-                persistence = persistence,
-                onDismiss = { editingExt = null },
-                onChanged = {
-                    editingExt = null
-                    refreshTick++
-                },
-            )
-        }
+    editingExt?.let { ext ->
+        DesktopByoExtensionConfigDialog(
+            ext = ext,
+            persistence = persistence,
+            onDismiss = { editingExt = null },
+            onChanged = {
+                editingExt = null
+                refreshTick++
+            },
+        )
     }
 }
 
@@ -337,138 +562,6 @@ private fun DesktopByoAddRepoDialog(
                         },
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DesktopByoRegistryDialog(
-    repoUrl: String,
-    installedIds: Set<String>,
-    onDismiss: () -> Unit,
-    onChanged: () -> Unit,
-    onRemoveRepo: () -> Unit,
-) {
-    var loading by remember(repoUrl) { mutableStateOf(true) }
-    var registry by remember(repoUrl) { mutableStateOf<DesktopExtensionRegistry?>(null) }
-    var status by remember(repoUrl) { mutableStateOf<String?>(null) }
-    var busyId by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-
-    androidx.compose.runtime.LaunchedEffect(repoUrl) {
-        loading = true
-        val res = withContext(Dispatchers.IO) { DesktopExtensionBridge.fetchRegistry(repoUrl) }
-        loading = false
-        res.fold(
-            onSuccess = { registry = it },
-            onFailure = { status = it.message ?: "Failed to load repository" },
-        )
-    }
-
-    DesktopDialogPanel(onDismiss = onDismiss, maxWidth = 560, popup = true) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text(
-                text = runCatching { URI.create(repoUrl).host }.getOrNull().orEmpty().ifBlank { repoUrl },
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = DesktopInk,
-            )
-            status?.let {
-                Text(it, color = DesktopSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-            if (loading) {
-                Text(DesktopStrings["d_checking", "Checking…"], color = DesktopSecondary)
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(registry?.extensions.orEmpty(), key = { it.id }) { entry ->
-                        val isInstalled = entry.id in installedIds
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text(
-                                    entry.displayName.ifBlank { entry.id },
-                                    fontWeight = FontWeight.Medium,
-                                    color = DesktopInk,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    "v${entry.version} · ${entry.category.ifBlank { "extension" }}",
-                                    color = DesktopSecondary,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                                if (entry.description.isNotBlank()) {
-                                    Text(
-                                        entry.description,
-                                        color = DesktopSecondary.copy(alpha = 0.8f),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                            DesktopGlassPillButton(
-                                text = when {
-                                    busyId == entry.id -> "..."
-                                    isInstalled -> DesktopStrings["remove", "Remove"]
-                                    else -> "Install"
-                                },
-                                destructive = isInstalled,
-                                accent = !isInstalled,
-                                enabled = busyId == null,
-                                onClick = {
-                                    busyId = entry.id
-                                    status = null
-                                    scope.launch {
-                                        val result = withContext(Dispatchers.IO) {
-                                            if (isInstalled) {
-                                                DesktopExtensionBridge.uninstall(entry.id).map { Unit }
-                                            } else {
-                                                DesktopExtensionBridge.installPackageUrl(
-                                                    entry.downloadUrl,
-                                                    entry.sha256.ifBlank { null },
-                                                ).map { Unit }
-                                            }
-                                        }
-                                        busyId = null
-                                        result.fold(
-                                            onSuccess = {
-                                                status = if (isInstalled) "Removed ${entry.id}" else "Installed ${entry.id}"
-                                                onChanged()
-                                            },
-                                            onFailure = { status = it.message ?: "Operation failed" },
-                                        )
-                                    }
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                DesktopGlassPillButton(
-                    text = DesktopStrings["remove", "Remove"],
-                    destructive = true,
-                    onClick = onRemoveRepo,
-                )
-                DesktopGlassPillButton(
-                    text = DesktopStrings["close", "Close"],
-                    onClick = onDismiss,
-                )
             }
         }
     }
@@ -1316,18 +1409,26 @@ internal fun DesktopExtensionVerificationDialog(
     }
 }
 
+internal data class DesktopSearchProviderOption(
+    val id: String,
+    val displayName: String,
+    val extension: DesktopInstalledExtension? = null,
+    val addon: DesktopSourceConfig? = null,
+    val isAllAddons: Boolean = false,
+)
+
 @Composable
 internal fun DesktopSearchProviderDropdown(
     selectedProviderId: String,
-    extensions: List<DesktopInstalledExtension>,
+    providers: List<DesktopSearchProviderOption>,
     onSelect: (String) -> Unit,
     onMenuOpenChange: (Boolean) -> Unit = {},
 ) {
-    if (extensions.isEmpty()) return
+    if (providers.isEmpty()) return
     var expanded by remember { mutableStateOf(false) }
-    val selectedExt = extensions.firstOrNull { it.id == selectedProviderId }
-    val isCustomProvider = selectedExt != null
-    val label = selectedExt?.displayName ?: "YouTube Music"
+    val selectedProvider = providers.firstOrNull { it.id == selectedProviderId }
+    val isCustomProvider = selectedProvider != null
+    val label = selectedProvider?.displayName ?: "YouTube Music"
     val pillShape = RoundedCornerShape(9.dp)
     val ink = DesktopInk
     val isDark = DesktopIsDark
@@ -1393,7 +1494,7 @@ internal fun DesktopSearchProviderDropdown(
         ) {
             DropdownMenuItem(
                 text = { Text("YouTube Music", color = DesktopInk) },
-                trailingIcon = if (selectedExt == null) {
+                trailingIcon = if (selectedProvider == null) {
                     { Icon(Icons.Rounded.Check, contentDescription = null, tint = DesktopAccent) }
                 } else {
                     null
@@ -1404,10 +1505,10 @@ internal fun DesktopSearchProviderDropdown(
                     onSelect("youtube")
                 },
             )
-            extensions.forEach { ext ->
+            providers.forEach { provider ->
                 DropdownMenuItem(
-                    text = { Text(ext.displayName, color = DesktopInk) },
-                    trailingIcon = if (selectedExt?.id == ext.id) {
+                    text = { Text(provider.displayName, color = DesktopInk) },
+                    trailingIcon = if (selectedProvider?.id == provider.id) {
                         { Icon(Icons.Rounded.Check, contentDescription = null, tint = DesktopAccent) }
                     } else {
                         null
@@ -1415,7 +1516,7 @@ internal fun DesktopSearchProviderDropdown(
                     onClick = {
                         expanded = false
                         onMenuOpenChange(false)
-                        onSelect(ext.id)
+                        onSelect(provider.id)
                     },
                 )
             }

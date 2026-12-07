@@ -102,6 +102,9 @@ jobs:
       GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
       LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
       LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      DEFAULT_ADDON_URL: ${{ secrets.DEFAULT_ADDON_URL }}
+      DEFAULT_ADDON_KEY: ${{ secrets.DEFAULT_ADDON_KEY }}
+      ADDON_KEYS: ${{ secrets.ADDON_KEYS }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -236,6 +239,9 @@ jobs:
       GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
       LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
       LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      DEFAULT_ADDON_URL: ${{ secrets.DEFAULT_ADDON_URL }}
+      DEFAULT_ADDON_KEY: ${{ secrets.DEFAULT_ADDON_KEY }}
+      ADDON_KEYS: ${{ secrets.ADDON_KEYS }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4

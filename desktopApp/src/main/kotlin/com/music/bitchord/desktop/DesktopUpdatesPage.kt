@@ -156,6 +156,11 @@ internal fun DesktopUpdatesPage(onDismiss: () -> Unit) {
             item {
                 InstallationInfoCard()
             }
+
+            // Section 5: Maintainer & Credits
+            item {
+                MaintainerCreditsCard()
+            }
         }
     }
 
@@ -878,6 +883,56 @@ private fun InstallationInfoCard() {
                     style = MaterialTheme.typography.bodySmall,
                     color = DesktopSecondary,
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MaintainerCreditsCard() {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = DesktopStrings["d_credits_and_support", "Credits & Support"].uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.8.sp,
+            color = DesktopSecondary,
+            modifier = Modifier.padding(start = DesktopSettingsPageGutter + 14.dp, bottom = 8.dp),
+        )
+
+        DesktopGroupedCard(topSpacing = 0.dp) {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 6.dp)) {
+                InfoRow(
+                    label = DesktopStrings["d_desktop_maintainer", "Desktop Maintainer"],
+                    value = "efzynx",
+                    isLink = true,
+                    onClick = { DesktopExternalLinks.open("https://github.com/efzynx") },
+                )
+                DesktopGroupedDivider()
+                InfoRow(
+                    label = DesktopStrings["d_donate_support", "Support & Donations"],
+                    value = "ko-fi.com/efzynx",
+                    isLink = true,
+                    onClick = { DesktopExternalLinks.open("https://ko-fi.com/efzynx") },
+                )
+                DesktopGroupedDivider()
+                InfoRow(
+                    label = DesktopStrings["d_upstream_creator", "Original BitChord"],
+                    value = "Kushagra Singh",
+                    isLink = true,
+                    onClick = { DesktopExternalLinks.open("https://github.com/kushagrasinghx/BitChord") },
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    DesktopGlassPillButton(
+                        text = DesktopStrings["d_support_on_kofi", "Support on Ko-fi"],
+                        accent = true,
+                        onClick = { DesktopExternalLinks.open("https://ko-fi.com/efzynx") },
+                    )
+                }
             }
         }
     }

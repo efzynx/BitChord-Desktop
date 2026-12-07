@@ -494,6 +494,10 @@ internal class DesktopAddonClient(rawBaseUrl: String) {
             val parsed = Url(url)
             "${parsed.protocol.name}://${parsed.host}/***"
         }.getOrDefault("***")
+
+        /** Redacts any HTTP(S) URLs embedded inside a status or exception message. */
+        fun redactUrlsInText(text: String): String =
+            text.replace(Regex("""https?://\S+""")) { match -> redact(match.value) }
     }
 }
 
@@ -515,6 +519,19 @@ internal object DesktopAddonSource {
 
     /** Search rows kept so a `/stream` miss can fall back to the row's own URL. */
     private val rows = ConcurrentHashMap<String, DesktopAddonTrack>()
+
+    /** Most recent non-404 transport/server failure per source, with wall-clock timestamp. */
+    private val lastErrors = ConcurrentHashMap<String, Pair<Long, Throwable>>()
+
+    fun recentNetworkFailure(sourceId: String, sinceMs: Long): Throwable? =
+        lastErrors[sourceId]?.takeIf { (at, err) ->
+            at >= sinceMs && DesktopPlaybackErrorFormatter.isNetworkFailure(err)
+        }?.second
+
+    private fun noteError(sourceId: String, failure: Throwable?) {
+        if (failure == null || failure is DesktopAddonNotFound) return
+        lastErrors[sourceId] = System.currentTimeMillis() to failure
+    }
 
     fun trackKey(sourceId: String, trackId: String): String =
         TRACK_PREFIX + sourceId + SEPARATOR + trackId
@@ -538,6 +555,7 @@ internal object DesktopAddonSource {
     /** Drops everything held for a source that was edited or removed. */
     fun forget(sourceId: String) {
         clients.remove(sourceId)?.clear()
+        lastErrors.remove(sourceId)
         rows.keys.removeIf { it.startsWith("$sourceId$SEPARATOR") }
     }
 
@@ -607,7 +625,10 @@ internal object DesktopAddonSource {
         refreshPolicy(config)
         val tracks = client(config)
             .search(query, DesktopAddonClient.TIER_LOSSLESS)
-            .getOrElse { return@runCatching emptyList() }
+            .getOrElse { failure ->
+                noteError(config.id, failure)
+                return@runCatching emptyList()
+            }
         tracks.asSequence()
             .filter { it.id.isNotBlank() && it.title.isNotBlank() }
             .take(limit)
@@ -671,6 +692,7 @@ internal object DesktopAddonSource {
         if (answer == null) {
             // A 404 is the addon saying it does not hold this one, which is a miss, not a fault.
             val failure = outcome.exceptionOrNull()
+            noteError(config.id, failure)
             if (failure !is DesktopAddonNotFound) {
                 DesktopTrackLog.log(
                     "${config.displayName}: stream failed for ${reference.trackId} — " +

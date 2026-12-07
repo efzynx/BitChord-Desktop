@@ -386,6 +386,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -528,15 +530,6 @@ fun BitChordDesktopApp() {
     val overlays = remember { DesktopOverlays() }
     val searchExts = remember(overlays.settingsPage, destination) {
         DesktopExtensionSource.enabledSearchExtensions()
-    }
-    LaunchedEffect(searchExts) {
-        if (searchProviderId != "youtube" && searchExts.none { it.id == searchProviderId }) {
-            searchProviderId = "youtube"
-        }
-    }
-    LaunchedEffect(searchProviderId, searchExts) {
-        val selectedExt = searchExts.firstOrNull { it.id == searchProviderId } ?: return@LaunchedEffect
-        DesktopExtensionSource.verifyIfSessionMissing(selectedExt)
     }
     var downloads by remember { mutableStateOf(persistence.downloads()) }
     var localSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
@@ -1985,6 +1978,10 @@ fun BitChordDesktopApp() {
             .map { it.copy(positionMs = 0L, positionSampledAtNanos = 0L) }
             .distinctUntilChanged()
     }.collectAsState(initial = playbackEngine.state.value.copy(positionMs = 0L, positionSampledAtNanos = 0L))
+    LaunchedEffect(playback.error, playback.song?.videoId) {
+        val err = playback.error?.takeIf(String::isNotBlank) ?: return@LaunchedEffect
+        DesktopPlayerHost.messages.value = err
+    }
     val playbackPositionMs = remember(playbackEngine) {
         mutableLongStateOf(playbackEngine.state.value.positionMs)
     }
@@ -2471,16 +2468,63 @@ fun BitChordDesktopApp() {
                     }
                     return@launch
                 }
-                val activeExt = if (searchProviderId != "youtube") {
-                    DesktopExtensionSource.enabledSearchExtensions()
-                        .firstOrNull { it.id == searchProviderId }
-                } else {
-                    null
-                }
-                val outcome = if (activeExt != null) {
-                    DesktopExtensionSource.searchCatalog(activeExt, query, searchFilter)
-                } else {
-                    DesktopMusicSources.search(query, searchFilter)
+                val outcome = when {
+                    searchProviderId == "addons" -> {
+                        val enabledAddons = sourceConfigs.inSourceOrder()
+                            .filter { it.enabled && it.kind.needsServer && it.isComplete }
+                        if (enabledAddons.isEmpty()) {
+                            Result.failure(
+                                IllegalStateException(
+                                    DesktopStrings[
+                                        "d_search_addons_none_enabled",
+                                        "No addons enabled. Add or enable an addon in Settings → Sources and extensions.",
+                                    ],
+                                ),
+                            )
+                        } else {
+                            runCatching {
+                                coroutineScope {
+                                    enabledAddons.map { cfg ->
+                                        async {
+                                            when (cfg.kind) {
+                                                DesktopSourceKind.ADDON -> DesktopAddonSource.search(cfg, query, limit = 25)
+                                                else -> DesktopModuleSource.search(cfg, query, limit = 25)
+                                            }.getOrDefault(emptyList())
+                                        }
+                                    }.awaitAll().flatten()
+                                }.distinctBy { row ->
+                                    when (row) {
+                                        is SearchResult.Track -> row.song.videoId
+                                        is SearchResult.TopTrack -> row.song.videoId
+                                        else -> row.hashCode().toString()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    else -> {
+                        val activeProvider = if (searchProviderId != "youtube") {
+                            val activeAddon = sourceConfigs.inSourceOrder()
+                                .firstOrNull { it.enabled && it.kind.needsServer && it.isComplete && "addon:${it.id}" == searchProviderId }
+                            if (activeAddon != null) {
+                                DesktopSearchProviderOption(id = "addon:${activeAddon.id}", displayName = activeAddon.displayName, addon = activeAddon)
+                            } else {
+                                DesktopExtensionSource.enabledSearchExtensions()
+                                    .firstOrNull { it.id == searchProviderId }
+                                    ?.let { DesktopSearchProviderOption(id = it.id, displayName = it.displayName, extension = it) }
+                            }
+                        } else {
+                            null
+                        }
+                        when {
+                            activeProvider?.addon != null -> when (activeProvider.addon.kind) {
+                                DesktopSourceKind.ADDON -> DesktopAddonSource.search(activeProvider.addon, query, limit = 25)
+                                else -> DesktopModuleSource.search(activeProvider.addon, query, limit = 25)
+                            }
+                            activeProvider?.extension != null -> DesktopExtensionSource.searchCatalog(activeProvider.extension, query, searchFilter)
+                            else -> DesktopMusicSources.search(query, searchFilter)
+                        }
+                    }
                 }
                 outcome.fold(
                     onSuccess = { rows ->
@@ -2579,15 +2623,55 @@ fun BitChordDesktopApp() {
         } else {
             searchFocusRequested = true
         }
-        if (changed && query.isNotBlank()) {
-            search()
+        if (changed) {
+            if (query.isNotBlank()) {
+                search()
+            } else {
+                searchCommitted = false
+                searchError = null
+                searchRows = emptyList()
+            }
         }
     }
 
-    val activeSearchPlaceholder = remember(searchProviderId, searchExts) {
-        val extName = searchExts.firstOrNull { it.id == searchProviderId }?.displayName
-        if (extName != null) {
-            "${DesktopStrings["search", "Search"]} · $extName"
+    val searchProviders = remember(sourceConfigs, searchExts) {
+        val allAddonsOption = DesktopSearchProviderOption(
+            id = "addons",
+            displayName = DesktopStrings["d_search_addons", "Addons"],
+            isAllAddons = true,
+        )
+        val addonProviders = sourceConfigs.inSourceOrder()
+            .filter { it.enabled && it.kind.needsServer && it.isComplete }
+            .map { config ->
+                DesktopSearchProviderOption(
+                    id = "addon:${config.id}",
+                    displayName = config.displayName,
+                    addon = config,
+                )
+            }
+        val extProviders = searchExts.map { ext ->
+            DesktopSearchProviderOption(
+                id = ext.id,
+                displayName = ext.displayName,
+                extension = ext,
+            )
+        }
+        listOf(allAddonsOption) + addonProviders + extProviders
+    }
+    LaunchedEffect(searchProviders) {
+        if (searchProviderId != "youtube" && searchProviders.none { it.id == searchProviderId }) {
+            searchProviderId = "youtube"
+        }
+    }
+    LaunchedEffect(searchProviderId, searchProviders) {
+        val selectedExt = searchProviders.firstOrNull { it.id == searchProviderId }?.extension ?: return@LaunchedEffect
+        DesktopExtensionSource.verifyIfSessionMissing(selectedExt)
+    }
+
+    val activeSearchPlaceholder = remember(searchProviderId, searchProviders) {
+        val providerName = searchProviders.firstOrNull { it.id == searchProviderId }?.displayName
+        if (providerName != null) {
+            "${DesktopStrings["search", "Search"]} · $providerName"
         } else {
             DesktopStrings["search", "Search"]
         }
@@ -3678,7 +3762,6 @@ fun BitChordDesktopApp() {
         onSleepAfterTrack = { DesktopSleepTimer.startAfterTrack() },
         onShare = ::shareSong,
         onOpenDetails = { target ->
-            overlays.nowPlaying = false
             overlays.songDetailTarget = target
         },
     )
@@ -4164,6 +4247,14 @@ fun BitChordDesktopApp() {
                         welcomeDismissedThisSession = true
                         true
                     }
+                    overlays.spectrumTarget != null -> {
+                        overlays.spectrumTarget = null
+                        true
+                    }
+                    overlays.songDetailTarget != null -> {
+                        overlays.songDetailTarget = null
+                        true
+                    }
                     overlays.nowPlaying && PlayerBack.dispatch() -> true
                     overlays.nowPlaying -> {
                         overlays.nowPlaying = false
@@ -4290,11 +4381,11 @@ fun BitChordDesktopApp() {
                             ?: activeAccount?.name?.takeIf { it.isNotBlank() },
                         onOpenAccounts = { DesktopTrackLog.log("accounts: opening the switcher"); overlays.accounts = true },
                         searchPlaceholder = activeSearchPlaceholder,
-                        searchProviderPicker = if (searchExts.isNotEmpty()) {
+                        searchProviderPicker = if (searchProviders.isNotEmpty()) {
                             { onMenuOpenChange, refocusSearch ->
                                 DesktopSearchProviderDropdown(
                                     selectedProviderId = searchProviderId,
-                                    extensions = searchExts,
+                                    providers = searchProviders,
                                     onSelect = { nextId ->
                                         selectSearchProvider(nextId)
                                         refocusSearch()
@@ -4591,7 +4682,7 @@ fun BitChordDesktopApp() {
                         val message by DesktopPlayerHost.messages.collectAsState()
                         LaunchedEffect(message) {
                             if (message != null) {
-                                delay(2_500)
+                                delay(3_500)
                                 DesktopPlayerHost.messages.value = null
                             }
                         }
@@ -4952,13 +5043,6 @@ fun BitChordDesktopApp() {
                             onDismiss = { overlays.pipeline = false },
                         )
                     }
-                    overlays.spectrumTarget?.let { target ->
-                        DesktopAudioSpectrumDialog(
-                            initialSong = target,
-                            availableLocalSongs = (localSongs + downloads).distinctBy { it.localPath ?: it.videoId },
-                            onDismiss = { overlays.spectrumTarget = null },
-                        )
-                    }
                     overlays.songDetailTarget?.let { target ->
                         val isCurrentPlaying = playback.song?.videoId == target.videoId
                         DesktopSongDetailDialog(
@@ -4968,13 +5052,23 @@ fun BitChordDesktopApp() {
                             activeLyricsSource = lyrics?.source.takeIf { isCurrentPlaying || selectedSong?.videoId == target.videoId },
                             activeLyricsText = lyrics?.plainText.takeIf { isCurrentPlaying || selectedSong?.videoId == target.videoId },
                             onPlay = { playSong(it) },
-                            onAddToPlaylist = { playlistTarget = it },
+                            onAddToPlaylist = {
+                                overlays.songDetailTarget = null
+                                playlistTarget = it
+                            },
                             onInspectSpectrum = if (target.localUri != null || target.localPath != null) {
                                 { overlays.spectrumTarget = it }
                             } else {
                                 null
                             },
                             onDismiss = { overlays.songDetailTarget = null },
+                        )
+                    }
+                    overlays.spectrumTarget?.let { target ->
+                        DesktopAudioSpectrumDialog(
+                            initialSong = target,
+                            availableLocalSongs = (localSongs + downloads).distinctBy { it.localPath ?: it.videoId },
+                            onDismiss = { overlays.spectrumTarget = null },
                         )
                     }
                     overlays.replayYearStory?.let { targetYear ->
@@ -5050,7 +5144,7 @@ fun BitChordDesktopApp() {
                     val globalMessage by DesktopPlayerHost.messages.collectAsState()
                     LaunchedEffect(globalMessage) {
                         if (globalMessage != null) {
-                            delay(2_500)
+                            delay(3_500)
                             DesktopPlayerHost.messages.value = null
                         }
                     }
@@ -5321,6 +5415,17 @@ fun BitChordDesktopApp() {
                                 DesktopSettingsPage.SPOTIFY_CANVAS -> DesktopSpotifyCanvasDialog(
                                     onDismiss = ::goBack,
                                     onSaved = { spotifyCanvasCookie = it },
+                                )
+                                DesktopSettingsPage.EXTENSIONS -> DesktopExtensionsPage(
+                                    onOpenRepo = { repoUrl ->
+                                        overlays.extensionRepoUrl = repoUrl
+                                        overlays.settingsPage = DesktopSettingsPage.EXTENSION_REPO
+                                    },
+                                    onBack = ::goBack,
+                                )
+                                DesktopSettingsPage.EXTENSION_REPO -> DesktopExtensionRepoPage(
+                                    repoUrl = overlays.extensionRepoUrl.orEmpty(),
+                                    onBack = ::goBack,
                                 )
                                 DesktopSettingsPage.DISCORD -> DesktopDiscordPage(
                                     song = playback.song,
@@ -5603,7 +5708,11 @@ fun BitChordDesktopApp() {
                                                         onSuccess = { sourceStatus = sourceStatus + (candidate.id to it) },
                                                         onFailure = {
                                                             sourceStatus = sourceStatus +
-                                                                (candidate.id to (it.message ?: "Source unavailable"))
+                                                                (
+                                                                    candidate.id to DesktopAddonClient.redactUrlsInText(
+                                                                        it.message ?: "Source unavailable",
+                                                                    )
+                                                                )
                                                         },
                                                     )
                                                 }
@@ -5819,7 +5928,19 @@ fun BitChordDesktopApp() {
                             contentPadding = sharedPagePadding,
                             showTitle = true,
                         )
-                        DesktopDestination.SEARCH -> SearchScreen(
+                        DesktopDestination.SEARCH -> {
+                            val isAddonSearch = searchProviderId == "addons" ||
+                                searchProviders.firstOrNull { it.id == searchProviderId }?.addon != null
+                            val addonSearchSongs = remember(searchRows) {
+                                searchRows.mapNotNull { row ->
+                                    when (row) {
+                                        is SearchResult.Track -> row.song
+                                        is SearchResult.TopTrack -> row.song
+                                        else -> null
+                                    }
+                                }
+                            }
+                            SearchScreen(
                             title = DesktopStrings["search", "Search"],
                                 query = query,
                                 onQueryChange = ::editQuery,
@@ -5833,10 +5954,22 @@ fun BitChordDesktopApp() {
                                     if (query.isNotBlank()) search()
                                 },
                                 results = when {
+                                    isAddonSearch -> null
                                     searchLoading -> UiState.Loading
                                     searchError != null -> UiState.Error(searchError!!)
                                     searchCommitted -> UiState.Success(searchRows)
                                     else -> null
+                                },
+                                searchingAddons = isAddonSearch,
+                                addonResults = if (isAddonSearch) {
+                                    when {
+                                        searchLoading -> UiState.Loading
+                                        searchError != null -> UiState.Error(searchError!!)
+                                        searchCommitted -> UiState.Success(addonSearchSongs)
+                                        else -> null
+                                    }
+                                } else {
+                                    null
                                 },
                                 loadingMore = false,
                                 onLoadMore = {},
@@ -5910,16 +6043,16 @@ fun BitChordDesktopApp() {
                                 contentPadding = sharedPagePadding,
                                 topPadding = if (LocalDesktopCompact.current || sidebarMinimized) 12.dp else sharedPageTopPadding,
                                 showField = LocalDesktopCompact.current || sidebarMinimized,
-                                sourceSwitcher = if ((LocalDesktopCompact.current || sidebarMinimized) && searchExts.isNotEmpty()) {
+                                sourceSwitcher = if ((LocalDesktopCompact.current || sidebarMinimized) && searchProviders.isNotEmpty()) {
                                     {
-                                        val options = listOf("YouTube Music") + searchExts.map { it.displayName }
-                                        val selectedIdx = searchExts.indexOfFirst { it.id == searchProviderId }
+                                        val options = listOf("YouTube Music") + searchProviders.map { it.displayName }
+                                        val selectedIdx = searchProviders.indexOfFirst { it.id == searchProviderId }
                                             .let { if (it >= 0) it + 1 else 0 }
                                         PillSegmentedControl(
                                             options = options,
                                             selectedIndex = selectedIdx,
                                             onSelect = { idx ->
-                                                val nextId = if (idx == 0) "youtube" else searchExts[idx - 1].id
+                                                val nextId = if (idx == 0) "youtube" else searchProviders[idx - 1].id
                                                 selectSearchProvider(nextId)
                                             },
                                         )
@@ -5928,6 +6061,7 @@ fun BitChordDesktopApp() {
                                     null
                                 },
                             )
+                        }
                         DesktopDestination.LIBRARY -> LibraryScreen(
                             signedIn = youtubeSignedIn,
                             state = libraryState,
