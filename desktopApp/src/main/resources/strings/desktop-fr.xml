@@ -814,4 +814,5 @@
     <string name="d_error_lossless_source_disabled">Aucune source sans perte active. Activez un module ou passez en Auto.</string>
     <string name="d_error_high_source_disabled">Aucune source haute qualité active. Activez JioSaavn ou passez en Auto.</string>
     <string name="d_error_local_file_missing">Fichier audio introuvable sur le disque</string>
+    <string name="d_builtin_addon_key_expired">La clé du module intégré a expiré. Veuillez mettre à jour BitChord Desktop.</string>
 </resources>

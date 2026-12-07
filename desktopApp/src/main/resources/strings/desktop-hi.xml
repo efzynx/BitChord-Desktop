@@ -814,4 +814,5 @@
     <string name="d_error_lossless_source_disabled">कोई लॉसलेस स्रोत सक्षम नहीं है। ऐड-ऑन सक्षम करें या ऑटो चुनें।</string>
     <string name="d_error_high_source_disabled">कोई उच्च गुणवत्ता स्रोत सक्षम नहीं है। JioSaavn सक्षम करें या ऑटो चुनें।</string>
     <string name="d_error_local_file_missing">डिस्क पर ऑडियो फ़ाइल नहीं मिली</string>
+    <string name="d_builtin_addon_key_expired">बिल्ट-इन ऐड-ऑन की समाप्त हो गई है। कृपया BitChord Desktop अपडेट करें।</string>
 </resources>

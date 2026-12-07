@@ -250,4 +250,10 @@ internal object DesktopMusicSources {
     fun hasYouTubeOriginal(song: Song): Boolean = DesktopSourceRegistry.hasYouTubeOriginal(song)
 
     fun mayServeFromAddon(song: Song): Boolean = DesktopSourceRegistry.mayServeFromAddon(song)
+
+    suspend fun findStrictLosslessMatch(song: Song): Song? =
+        DesktopSourceRegistry.findStrictLosslessMatch(song)
+
+    suspend fun searchAddonStation(seedSong: Song, limit: Int): List<Song> =
+        DesktopSourceRegistry.searchAddonStation(seedSong, limit)
 }

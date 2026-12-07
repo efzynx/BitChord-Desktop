@@ -90,4 +90,28 @@ class DesktopAudioQualityTest {
         )
         assertEquals(DesktopStrictQualityException.Reason.SOURCE_NOT_FOUND, notFoundErr.reason)
     }
+
+    @Test
+    fun `download-only extensions are excluded from passive streaming playback`() {
+        val downloadOnly = DesktopInstalledExtension(
+            id = "apple-music",
+            displayName = "Apple Music",
+            version = "1.0.0",
+            description = "",
+            extTypes = listOf("metadata_provider", "download_provider"),
+            installPath = "/tmp/apple-music",
+        )
+        val streamCapable = DesktopInstalledExtension(
+            id = "stream-ext",
+            displayName = "Stream Ext",
+            version = "1.0.0",
+            description = "",
+            extTypes = listOf("stream_provider"),
+            installPath = "/tmp/stream-ext",
+        )
+        assertFalse(DesktopExtensionSource.isStreamCapable(downloadOnly))
+        assertTrue(DesktopExtensionSource.isDownloadCapable(downloadOnly))
+        assertTrue(DesktopExtensionSource.isStreamCapable(streamCapable))
+        assertTrue(DesktopExtensionSource.isDownloadCapable(streamCapable))
+    }
 }

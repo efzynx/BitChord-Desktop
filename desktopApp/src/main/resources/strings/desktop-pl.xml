@@ -814,4 +814,5 @@
     <string name="d_error_lossless_source_disabled">Brak aktywnych źródeł bezstratnych. Włącz dodatek lub przełącz na Auto.</string>
     <string name="d_error_high_source_disabled">Brak aktywnych źródeł wysokiej jakości. Włącz JioSaavn lub przełącz na Auto.</string>
     <string name="d_error_local_file_missing">Nie znaleziono pliku audio na dysku</string>
+    <string name="d_builtin_addon_key_expired">Klucz wbudowanego dodatku wygasł. Zaktualizuj BitChord Desktop.</string>
 </resources>

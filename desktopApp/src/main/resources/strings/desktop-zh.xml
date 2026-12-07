@@ -814,4 +814,5 @@
     <string name="d_error_lossless_source_disabled">未启用无损音源。请启用插件或切换为自动。</string>
     <string name="d_error_high_source_disabled">未启用高音质音源。请启用 JioSaavn 或切换为自动。</string>
     <string name="d_error_local_file_missing">磁盘上未找到音频文件</string>
+    <string name="d_builtin_addon_key_expired">内置插件密钥已过期，请更新 BitChord Desktop。</string>
 </resources>

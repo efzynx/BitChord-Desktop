@@ -814,4 +814,5 @@
     <string name="d_error_lossless_source_disabled">Нет включённых источников Lossless. Включите аддон или переключитесь на Авто.</string>
     <string name="d_error_high_source_disabled">Нет включённых источников высокого качества. Включите JioSaavn или переключитесь на Авто.</string>
     <string name="d_error_local_file_missing">Аудиофайл не найден на диске</string>
+    <string name="d_builtin_addon_key_expired">Срок действия ключа встроенного аддона истёк. Пожалуйста, обновите BitChord Desktop.</string>
 </resources>

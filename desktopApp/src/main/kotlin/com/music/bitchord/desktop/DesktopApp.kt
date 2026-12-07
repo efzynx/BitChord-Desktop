@@ -762,8 +762,39 @@ fun BitChordDesktopApp() {
     }
 
     /** Opens whatever the queue is currently pointing at. */
-    fun playCurrent(startPlaying: Boolean = true) {
+    val unavailableLosslessIds = remember { mutableStateListOf<String>() }
+    var autoAdvancePending by remember { mutableStateOf(false) }
+    var consecutiveLosslessSkips by remember { mutableStateOf(0) }
+
+    LaunchedEffect(audioQuality, sourceConfigs) {
+        unavailableLosslessIds.clear()
+        DesktopStreamPreCache.cancelActive()
+    }
+
+    fun nextUpcomingSong(skipUnavailableLossless: Boolean): Song? {
+        val currentId = selectedSong?.videoId ?: return null
+        if (repeatMode == DesktopRepeatMode.ONE) return null
+        val songs = liveQueue.songs
+        if (songs.isEmpty()) return null
+        val startIdx = liveQueue.index.takeIf { it in songs.indices }
+            ?: songs.indexOfFirst { it.videoId == currentId }.takeIf { it >= 0 }
+            ?: return null
+        val repeatAll = repeatMode == DesktopRepeatMode.ALL
+        val maxSteps = if (repeatAll) songs.size - 1 else (songs.lastIndex - startIdx)
+        for (step in 1..maxSteps) {
+            val idx = if (repeatAll) (startIdx + step) % songs.size else startIdx + step
+            val candidate = songs[idx]
+            if (candidate.videoId == currentId) continue
+            if (skipUnavailableLossless && candidate.videoId in unavailableLosslessIds) continue
+            return candidate
+        }
+        return null
+    }
+
+    fun playCurrent(startPlaying: Boolean = true, autoAdvance: Boolean = false) {
         val song = liveQueue.current ?: return
+        autoAdvancePending = autoAdvance
+        if (!autoAdvance) consecutiveLosslessSkips = 0
         selectedSong = song
         history = (listOf(song) + history.filterNot { it.videoId == song.videoId }).take(50)
         saveQueue()
@@ -1477,34 +1508,52 @@ fun BitChordDesktopApp() {
         }
     }
 
-    fun playNext() {
+    fun advanceNext(autoAdvance: Boolean) {
         if (DesktopListenTogether.state.value.controlsLocked) return
+        val skipUnavailable = autoAdvance && audioQuality == DesktopAudioQuality.LOSSLESS
         // Automix on skip: when enabled and the next deck is already prepared, blend into it over a
         // short crossfade instead of cutting. The blend's own hand-off advances the queue, so a
         // successful mix returns here without touching liveQueue; anything else falls through to the
         // ordinary skip below.
         if (automixOnSkip && repeatMode != DesktopRepeatMode.ONE) {
-            val currentId = selectedSong?.videoId
-            val upcoming = currentId?.let {
-                liveQueue.followingFor(it, repeatAll = repeatMode == DesktopRepeatMode.ALL)
-            }
+            val upcoming = nextUpcomingSong(skipUnavailableLossless = audioQuality == DesktopAudioQuality.LOSSLESS)
             if (upcoming != null && playbackEngine.beginSkipMix(upcoming.videoId, SKIP_MIX_ON_SKIP_SECONDS)) {
                 return
             }
         }
+        if (skipUnavailable && liveQueue.songs.isNotEmpty()) {
+            val repeatAll = repeatMode == DesktopRepeatMode.ALL
+            val songs = liveQueue.songs
+            val startIdx = liveQueue.index.coerceIn(songs.indices)
+            val maxSteps = if (repeatAll) songs.size - 1 else (songs.lastIndex - startIdx)
+            for (step in 1..maxSteps) {
+                val idx = if (repeatAll) (startIdx + step) % songs.size else startIdx + step
+                if (songs[idx].videoId !in unavailableLosslessIds) {
+                    liveQueue = liveQueue.copy(index = idx)
+                    playCurrent(autoAdvance = true)
+                    return
+                }
+            }
+            if (DesktopAutoplay.enabled(DesktopListenTogether.state.value, autoplay)) {
+                loadAutoplaySongs(playFirst = true)
+            }
+            return
+        }
         when {
             liveQueue.hasNext -> {
                 liveQueue = liveQueue.next()
-                playCurrent()
+                playCurrent(autoAdvance = autoAdvance)
             }
             repeatMode == DesktopRepeatMode.ALL && liveQueue.songs.isNotEmpty() -> {
                 liveQueue = liveQueue.copy(index = 0)
-                playCurrent()
+                playCurrent(autoAdvance = autoAdvance)
             }
             DesktopAutoplay.enabled(DesktopListenTogether.state.value, autoplay) ->
                 loadAutoplaySongs(playFirst = true)
         }
     }
+
+    fun playNext() = advanceNext(autoAdvance = false)
 
     fun playPrevious() {
         if (DesktopListenTogether.state.value.controlsLocked) return
@@ -1715,7 +1764,7 @@ fun BitChordDesktopApp() {
                         song?.let { startSong(it, true) }
                     }
                 } else {
-                    playNext()
+                    advanceNext(autoAdvance = true)
                 }
             },
             onCrossfaded = { song ->
@@ -1910,7 +1959,7 @@ fun BitChordDesktopApp() {
     // the next song at a different moment and be dragged back by a correcting seek. The transition a
     // party shares is the plain one. The settings themselves are left alone and come back after.
     val inParty = partyState.inParty
-    LaunchedEffect(automix, automixOnSkip, automixPhraseBars, crossfadeSeconds, inParty, audioQuality, selectedSong?.videoId, queue, liveQueue.index, shuffle, repeatMode) {
+    LaunchedEffect(automix, automixOnSkip, automixPhraseBars, crossfadeSeconds, inParty, audioQuality, selectedSong?.videoId, queue, liveQueue.index, shuffle, repeatMode, unavailableLosslessIds.size) {
         playbackEngine.setAutomixEnabled(automix && !inParty)
         playbackEngine.setAutomixPhraseBars(if (automix && !inParty) automixPhraseBars else 0)
         playbackEngine.setCrossfadeSeconds(if (inParty) 0 else crossfadeSeconds)
@@ -1921,9 +1970,7 @@ fun BitChordDesktopApp() {
         // blended into a song from history whenever the current one was not at the top.
         // Repeat-one prepares nothing: the track ends and [onEnded] starts it again, rather than
         // blending into the next one.
-        val next = selectedSong
-            ?.takeIf { repeatMode != DesktopRepeatMode.ONE }
-            ?.let { liveQueue.followingFor(it.videoId, repeatAll = repeatMode == DesktopRepeatMode.ALL) }
+        val next = nextUpcomingSong(skipUnavailableLossless = audioQuality == DesktopAudioQuality.LOSSLESS)
         playbackEngine.prepareNext(next)
     }
     // Topped up on every track change, the way Android does it, rather than only once the queue has
@@ -1978,9 +2025,135 @@ fun BitChordDesktopApp() {
             .map { it.copy(positionMs = 0L, positionSampledAtNanos = 0L) }
             .distinctUntilChanged()
     }.collectAsState(initial = playbackEngine.state.value.copy(positionMs = 0L, positionSampledAtNanos = 0L))
-    LaunchedEffect(playback.error, playback.song?.videoId) {
+    LaunchedEffect(playback.isPlaying, playback.error, playback.song?.videoId) {
+        if (playback.isPlaying && playback.error == null) {
+            autoAdvancePending = false
+            consecutiveLosslessSkips = 0
+        }
+    }
+    LaunchedEffect(playback.error, playback.errorIsSourceNotFound, playback.song?.videoId) {
         val err = playback.error?.takeIf(String::isNotBlank) ?: return@LaunchedEffect
+        val failedId = playback.song?.videoId
+        if (autoAdvancePending &&
+            audioQuality == DesktopAudioQuality.LOSSLESS &&
+            playback.errorIsSourceNotFound &&
+            failedId != null
+        ) {
+            if (failedId !in unavailableLosslessIds) {
+                unavailableLosslessIds += failedId
+            }
+            if (consecutiveLosslessSkips < 5 && nextUpcomingSong(skipUnavailableLossless = true) != null) {
+                consecutiveLosslessSkips++
+                DesktopTrackLog.log("lossless playlist: skipping '${playback.song?.title}' (not available in lossless)")
+                advanceNext(autoAdvance = true)
+                return@LaunchedEffect
+            }
+        }
+        autoAdvancePending = false
         DesktopPlayerHost.messages.value = err
+    }
+    // Background sequential lookahead & stream pre-cache for the upcoming track (max 1 active
+    // download at a time, gentle on server rate limits and concurrency caps).
+    LaunchedEffect(
+        audioQuality,
+        selectedSong?.videoId,
+        playback.isLoading,
+        playback.error,
+        liveQueue.index,
+        queue,
+        repeatMode,
+        sourceConfigs,
+        unavailableLosslessIds.size,
+    ) {
+        if (selectedSong == null || playback.isLoading || playback.error != null) return@LaunchedEffect
+        if (repeatMode == DesktopRepeatMode.ONE) return@LaunchedEffect
+        if (audioQuality != DesktopAudioQuality.LOSSLESS && audioQuality != DesktopAudioQuality.AUTO) return@LaunchedEffect
+
+        // Let the active track settle before starting any background lookahead or pre-cache.
+        delay(5_000L)
+        if (playbackEngine.state.value.isLoading || playbackEngine.state.value.error != null) return@LaunchedEffect
+
+        if (audioQuality == DesktopAudioQuality.LOSSLESS) {
+            val songs = liveQueue.songs
+            val currentId = selectedSong?.videoId ?: return@LaunchedEffect
+            val startIdx = liveQueue.index.takeIf { it in songs.indices }
+                ?: songs.indexOfFirst { it.videoId == currentId }.takeIf { it >= 0 }
+                ?: return@LaunchedEffect
+            val repeatAll = repeatMode == DesktopRepeatMode.ALL
+            val maxLookahead = minOf(3, if (repeatAll) songs.size - 1 else (songs.lastIndex - startIdx))
+            var nextPlayable: Pair<Song, Song>? = null
+            for (step in 1..maxLookahead) {
+                val idx = if (repeatAll) (startIdx + step) % songs.size else startIdx + step
+                val candidate = songs[idx]
+                if (candidate.videoId == currentId || candidate.videoId in unavailableLosslessIds) continue
+                if (DesktopDownloadManager.savedFile(candidate) != null ||
+                    DesktopStreamPreCache.isCached(candidate, DesktopAudioQuality.LOSSLESS)
+                ) {
+                    playbackEngine.prepareNext(candidate)
+                    return@LaunchedEffect
+                }
+                val matched = DesktopMusicSources.findStrictLosslessMatch(candidate)
+                if (matched == null) {
+                    if (candidate.videoId !in unavailableLosslessIds) {
+                        unavailableLosslessIds += candidate.videoId
+                    }
+                    continue
+                }
+                nextPlayable = candidate to matched
+                break
+            }
+            val (candidate, matched) = nextPlayable ?: return@LaunchedEffect
+            // Defer media pre-cache until the active track is safely past its initial pull (<= 40s
+            // remaining or >= 65% played) so a cold Hi-Res active track never competes with prefetch.
+            while (currentCoroutineContext().isActive) {
+                val st = playbackEngine.state.value
+                if (st.isLoading || st.error != null) return@LaunchedEffect
+                val dur = st.durationMs
+                val rem = dur - st.positionMs
+                if (dur > 0L && (rem <= 40_000L || st.positionMs >= (dur * 65L) / 100L)) break
+                delay(2_000L)
+            }
+            DesktopStreamPreCache.schedulePrefetch(
+                song = candidate,
+                quality = DesktopAudioQuality.LOSSLESS,
+                resolver = {
+                    DesktopMusicSources.resolve(matched, DesktopAudioQuality.LOSSLESS.name).getOrNull()
+                },
+                onReady = {
+                    if (nextUpcomingSong(skipUnavailableLossless = true)?.videoId == candidate.videoId) {
+                        playbackEngine.prepareNext(candidate)
+                    }
+                },
+            )
+        } else {
+            val upcoming = nextUpcomingSong(skipUnavailableLossless = false) ?: return@LaunchedEffect
+            if (DesktopDownloadManager.savedFile(upcoming) != null ||
+                DesktopStreamPreCache.isCached(upcoming, DesktopAudioQuality.AUTO)
+            ) {
+                return@LaunchedEffect
+            }
+            // Wait until remaining playback is <= 45s before pre-caching in Auto mode.
+            while (currentCoroutineContext().isActive) {
+                val st = playbackEngine.state.value
+                val rem = st.durationMs - st.positionMs
+                if (st.durationMs > 0L && rem <= 45_000L) break
+                delay(2_000L)
+            }
+            DesktopStreamPreCache.schedulePrefetch(
+                song = upcoming,
+                quality = DesktopAudioQuality.AUTO,
+                resolver = {
+                    DesktopMusicSources.resolve(upcoming, DesktopAudioQuality.AUTO.name)
+                        .getOrNull()
+                        ?.takeIf { it.sourceId != "youtube" }
+                },
+                onReady = {
+                    if (nextUpcomingSong(skipUnavailableLossless = false)?.videoId == upcoming.videoId) {
+                        playbackEngine.prepareNext(upcoming)
+                    }
+                },
+            )
+        }
     }
     val playbackPositionMs = remember(playbackEngine) {
         mutableLongStateOf(playbackEngine.state.value.positionMs)

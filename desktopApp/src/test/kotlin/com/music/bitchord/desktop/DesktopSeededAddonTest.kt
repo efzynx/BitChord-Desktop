@@ -4,11 +4,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class DesktopSeededAddonTest {
 
     @Test
     fun `resolveUrl falls back to default Monochrome domain and normalizes trailing segments`() {
+        assertEquals("BitChord Desktop (Monochrome)", DesktopSeededAddon.DEFAULT_LABEL)
         assertEquals(
             DesktopSeededAddon.DEFAULT_BASE_URL,
             DesktopSeededAddon.resolveUrl(null),
@@ -21,6 +23,33 @@ class DesktopSeededAddonTest {
             "https://bitchorddesk-addon-efzyn-monochrome.today.ai.id/secret123",
             DesktopSeededAddon.resolveUrl("https://bitchorddesk-addon-efzyn-monochrome.today.ai.id/secret123/manifest.json"),
         )
+    }
+
+    @Test
+    fun `multi-key entries rotate automatically by expiry date and report expired when all pass`() {
+        val entries = DesktopSeededAddon.parseKeys("key_dec@2026-12-31,key_jan@2027-01-31")
+        assertEquals(2, entries.size)
+
+        // Valid on Dec 7 and on the Dec 31 expiry date itself -> uses key_dec.
+        assertEquals(
+            "https://bitchorddesk-addon-efzyn-monochrome.today.ai.id/key_dec",
+            DesktopSeededAddon.resolveEndpoint(DesktopSeededAddon.DEFAULT_BASE_URL, entries, LocalDate.of(2026, 12, 7)),
+        )
+        assertFalse(DesktopSeededAddon.isExpiredFor(entries, LocalDate.of(2026, 12, 31)))
+        assertEquals(
+            "https://bitchorddesk-addon-efzyn-monochrome.today.ai.id/key_dec",
+            DesktopSeededAddon.resolveEndpoint(DesktopSeededAddon.DEFAULT_BASE_URL, entries, LocalDate.of(2026, 12, 31)),
+        )
+
+        // On Jan 1, 2027 -> automatically rotates to key_jan.
+        assertFalse(DesktopSeededAddon.isExpiredFor(entries, LocalDate.of(2027, 1, 1)))
+        assertEquals(
+            "https://bitchorddesk-addon-efzyn-monochrome.today.ai.id/key_jan",
+            DesktopSeededAddon.resolveEndpoint(DesktopSeededAddon.DEFAULT_BASE_URL, entries, LocalDate.of(2027, 1, 1)),
+        )
+
+        // On Feb 1, 2027 -> all keys expired.
+        assertTrue(DesktopSeededAddon.isExpiredFor(entries, LocalDate.of(2027, 2, 1)))
     }
 
     @Test
@@ -38,7 +67,7 @@ class DesktopSeededAddonTest {
         assertTrue(builtIn.isBuiltInAddon)
         assertFalse(builtIn.isUserAdded)
         assertTrue(builtIn.enabled)
-        assertEquals(DesktopSeededAddon.DEFAULT_LABEL, builtIn.displayName)
+        assertEquals("BitChord Desktop (Monochrome)", builtIn.displayName)
         assertEquals("https://bitchorddesk-addon-efzyn-monochrome.today.ai.id/key-v1", builtIn.baseUrl)
 
         val storedOff = seeded.map {

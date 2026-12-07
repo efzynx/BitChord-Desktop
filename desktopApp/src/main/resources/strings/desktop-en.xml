@@ -814,4 +814,5 @@
     <string name="d_error_lossless_source_disabled">No lossless source enabled. Enable an addon or switch to Auto.</string>
     <string name="d_error_high_source_disabled">No high quality source enabled. Enable JioSaavn or switch to Auto.</string>
     <string name="d_error_local_file_missing">Audio file not found on disk</string>
+    <string name="d_builtin_addon_key_expired">Built-in addon key has expired. Please update BitChord Desktop.</string>
 </resources>

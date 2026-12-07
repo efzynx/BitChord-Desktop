@@ -486,6 +486,7 @@ class DesktopPlaybackEngine(
         if (song == null || transitionSecondsFor(song) == 0) return
         nextSong = song
         val local = DesktopDownloadManager.savedFile(song)?.toAbsolutePath()?.toString()?.let { DesktopStream(it) }
+            ?: DesktopStreamPreCache.cachedStreamFor(song, DesktopMusicSources.ceiling(audioQuality))
         nextLocalStream = local
         if (local == null && DesktopMusicSources.mayServeFromAddon(song)) {
             DesktopTrackLog.log("'${song.title}' may come from an addon, so it is not read ahead")
@@ -509,6 +510,7 @@ class DesktopPlaybackEngine(
      * [release], then waits for the audio thread to close its decoders and the output stream.
      */
     fun shutdown(timeoutMs: Long = 2_000) {
+        DesktopStreamPreCache.shutdown()
         release()
         runCatching { thread.join(timeoutMs) }
     }

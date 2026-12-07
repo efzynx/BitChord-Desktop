@@ -814,4 +814,5 @@
     <string name="d_error_lossless_source_disabled">Belum ada sumber lossless aktif. Aktifkan addon atau ubah ke Auto.</string>
     <string name="d_error_high_source_disabled">Belum ada sumber kualitas tinggi aktif. Aktifkan JioSaavn atau ubah ke Auto.</string>
     <string name="d_error_local_file_missing">File audio tidak ditemukan di penyimpanan</string>
+    <string name="d_builtin_addon_key_expired">Kunci addon bawaan sudah kedaluwarsa. Silakan perbarui BitChord Desktop.</string>
 </resources>

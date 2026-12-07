@@ -324,7 +324,12 @@ internal class DesktopAudioDecoder : DesktopSampleSource {
      * client.
      */
     private fun windowedContext(url: String, headers: Map<String, String>): AVFormatContext {
-        val source = DesktopRangeStream(url, headers)
+        val source = DesktopRangeStream(
+            url = url,
+            headers = headers,
+            windowBytes = AUDIO_RANGE_WINDOW_BYTES,
+            prefetchNextWindow = true,
+        )
         val scratch = ByteArray(IO_BUFFER_BYTES)
         val read = object : Read_packet_Pointer_BytePointer_int() {
             override fun call(opaque: Pointer?, buffer: BytePointer?, size: Int): Int {
@@ -607,6 +612,9 @@ internal class DesktopAudioDecoder : DesktopSampleSource {
 
         /** How much FFmpeg buffers between calls into [DesktopRangeStream]. */
         const val IO_BUFFER_BYTES = 64 * 1024
+
+        /** 1 MiB HTTP Range windows with async next-window prefetch for smooth Hi-Res FLAC playback. */
+        const val AUDIO_RANGE_WINDOW_BYTES = 1024 * 1024
 
         /** Further apart than any index point, cue or segment lands before its target. */
         const val MAX_SEEK_TRIM_US = 30_000_000L

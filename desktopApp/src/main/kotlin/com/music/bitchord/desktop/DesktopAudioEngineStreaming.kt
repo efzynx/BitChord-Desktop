@@ -38,11 +38,22 @@ internal fun DesktopPlaybackEngine.loadInternal(
         // streaming when their file has been deleted from disk; surface the missing-file error.
         val isLocalRecord = song.localPath != null || song.localUri != null
         val localUrl = DesktopDownloadManager.savedFile(song)?.toAbsolutePath()?.toString()
+        val qualityMode = DesktopMusicSources.ceiling(audioQuality)
+        val preCached = if (localUrl == null && !isLocalRecord && excludedSourceId == null) {
+            DesktopStreamPreCache.cachedStreamFor(song, qualityMode)
+        } else {
+            null
+        }
         val resolved = if (localUrl != null) {
             Result.success(DesktopLiveResolution(DesktopStream(localUrl)))
         } else if (isLocalRecord) {
             Result.failure(IllegalStateException("Downloaded or local audio file no longer exists on disk"))
+        } else if (preCached != null) {
+            DesktopTrackLog.log("pre-cache hit: playing '${song.title}' from local cache")
+            Result.success(DesktopLiveResolution(preCached))
         } else {
+            // Free bandwidth for immediate playback before starting a live resolve.
+            DesktopStreamPreCache.cancelActive()
             DesktopMusicSources.resolveLive(song, audioQuality, excludedSourceId)
         }
         resolved.fold(
@@ -60,6 +71,8 @@ internal fun DesktopPlaybackEngine.loadInternal(
             onFailure = { failure ->
                 val reported = priorFailure ?: failure
                 val mode = DesktopMusicSources.ceiling(audioQuality)
+                val isNotFound = reported is DesktopStrictQualityException &&
+                    reported.reason == DesktopStrictQualityException.Reason.SOURCE_NOT_FOUND
                 DesktopTrackLog.log(
                     "playback failed for '${song.title}' (${mode.name}): ${reported.javaClass.simpleName}: ${reported.message}",
                 )
@@ -67,6 +80,7 @@ internal fun DesktopPlaybackEngine.loadInternal(
                     song = song,
                     volume = volume,
                     error = DesktopPlaybackErrorFormatter.format(reported, mode),
+                    errorIsSourceNotFound = isNotFound,
                 )
             },
         )
@@ -93,11 +107,19 @@ internal suspend fun DesktopPlaybackEngine.openTrack(
         if (startAtMs > 0) decoder.seek(startAtMs * 1_000)
         // From here the decoder belongs to its own read-ahead thread: the audio thread only
         // ever takes what has already been decoded, so a slow network read is not a gap.
+        val isRemoteStream = stream.url.startsWith("http://", ignoreCase = true) ||
+            stream.url.startsWith("https://", ignoreCase = true)
+        val aheadSeconds = if (isRemoteStream) {
+            DesktopDecodeAhead.REMOTE_AHEAD_SECONDS
+        } else {
+            DesktopDecodeAhead.AHEAD_SECONDS
+        }
         val ahead = DesktopDecodeAhead(
             source = decoder,
             outputFormat = decoder.outputFormat,
             durationUs = decoder.durationUs,
             measuredFormat = decoder.measuredFormat,
+            aheadSamples = decoder.outputFormat.sampleRate * decoder.outputFormat.channels * aheadSeconds,
             name = "BitChord-Decode ${song.title.take(24)}",
         )
         val replayGain = resolveLocalReplayGain(song, stream)
@@ -144,6 +166,8 @@ internal fun DesktopPlaybackEngine.retryAfterFailure(
         loadInternal(song, playWhenReady, excludedSourceId = stream.sourceId, priorFailure = failure)
     } else {
         val mode = DesktopMusicSources.ceiling(audioQuality)
+        val isNotFound = failure is DesktopStrictQualityException &&
+            failure.reason == DesktopStrictQualityException.Reason.SOURCE_NOT_FOUND
         DesktopTrackLog.log(
             "exhausted playback retries for '${song.title}' (${mode.name}): ${failure.javaClass.simpleName}: ${failure.message}",
         )
@@ -151,6 +175,7 @@ internal fun DesktopPlaybackEngine.retryAfterFailure(
             song = song,
             volume = volume,
             error = DesktopPlaybackErrorFormatter.format(failure, mode),
+            errorIsSourceNotFound = isNotFound,
         )
     }
 }

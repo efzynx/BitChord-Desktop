@@ -814,4 +814,5 @@
     <string name="d_error_lossless_source_disabled">有効なロスレス音源がありません。アドオンを有効にするか自動に切り替えてください。</string>
     <string name="d_error_high_source_disabled">有効な高音質音源がありません。JioSaavn を有効にするか自動に切り替えてください。</string>
     <string name="d_error_local_file_missing">ディスク上に音声ファイルが見つかりません</string>
+    <string name="d_builtin_addon_key_expired">内蔵アドオンのキーの有効期限が切れました。BitChord Desktop をアップデートしてください。</string>
 </resources>

@@ -45,6 +45,8 @@ data class DesktopPlaybackState(
     val awaitingAudio: Boolean = false,
     val durationMs: Long = 0L,
     val error: String? = null,
+    /** True when [error] indicates the track itself was not found at the selected strict tier (safe to auto-skip in playlists). */
+    val errorIsSourceNotFound: Boolean = false,
     val streamFormat: DesktopStreamFormat? = null,
     /** Which configured source is serving this — null before anything opened. */
     val streamSourceId: String? = null,

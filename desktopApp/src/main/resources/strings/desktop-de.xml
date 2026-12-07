@@ -814,4 +814,5 @@
     <string name="d_error_lossless_source_disabled">Keine Lossless-Quelle aktiv. Aktiviere ein Addon oder wechsle zu Auto.</string>
     <string name="d_error_high_source_disabled">Keine Quelle mit hoher Qualität aktiv. Aktiviere JioSaavn oder wechsle zu Auto.</string>
     <string name="d_error_local_file_missing">Audiodatei auf dem Datenträger nicht gefunden</string>
+    <string name="d_builtin_addon_key_expired">Der Schlüssel des integrierten Addons ist abgelaufen. Bitte aktualisiere BitChord Desktop.</string>
 </resources>

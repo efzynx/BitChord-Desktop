@@ -22,6 +22,7 @@ internal class DesktopStrictQualityException(
         SOURCE_NOT_FOUND,
         SOURCE_DISABLED,
         NETWORK_UNSTABLE,
+        BUILTIN_KEY_EXPIRED,
     }
 }
 
@@ -56,6 +57,8 @@ internal object DesktopPlaybackErrorFormatter {
     ): String = when (reason) {
         DesktopStrictQualityException.Reason.NETWORK_UNSTABLE ->
             DesktopStrings["d_error_network_unstable", "Your network connection is unstable"]
+        DesktopStrictQualityException.Reason.BUILTIN_KEY_EXPIRED ->
+            DesktopSeededAddon.expiredNotice()
         DesktopStrictQualityException.Reason.SOURCE_DISABLED -> when (quality) {
             DesktopAudioQuality.LOSSLESS -> DesktopStrings[
                 "d_error_lossless_source_disabled",

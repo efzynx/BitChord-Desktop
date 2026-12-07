@@ -814,4 +814,5 @@
     <string name="d_error_lossless_source_disabled">אין מקור Lossless פעיל. הפעל תוסף או עבור לאוטומטי.</string>
     <string name="d_error_high_source_disabled">אין מקור באיכות גבוהה פעיל. הפעל את JioSaavn או עבור לאוטומטי.</string>
     <string name="d_error_local_file_missing">קובץ השמע לא נמצא בדיסק</string>
+    <string name="d_builtin_addon_key_expired">מפתח התוסף המובנה פג תוקף. אנא עדכן את BitChord Desktop.</string>
 </resources>

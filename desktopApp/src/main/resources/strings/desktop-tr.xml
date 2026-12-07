@@ -814,4 +814,5 @@
     <string name="d_error_lossless_source_disabled">Etkin kayıpsız kaynak yok. Bir eklenti etkinleştirin veya Otomatik’e geçin.</string>
     <string name="d_error_high_source_disabled">Etkin yüksek kaliteli kaynak yok. JioSaavn’ı etkinleştirin veya Otomatik’e geçin.</string>
     <string name="d_error_local_file_missing">Ses dosyası diskte bulunamadı</string>
+    <string name="d_builtin_addon_key_expired">Dahili eklenti anahtarının süresi doldu. Lütfen BitChord Desktop’ı güncelleyin.</string>
 </resources>

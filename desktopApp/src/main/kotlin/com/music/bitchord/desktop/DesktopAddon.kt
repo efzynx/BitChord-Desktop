@@ -590,20 +590,36 @@ internal object DesktopAddonSource {
 
     /** Whether this addon can be used, and what to say about it. */
     suspend fun health(config: DesktopSourceConfig): Result<String> {
+        if (config.isBuiltInAddon && DesktopSeededAddon.isKeyExpired()) {
+            return Result.failure(DesktopAddonException(DesktopSeededAddon.expiredNotice()))
+        }
         if (config.baseUrl.isBlank()) return Result.failure(DesktopAddonException("An addon URL is required"))
         val addon = client(config)
         return addon.manifest().fold(
             onSuccess = { manifest ->
                 record(config, manifest)
-                Result.success(
-                    listOfNotNull(
-                        manifest.displayName.takeIf { it.isNotBlank() },
-                        manifest.version.takeIf { it.isNotBlank() }?.let { "v$it" },
-                    ).joinToString(" ").ifBlank { "Addon ready" },
-                )
+                if (config.isBuiltInAddon) {
+                    DesktopSeededAddon.markRuntimeKeyRejected(false)
+                    val ver = manifest.version.takeIf { it.isNotBlank() }?.let { "v$it" }
+                    Result.success(
+                        listOfNotNull(ver, "FLAC · Lossless · Hi-Res").joinToString(" · "),
+                    )
+                } else {
+                    Result.success(
+                        listOfNotNull(
+                            manifest.displayName.takeIf { it.isNotBlank() },
+                            manifest.version.takeIf { it.isNotBlank() }?.let { "v$it" },
+                        ).joinToString(" ").ifBlank { "Addon ready" },
+                    )
+                }
             },
             onFailure = { failure ->
-                if (addon.probeSearch().isSuccess) {
+                if (config.isBuiltInAddon &&
+                    (failure is DesktopAddonNotFound || failure.message == "No manifest at that URL")
+                ) {
+                    DesktopSeededAddon.markRuntimeKeyRejected(true)
+                    Result.failure(DesktopAddonException(DesktopSeededAddon.expiredNotice()))
+                } else if (addon.probeSearch().isSuccess) {
                     Result.success("No manifest · search works")
                 } else {
                     Result.failure(failure)
