@@ -95,7 +95,7 @@ val defaultAddonUrl = defaultAddonBaseUrl
 val listenTogetherServer = (
     providers.gradleProperty("listenTogetherServer").orNull
         ?: localProperty("LISTEN_TOGETHER_SERVER").takeIf { it.isNotBlank() }
-        ?: "https://bitchord-desktop-party.efzyn.my.id"
+        ?: "https://party.bitchord-desktop.my.id"
 ).trim().trimEnd('/')
 val lastfmApiKey = localProperty("LASTFM_API_KEY")
 val lastfmSecret = localProperty("LASTFM_SECRET")

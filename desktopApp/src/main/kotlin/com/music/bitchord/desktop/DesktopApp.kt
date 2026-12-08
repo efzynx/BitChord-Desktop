@@ -3444,7 +3444,16 @@ fun BitChordDesktopApp() {
                             overlays.listenTogether = true
                             scope.launch {
                                 link.serverUrl?.let { srv ->
-                                    DesktopListenTogether.setCustomServerUrl(srv)
+                                    val normalized = DesktopListenTogether.normalizeServerUrl(srv).getOrNull()
+                                    if (!normalized.isNullOrBlank()) {
+                                        if (normalized.equals(DesktopListenTogether.builtinServerUrl, ignoreCase = true)) {
+                                            DesktopListenTogether.setPartyMode(DesktopListenTogether.PartyMode.QUICK)
+                                        } else {
+                                            DesktopListenTogether.setPartyMode(DesktopListenTogether.PartyMode.CUSTOM)
+                                            DesktopListenTogether.setCustomSubMode(DesktopListenTogether.CustomSubMode.CLOUD)
+                                            DesktopListenTogether.setCustomServerUrl(normalized)
+                                        }
+                                    }
                                 }
                                 DesktopListenTogether.joinParty(link.code).onFailure { err ->
                                     DesktopPlayerHost.messages.value = err.message ?: "Could not join party ${link.code}"

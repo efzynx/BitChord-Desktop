@@ -142,7 +142,7 @@ The architectural reconstruction, desktop porting, C++/FFmpeg optimizations, bug
 
 ## Download
 
-Install BitChord Desktop directly through your Linux distribution's package manager or download the Windows installer from [**GitHub Releases**](https://github.com/efzynx/BitChord-Desktop/releases) and the [**Official Web Portal**](https://bitchord-desktop.efzyn.my.id/).
+Install BitChord Desktop directly through your Linux distribution's package manager or download the Windows installer from [**GitHub Releases**](https://github.com/efzynx/BitChord-Desktop/releases) and the [**Official Web Portal**](https://bitchord-desktop.my.id/).
 
 ### Linux — Official Package Repositories (Recommended)
 
@@ -176,7 +176,7 @@ Use your distribution's native package manager (`https://pkg-bitchord.efzyn.my.i
 | **Linux** | **Tar.gz** | [**Download .tar.gz**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.2/BitChord-1.10.2-linux-x64.tar.gz) | Portable archive with automated `install-desktop.sh` launcher script. |
 
 > [!TIP]
-> Visit the [**BitChord Web Portal**](https://bitchord-desktop.efzyn.my.id/) for distro-specific copy commands and one-click downloads, or [**DESKTOP.md**](DESKTOP.md) for offline/manual fallback packages (`.deb`, `.rpm`, `.pkg.tar.zst`) and uninstallation steps.
+> Visit the [**BitChord Web Portal**](https://bitchord-desktop.my.id/) for distro-specific copy commands and one-click downloads, or [**DESKTOP.md**](DESKTOP.md) for offline/manual fallback packages (`.deb`, `.rpm`, `.pkg.tar.zst`) and uninstallation steps.
 
 ---
 
