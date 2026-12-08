@@ -231,8 +231,8 @@ internal class DesktopDecodeAhead(
         /** Local/cached files need only a small read-ahead buffer. */
         const val AHEAD_SECONDS = 8
 
-        /** Remote HTTP/HTTPS streams buffer 20s ahead to ride out cold upstream Hi-Res stalls. */
-        const val REMOTE_AHEAD_SECONDS = 20
+        /** Remote HTTP/HTTPS streams buffer 35s ahead to ride out cold upstream Hi-Res stalls. */
+        const val REMOTE_AHEAD_SECONDS = 35
 
         /** Waits shorter than this are ordinary scheduling, not a network stall worth logging. */
         const val STARVED_LOG_MS = 20L

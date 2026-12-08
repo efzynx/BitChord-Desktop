@@ -93,43 +93,80 @@ internal suspend fun DesktopPlaybackEngine.openTrack(
     stream: DesktopStream,
     startAtMs: Long,
 ): Result<DesktopPlaybackEngine.Track> = withContext(Dispatchers.IO) {
-    val decoder = DesktopAudioDecoder()
-    decoder.open(
-        url = stream.url,
-        headers = stream.headers,
-        // Float throughout: the processors work in it and the sink converts once, at the
-        // end.
-        requested = DesktopPcmFormat(44_100, 2, bytesPerSample = 4, isFloat = true),
-        windowed = stream.windowedReads,
-        transport = stream.transport,
-        preserveSourcePcm = bitPerfectMode.isEnabled && !stream.isDolbyAtmos,
-    ).map {
-        if (startAtMs > 0) decoder.seek(startAtMs * 1_000)
-        // From here the decoder belongs to its own read-ahead thread: the audio thread only
-        // ever takes what has already been decoded, so a slow network read is not a gap.
-        val isRemoteStream = stream.url.startsWith("http://", ignoreCase = true) ||
-            stream.url.startsWith("https://", ignoreCase = true)
-        val aheadSeconds = if (isRemoteStream) {
-            DesktopDecodeAhead.REMOTE_AHEAD_SECONDS
-        } else {
-            DesktopDecodeAhead.AHEAD_SECONDS
-        }
-        val ahead = DesktopDecodeAhead(
-            source = decoder,
-            outputFormat = decoder.outputFormat,
-            durationUs = decoder.durationUs,
-            measuredFormat = decoder.measuredFormat,
-            aheadSamples = decoder.outputFormat.sampleRate * decoder.outputFormat.channels * aheadSeconds,
-            name = "BitChord-Decode ${song.title.take(24)}",
+    val isRemoteStream = stream.isRemoteHttp()
+    val qualityMode = DesktopMusicSources.ceiling(audioQuality)
+    val cacheSlot = if (isRemoteStream && stream.transport == null) {
+        DesktopStreamPreCache.openForPlayback(
+            videoId = song.videoId,
+            quality = qualityMode,
+            windowBytes = DesktopAudioDecoder.AUDIO_RANGE_WINDOW_BYTES,
+            meta = DesktopStreamPreCacheStore.EntryMeta.from(stream),
         )
-        val replayGain = resolveLocalReplayGain(song, stream)
-        DesktopPlaybackEngine.Track(song, ahead, stream, startAtMs * 1_000, replayGain = replayGain)
-    }.onFailure {
-        decoder.close()
-        if (stream.sourceId == "youtube" || stream.url.contains("googlevideo.com", ignoreCase = true)) {
-            StreamResolver.invalidate(stream.url)
+    } else {
+        null
+    }
+    val decoder = DesktopAudioDecoder()
+    var handedToDecoder = false
+    try {
+        decoder.open(
+            url = stream.url,
+            headers = stream.headers,
+            // Float throughout: the processors work in it and the sink converts once, at the
+            // end.
+            requested = DesktopPcmFormat(44_100, 2, bytesPerSample = 4, isFloat = true),
+            windowed = stream.windowedReads || cacheSlot != null,
+            transport = stream.transport,
+            preserveSourcePcm = bitPerfectMode.isEnabled && !stream.isDolbyAtmos,
+            cacheSlot = cacheSlot,
+        ).also {
+            handedToDecoder = true
+        }.map {
+            cacheSlot?.updateMeta(mergedCacheMeta(stream, decoder.measuredFormat))
+            if (startAtMs > 0) decoder.seek(startAtMs * 1_000)
+            // From here the decoder belongs to its own read-ahead thread: the audio thread only
+            // ever takes what has already been decoded, so a slow network read is not a gap.
+            val aheadSeconds = if (isRemoteStream) {
+                DesktopDecodeAhead.REMOTE_AHEAD_SECONDS
+            } else {
+                DesktopDecodeAhead.AHEAD_SECONDS
+            }
+            val ahead = DesktopDecodeAhead(
+                source = decoder,
+                outputFormat = decoder.outputFormat,
+                durationUs = decoder.durationUs,
+                measuredFormat = decoder.measuredFormat,
+                aheadSamples = decoder.outputFormat.sampleRate * decoder.outputFormat.channels * aheadSeconds,
+                name = "BitChord-Decode ${song.title.take(24)}",
+            )
+            val replayGain = resolveLocalReplayGain(song, stream)
+            DesktopPlaybackEngine.Track(song, ahead, stream, startAtMs * 1_000, replayGain = replayGain)
+        }.onFailure {
+            decoder.close()
+            if (stream.sourceId == "youtube" || stream.url.contains("googlevideo.com", ignoreCase = true)) {
+                StreamResolver.invalidate(stream.url)
+            }
+        }
+    } finally {
+        if (!handedToDecoder) {
+            runCatching { cacheSlot?.close() }
         }
     }
+}
+
+private fun mergedCacheMeta(
+    stream: DesktopStream,
+    measured: DesktopStreamFormat?,
+): DesktopStreamPreCacheStore.EntryMeta {
+    val declared = stream.format
+    val merged = DesktopStreamFormat(
+        codec = measured?.codec ?: declared.codec,
+        kbps = measured?.kbps ?: declared.kbps,
+        sampleRateHz = measured?.sampleRateHz ?: declared.sampleRateHz,
+        bitDepth = measured?.bitDepth ?: declared.bitDepth,
+        channels = measured?.channels ?: declared.channels,
+        container = measured?.container ?: declared.container,
+    )
+    return DesktopStreamPreCacheStore.EntryMeta.from(stream.copy(format = merged))
 }
 
 private fun resolveLocalReplayGain(song: Song, stream: DesktopStream): ReplayGainInfo? {

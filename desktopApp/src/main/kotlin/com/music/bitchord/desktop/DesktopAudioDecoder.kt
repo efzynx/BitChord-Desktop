@@ -106,6 +106,7 @@ internal class DesktopAudioDecoder : DesktopSampleSource {
 
     /** Live only while this decoder reads through windowed HTTP; see [open]. */
     private var rangeSource: DesktopRangeStream? = null
+    private var cacheSlot: DesktopStreamPreCacheStore.PlaybackSlot? = null
     @Volatile
     private var lastRangeFailed = false
     private var avio: AVIOContext? = null
@@ -151,7 +152,10 @@ internal class DesktopAudioDecoder : DesktopSampleSource {
         transport: String? = null,
         /** Preserve native integer PCM format for lossless bit-perfect output when eligible. */
         preserveSourcePcm: Boolean = false,
+        /** Optional playback disk-cache slot shared with [DesktopRangeStream]. */
+        cacheSlot: DesktopStreamPreCacheStore.PlaybackSlot? = null,
     ): Result<Unit> = runCatching {
+        this.cacheSlot = cacheSlot
         av_log_set_level(AV_LOG_ERROR)
         ensureNetwork()
 
@@ -179,7 +183,7 @@ internal class DesktopAudioDecoder : DesktopSampleSource {
             av_dict_set(options, "live_start_index", "-3", 0)
         }
 
-        val opened = if (windowed) windowedContext(url, headers) else AVFormatContext(null)
+        val opened = if (windowed) windowedContext(url, headers, cacheSlot) else AVFormatContext(null)
         // The code matters.
         val inputFormat: AVInputFormat? = when (transport?.lowercase()) {
             DesktopAddonStream.HLS -> av_find_input_format("hls")
@@ -323,12 +327,17 @@ internal class DesktopAudioDecoder : DesktopSampleSource {
      * A format context reading through [DesktopRangeStream] rather than through FFmpeg's own HTTP
      * client.
      */
-    private fun windowedContext(url: String, headers: Map<String, String>): AVFormatContext {
+    private fun windowedContext(
+        url: String,
+        headers: Map<String, String>,
+        cacheSlot: DesktopStreamPreCacheStore.PlaybackSlot? = null,
+    ): AVFormatContext {
         val source = DesktopRangeStream(
             url = url,
             headers = headers,
             windowBytes = AUDIO_RANGE_WINDOW_BYTES,
             prefetchNextWindow = true,
+            cacheSlot = cacheSlot,
         )
         val scratch = ByteArray(IO_BUFFER_BYTES)
         val read = object : Read_packet_Pointer_BytePointer_int() {
@@ -603,7 +612,10 @@ internal class DesktopAudioDecoder : DesktopSampleSource {
         readPacket = null
         seekPacket = null
         lastRangeFailed = lastRangeFailed || (rangeSource?.failed == true)
+        runCatching { rangeSource?.close() }
         rangeSource = null
+        runCatching { cacheSlot?.close() }
+        cacheSlot = null
     }
 
     internal companion object {
