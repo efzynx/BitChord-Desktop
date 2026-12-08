@@ -815,4 +815,15 @@
     <string name="d_error_high_source_disabled">Нет включённых источников высокого качества. Включите JioSaavn или переключитесь на Авто.</string>
     <string name="d_error_local_file_missing">Аудиофайл не найден на диске</string>
     <string name="d_builtin_addon_key_expired">Срок действия ключа встроенного аддона истёк. Пожалуйста, обновите BitChord Desktop.</string>
+    <string name="d_error_quota_tracks">Ваш дневной лимит для этого источника исчерпан. Он сбросится в 00:00 WIB, либо используйте ключ с более высоким лимитом.</string>
+    <string name="d_error_quota_budget">Этот источник исчерпал дневной лимит трафика. Попробуйте снова завтра.</string>
+    <string name="d_dl_err_disk_full">Недостаточно места на диске для сохранения этого трека.</string>
+    <string name="d_dl_err_permission">Не удалось записать в папку загрузок. Проверьте права доступа к папке.</string>
+    <string name="d_dl_err_rate_limited">Слишком много запросов прямо сейчас. Подождите немного и повторите попытку.</string>
+    <string name="d_dl_err_network">Сетевая ошибка при загрузке. Проверьте подключение и повторите попытку.</string>
+    <string name="d_dl_err_server">Сервер провайдера временно недоступен. Попробуйте позже.</string>
+    <string name="d_dl_err_unavailable">Этот трек недоступен в выбранном источнике. Попробуйте другого провайдера.</string>
+    <string name="d_dl_err_restricted">Этот трек или качество ограничены провайдером. Попробуйте другое качество или провайдера.</string>
+    <string name="d_dl_err_extension">Ошибка расширения при получении трека. Повторите попытку или смените провайдера.</string>
+    <string name="d_dl_err_generic">Не удалось загрузить трек. Повторите попытку или смените провайдера.</string>
 </resources>

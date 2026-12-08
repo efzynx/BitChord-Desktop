@@ -815,4 +815,15 @@
     <string name="d_error_high_source_disabled">Brak aktywnych źródeł wysokiej jakości. Włącz JioSaavn lub przełącz na Auto.</string>
     <string name="d_error_local_file_missing">Nie znaleziono pliku audio na dysku</string>
     <string name="d_builtin_addon_key_expired">Klucz wbudowanego dodatku wygasł. Zaktualizuj BitChord Desktop.</string>
+    <string name="d_error_quota_tracks">Twój dzienny limit dla tego źródła został wyczerpany. Resetuje się o 00:00 WIB lub użyj klucza z wyższym limitem.</string>
+    <string name="d_error_quota_budget">To źródło wyczerpało dzienny limit transferu. Spróbuj ponownie jutro.</string>
+    <string name="d_dl_err_disk_full">Za mało miejsca na dysku, aby zapisać ten utwór.</string>
+    <string name="d_dl_err_permission">Nie można zapisać w folderze pobierania. Sprawdź uprawnienia folderu.</string>
+    <string name="d_dl_err_rate_limited">Zbyt wiele żądań w tej chwili. Poczekaj chwilę i spróbuj ponownie.</string>
+    <string name="d_dl_err_network">Błąd sieci podczas pobierania. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="d_dl_err_server">Serwer dostawcy jest tymczasowo niedostępny. Spróbuj ponownie później.</string>
+    <string name="d_dl_err_unavailable">Ten utwór jest niedostępny w wybranym źródle. Spróbuj innego dostawcy.</string>
+    <string name="d_dl_err_restricted">Ten utwór lub jakość jest ograniczona przez dostawcę. Wybierz inną jakość lub dostawcę.</string>
+    <string name="d_dl_err_extension">Rozszerzenie napotkało błąd podczas pobierania tego utworu. Spróbuj ponownie lub zmień dostawcę.</string>
+    <string name="d_dl_err_generic">Pobieranie nie powiodło się. Spróbuj ponownie lub zmień dostawcę.</string>
 </resources>

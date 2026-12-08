@@ -623,6 +623,7 @@ internal object DesktopExtensionSource {
         preferStream: Boolean = true,
         interactiveVerify: Boolean = false,
         allowFallback: Boolean = true,
+        onProgress: ((downloaded: Long, total: Long?) -> Unit)? = null,
     ): Result<DesktopStream?> = withContext(Dispatchers.IO) {
         if (!DesktopExtensionBridge.available) return@withContext Result.success(null)
         val persistence = DesktopPersistence()
@@ -671,6 +672,9 @@ internal object DesktopExtensionSource {
                 }
             }
         }
+        val bridgeProgress: ((Long, Long) -> Unit)? = onProgress?.let { cb ->
+            { done, total -> cb(done, total.takeIf { it > 0L }) }
+        }
         var attempt = DesktopExtensionBridge.resolveAudio(
             extDir = extDir,
             settingsJson = settings,
@@ -679,6 +683,7 @@ internal object DesktopExtensionSource {
             quality = quality,
             request = request,
             preferStream = preferStream,
+            onProgress = bridgeProgress,
         )
         val pendingVerify = attempt.getOrNull()?.takeIf { it.mode == "verification_required" }
         val failedMsg = attempt.exceptionOrNull()?.message.orEmpty()
@@ -698,6 +703,7 @@ internal object DesktopExtensionSource {
                         quality = quality,
                         request = request,
                         preferStream = preferStream,
+                        onProgress = bridgeProgress,
                     )
                     val secondVerify = attempt.getOrNull()?.takeIf { it.mode == "verification_required" }
                     val secondMsg = attempt.exceptionOrNull()?.message.orEmpty()

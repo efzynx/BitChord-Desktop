@@ -815,4 +815,15 @@
     <string name="d_error_high_source_disabled">No hay fuentes de alta calidad activas. Activa JioSaavn o cambia a Auto.</string>
     <string name="d_error_local_file_missing">Archivo de audio no encontrado en el disco</string>
     <string name="d_builtin_addon_key_expired">La clave del complemento integrado ha caducado. Actualiza BitChord Desktop.</string>
+    <string name="d_error_quota_tracks">Tu límite diario para esta fuente se ha agotado. Se reinicia a las 00:00 WIB, o usa una clave con un límite mayor.</string>
+    <string name="d_error_quota_budget">Esta fuente alcanzó su presupuesto diario de transferencia. Inténtalo de nuevo mañana.</string>
+    <string name="d_dl_err_disk_full">No hay suficiente espacio de almacenamiento para guardar esta pista.</string>
+    <string name="d_dl_err_permission">No se pudo escribir en la carpeta de descargas. Revisa los permisos de la carpeta.</string>
+    <string name="d_dl_err_rate_limited">Demasiadas solicitudes en este momento. Espera un momento e inténtalo de nuevo.</string>
+    <string name="d_dl_err_network">Error de red al descargar. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="d_dl_err_server">El servidor del proveedor no está disponible temporalmente. Inténtalo más tarde.</string>
+    <string name="d_dl_err_unavailable">Esta pista no está disponible en la fuente seleccionada. Prueba otro proveedor.</string>
+    <string name="d_dl_err_restricted">Esta pista o calidad está restringida por el proveedor. Prueba otra calidad o proveedor.</string>
+    <string name="d_dl_err_extension">La extensión encontró un error al obtener esta pista. Intenta reintentar o cambiar de proveedor.</string>
+    <string name="d_dl_err_generic">Error al descargar. Inténtalo de nuevo o cambia de proveedor.</string>
 </resources>

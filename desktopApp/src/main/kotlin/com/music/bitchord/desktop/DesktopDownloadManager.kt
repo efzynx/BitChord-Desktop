@@ -52,6 +52,7 @@ object DesktopDownloadManager {
                 allowAutoSwitch = allowQualitySwitch,
                 allowProviderSwitch = allowProviderSwitch,
                 excludedSourceIds = excludedSourceIds,
+                onProgress = onProgress,
             ).getOrThrow()
             val directory = downloadDirectory()
             Files.createDirectories(directory)

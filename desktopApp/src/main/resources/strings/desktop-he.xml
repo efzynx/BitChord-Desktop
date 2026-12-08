@@ -815,4 +815,15 @@
     <string name="d_error_high_source_disabled">אין מקור באיכות גבוהה פעיל. הפעל את JioSaavn או עבור לאוטומטי.</string>
     <string name="d_error_local_file_missing">קובץ השמע לא נמצא בדיסק</string>
     <string name="d_builtin_addon_key_expired">מפתח התוסף המובנה פג תוקף. אנא עדכן את BitChord Desktop.</string>
+    <string name="d_error_quota_tracks">המכסה היומית שלך למקור זה הסתיימה. היא מתאפסת ב-00:00 WIB, או השתמש במפתח עם מכסה גבוהה יותר.</string>
+    <string name="d_error_quota_budget">מקור זה ניצל את תקציב התעבורה היומי שלו. נסה שוב מחר.</string>
+    <string name="d_dl_err_disk_full">אין מספיק שטח אחסון כדי לשמור את הרצועה הזו.</string>
+    <string name="d_dl_err_permission">לא ניתן לכתוב לתיקיית ההורדות. בדוק את הרשאות התיקייה.</string>
+    <string name="d_dl_err_rate_limited">יותר מדי בקשות כרגע. המתן רגע ונסה שוב.</string>
+    <string name="d_dl_err_network">שגיאת רשת במהלך ההורדה. בדוק את החיבור ונסה שוב.</string>
+    <string name="d_dl_err_server">שרת הספק אינו זמין זמנית. נסה שוב מאוחר יותר.</string>
+    <string name="d_dl_err_unavailable">הרצועה הזו אינה זמינה במקור שנבחר. נסה ספק אחר.</string>
+    <string name="d_dl_err_restricted">הרצועה או האיכות הזו מוגבלות על ידי הספק. נסה איכות או ספק אחר.</string>
+    <string name="d_dl_err_extension">אירעה שגיאה בהרחבה בעת קבלת הרצועה. נסה שוב או החלף ספק.</string>
+    <string name="d_dl_err_generic">ההורדה נכשלה. נסה שוב או החלף ספק.</string>
 </resources>

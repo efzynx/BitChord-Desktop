@@ -815,4 +815,15 @@
     <string name="d_error_high_source_disabled">No high quality source enabled. Enable JioSaavn or switch to Auto.</string>
     <string name="d_error_local_file_missing">Audio file not found on disk</string>
     <string name="d_builtin_addon_key_expired">Built-in addon key has expired. Please update BitChord Desktop.</string>
+    <string name="d_error_quota_tracks">Your daily limit for this source is spent. It resets at 00:00 WIB, or use a key with a higher limit.</string>
+    <string name="d_error_quota_budget">This source has served its daily transfer budget. Try again tomorrow.</string>
+    <string name="d_dl_err_disk_full">Not enough storage space to save this track.</string>
+    <string name="d_dl_err_permission">Could not write to the downloads folder. Check folder permissions.</string>
+    <string name="d_dl_err_rate_limited">Too many requests right now. Wait a moment and try again.</string>
+    <string name="d_dl_err_network">Network error while downloading. Check your connection and try again.</string>
+    <string name="d_dl_err_server">The provider server is temporarily unavailable. Try again later.</string>
+    <string name="d_dl_err_unavailable">This track is unavailable on the selected source. Try another provider.</string>
+    <string name="d_dl_err_restricted">This track or quality is restricted by the provider. Try another quality or provider.</string>
+    <string name="d_dl_err_extension">The extension ran into an error while fetching this track. Try retrying or switching provider.</string>
+    <string name="d_dl_err_generic">Download failed. Please try again or switch provider.</string>
 </resources>

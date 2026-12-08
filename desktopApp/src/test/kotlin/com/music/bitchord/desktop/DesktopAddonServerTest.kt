@@ -277,6 +277,68 @@ class DesktopAddonServerTest {
         }
     }
 
+    @Test
+    fun `daily quota 403 throws DesktopAddonQuota without falling back to row URL`() = runBlocking {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        try {
+            server.start()
+            val base = "http://127.0.0.1:${server.address.port}"
+            server.json("/manifest.json", """{"id":"quota-test","resources":["search","stream"]}""")
+            server.json(
+                "/search",
+                """{"tracks":[
+                    {"id":"t-tracks","title":"Track A","artist":"Artist","streamURL":"$base/row-a.flac"},
+                    {"id":"t-budget","title":"Track B","artist":"Artist","streamURL":"$base/row-b.flac"},
+                    {"id":"t-other","title":"Track C","artist":"Artist","streamURL":"$base/row-c.flac"}
+                ]}""",
+            )
+            server.createContext("/stream/t-tracks") { exchange ->
+                val body = """{"error":"daily-tracks","message":"Daily tracks exceeded","retryAfter":11262}""".toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(403, body.size.toLong())
+                exchange.responseBody.use { it.write(body) }
+            }
+            server.createContext("/stream/t-budget") { exchange ->
+                val body = """{"error":"daily-budget","message":"Transfer budget exhausted"}""".toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.responseHeaders.add("Retry-After", "7200")
+                exchange.sendResponseHeaders(403, body.size.toLong())
+                exchange.responseBody.use { it.write(body) }
+            }
+            server.createContext("/stream/t-other") { exchange ->
+                val body = """{"error":"signature-expired","message":"Expired media sig"}""".toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(403, body.size.toLong())
+                exchange.responseBody.use { it.write(body) }
+            }
+
+            val config = DesktopSourceConfig(id = "quota-src", kind = DesktopSourceKind.ADDON, baseUrl = base)
+            val songs = DesktopAddonSource.search(config, "q", 10)
+                .getOrThrow()
+                .map { (it as SearchResult.Track).song }
+
+            val tracksRes = DesktopAddonSource.stream(config, songs[0], "LOSSLESS")
+            val tracksErr = tracksRes.exceptionOrNull()
+            assertTrue(tracksErr is DesktopAddonQuota, "Expected DesktopAddonQuota, got $tracksErr")
+            assertEquals(DesktopAddonException::class.java.name, DesktopAddonQuota::class.java.superclass.name)
+            assertEquals("daily-tracks", tracksErr.reason)
+            assertEquals(11262L, tracksErr.retryAfterSeconds)
+
+            val budgetRes = DesktopAddonSource.stream(config, songs[1], "LOSSLESS")
+            val budgetErr = budgetRes.exceptionOrNull()
+            assertTrue(budgetErr is DesktopAddonQuota, "Expected DesktopAddonQuota, got $budgetErr")
+            assertEquals("daily-budget", budgetErr.reason)
+            assertEquals(7200L, budgetErr.retryAfterSeconds)
+
+            // Non-quota 403 keeps the existing fromRow fallback behavior.
+            val otherRes = DesktopAddonSource.stream(config, songs[2], "LOSSLESS")
+            assertEquals("$base/row-c.flac", otherRes.getOrThrow()?.url)
+        } finally {
+            DesktopAddonSource.forget("quota-src")
+            server.stop(0)
+        }
+    }
+
     private fun HttpServer.json(path: String, body: String) {
         createContext(path) { exchange ->
             val bytes = body.toByteArray()

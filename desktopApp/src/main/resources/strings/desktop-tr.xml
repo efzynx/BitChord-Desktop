@@ -815,4 +815,15 @@
     <string name="d_error_high_source_disabled">Etkin yüksek kaliteli kaynak yok. JioSaavn’ı etkinleştirin veya Otomatik’e geçin.</string>
     <string name="d_error_local_file_missing">Ses dosyası diskte bulunamadı</string>
     <string name="d_builtin_addon_key_expired">Dahili eklenti anahtarının süresi doldu. Lütfen BitChord Desktop’ı güncelleyin.</string>
+    <string name="d_error_quota_tracks">Bu kaynak için günlük limitiniz doldu. 00:00 WIB’de sıfırlanır veya daha yüksek limitli bir anahtar kullanın.</string>
+    <string name="d_error_quota_budget">Bu kaynak günlük aktarım bütçesine ulaştı. Yarın tekrar deneyin.</string>
+    <string name="d_dl_err_disk_full">Bu parçayı kaydetmek için yeterli depolama alanı yok.</string>
+    <string name="d_dl_err_permission">İndirilenler klasörüne yazılamadı. Klasör izinlerini kontrol edin.</string>
+    <string name="d_dl_err_rate_limited">Şu anda çok fazla istek var. Biraz bekleyip tekrar deneyin.</string>
+    <string name="d_dl_err_network">İndirme sırasında ağ hatası oluştu. Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="d_dl_err_server">Sağlayıcı sunucusu geçici olarak kullanılamıyor. Daha sonra tekrar deneyin.</string>
+    <string name="d_dl_err_unavailable">Bu parça seçilen kaynakta mevcut değil. Başka bir sağlayıcı deneyin.</string>
+    <string name="d_dl_err_restricted">Bu parça veya kalite sağlayıcı tarafından kısıtlanmış. Başka bir kalite veya sağlayıcı deneyin.</string>
+    <string name="d_dl_err_extension">Bu parça alınırken eklentide bir hata oluştu. Tekrar deneyin veya sağlayıcıyı değiştirin.</string>
+    <string name="d_dl_err_generic">İndirme başarısız oldu. Lütfen tekrar deneyin veya sağlayıcıyı değiştirin.</string>
 </resources>

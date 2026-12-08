@@ -81,8 +81,12 @@ internal object DesktopSourceRegistry {
         suspend fun resolve(song: Song, quality: String?): Result<DesktopStream?>
         /** [resolve] for a row this source owns, played as itself rather than as a match. */
         suspend fun resolveOwned(song: Song, quality: String?): Result<DesktopStream?> = resolve(song, quality)
-        suspend fun resolveForDownload(song: Song, quality: String?, allowFallback: Boolean): Result<DesktopStream?> =
-            resolve(song, quality)
+        suspend fun resolveForDownload(
+            song: Song,
+            quality: String?,
+            allowFallback: Boolean,
+            onProgress: ((downloaded: Long, total: Long?) -> Unit)? = null,
+        ): Result<DesktopStream?> = resolve(song, quality)
         /** Every copy this source holds of [song], most confident first. */
         suspend fun matches(song: Song): List<Song> = emptyList()
         suspend fun matchesForDownload(song: Song): List<Song> = matches(song)
@@ -161,12 +165,14 @@ internal object DesktopSourceRegistry {
             song: Song,
             quality: String?,
             allowFallback: Boolean,
+            onProgress: ((downloaded: Long, total: Long?) -> Unit)?,
         ): Result<DesktopStream?> = DesktopExtensionSource.stream(
             ext = ext,
             song = song,
             qualityOverride = quality,
             interactiveVerify = false,
             allowFallback = allowFallback,
+            onProgress = onProgress,
         )
 
         override suspend fun matches(song: Song): List<Song> =
@@ -425,7 +431,7 @@ internal object DesktopSourceRegistry {
                 }
                 throw DesktopPlaybackErrorFormatter.strictFailure(mode, lastFailure)
             }
-            error("${owned.descriptor.name} did not return an audio stream")
+            throw IllegalStateException("${owned.descriptor.name} did not return an audio stream", lastFailure)
         }
 
         // In Auto mode, respect YouTube primary streaming if enabled; in strict Lossless/High modes,
@@ -1020,6 +1026,7 @@ internal object DesktopSourceRegistry {
         allowAutoSwitch: Boolean = false,
         allowProviderSwitch: Boolean = DesktopPersistence().downloadAutoSwitch(),
         excludedSourceIds: Set<String> = emptySet(),
+        onProgress: ((downloaded: Long, total: Long?) -> Unit)? = null,
     ): Result<DesktopStream> = runCatching {
         val requestedQuality = quality?.trim()?.uppercase()?.ifBlank { "AUTO" } ?: "AUTO"
         val isAutoQuality = requestedQuality == "AUTO"
@@ -1100,7 +1107,7 @@ internal object DesktopSourceRegistry {
                 matchList.take(STREAM_ATTEMPTS)
             }
             for (target in ordered) {
-                val res = candidate.resolveForDownload(target, tier, allowFallback)
+                val res = candidate.resolveForDownload(target, tier, allowFallback, onProgress)
                 val err = res.exceptionOrNull()
                 if (err != null) {
                     if (err is DesktopVerificationRequiredException) {

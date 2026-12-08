@@ -815,4 +815,15 @@
     <string name="d_error_high_source_disabled">कोई उच्च गुणवत्ता स्रोत सक्षम नहीं है। JioSaavn सक्षम करें या ऑटो चुनें।</string>
     <string name="d_error_local_file_missing">डिस्क पर ऑडियो फ़ाइल नहीं मिली</string>
     <string name="d_builtin_addon_key_expired">बिल्ट-इन ऐड-ऑन की समाप्त हो गई है। कृपया BitChord Desktop अपडेट करें।</string>
+    <string name="d_error_quota_tracks">इस स्रोत के लिए आपकी दैनिक सीमा समाप्त हो गई है। यह 00:00 WIB पर रीसेट होगी, या अधिक सीमा वाली कुंजी का उपयोग करें।</string>
+    <string name="d_error_quota_budget">इस स्रोत का दैनिक ट्रांसफर बजट पूरा हो गया है। कल पुनः प्रयास करें।</string>
+    <string name="d_dl_err_disk_full">इस ट्रैक को सहेजने के लिए पर्याप्त स्टोरेज स्थान नहीं है।</string>
+    <string name="d_dl_err_permission">डाउनलोड फ़ोल्डर में सहेजा नहीं जा सका। फ़ोल्डर की अनुमतियाँ जांचें।</string>
+    <string name="d_dl_err_rate_limited">अभी बहुत अधिक अनुरोध किए गए हैं। थोड़ी देर रुकें और फिर से प्रयास करें।</string>
+    <string name="d_dl_err_network">डाउनलोड करते समय नेटवर्क त्रुटि हुई। अपना कनेक्शन जांचें और फिर से प्रयास करें।</string>
+    <string name="d_dl_err_server">प्रदाता सर्वर अस्थायी रूप से अनुपलब्ध है। बाद में फिर से प्रयास करें।</string>
+    <string name="d_dl_err_unavailable">यह ट्रैक चुने गए स्रोत पर उपलब्ध नहीं है। कोई अन्य प्रदाता आज़माएँ।</string>
+    <string name="d_dl_err_restricted">यह ट्रैक या गुणवत्ता प्रदाता द्वारा प्रतिबंधित है। कोई अन्य गुणवत्ता या प्रदाता आज़माएँ।</string>
+    <string name="d_dl_err_extension">यह ट्रैक प्राप्त करते समय एक्सटेंशन में त्रुटि आई। पुनः प्रयास करें या प्रदाता बदलें।</string>
+    <string name="d_dl_err_generic">डाउनलोड विफल रहा। कृपया पुनः प्रयास करें या प्रदाता बदलें।</string>
 </resources>

@@ -6323,17 +6323,6 @@ fun BitChordDesktopApp() {
                                 contentPadding = contentPadding,
                                 menu = { song -> songMenu(song) },
                             )
-                            // Only while there is a queue to look at.
-                            if (downloadInProgress.isNotEmpty()) {
-                                DesktopActionButton(
-                                    "Queue · ${downloadInProgress.size}",
-                                    BitChordIcons.Download,
-                                    onClick = { overlays.downloadManager = true },
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(end = 28.dp, bottom = 28.dp + contentPadding.calculateBottomPadding()),
-                                )
-                            }
                         }
                         DesktopDestination.LOCAL_MUSIC -> {
                             val localSource = DesktopQueueSource(
@@ -6367,6 +6356,17 @@ fun BitChordDesktopApp() {
                         DesktopDestination.SETTINGS -> Unit
                         }
                     }
+                    }
+                    // Accessible from every page whenever the download queue has active or failed items.
+                    if (downloadInProgress.isNotEmpty() && !overlays.nowPlaying && !overlays.downloadManager) {
+                        DesktopActionButton(
+                            downloadQueueButtonLabel(downloadQueue),
+                            BitChordIcons.Download,
+                            onClick = { overlays.downloadManager = true },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 28.dp, bottom = 28.dp + contentPadding.calculateBottomPadding()),
+                        )
                     }
                 }
                 }

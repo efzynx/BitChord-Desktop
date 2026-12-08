@@ -815,4 +815,15 @@
     <string name="d_error_high_source_disabled">未启用高音质音源。请启用 JioSaavn 或切换为自动。</string>
     <string name="d_error_local_file_missing">磁盘上未找到音频文件</string>
     <string name="d_builtin_addon_key_expired">内置插件密钥已过期，请更新 BitChord Desktop。</string>
+    <string name="d_error_quota_tracks">此音源的每日额度已用完。将于 00:00 WIB 重置，或使用更高额度的密钥。</string>
+    <string name="d_error_quota_budget">此音源今日的传输配额已用完，请明天再试。</string>
+    <string name="d_dl_err_disk_full">存储空间不足，无法保存此曲目。</string>
+    <string name="d_dl_err_permission">无法写入下载文件夹，请检查文件夹权限。</string>
+    <string name="d_dl_err_rate_limited">当前请求过多，请稍后再试。</string>
+    <string name="d_dl_err_network">下载时发生网络错误，请检查连接后重试。</string>
+    <string name="d_dl_err_server">提供商服务器暂时不可用，请稍后再试。</string>
+    <string name="d_dl_err_unavailable">所选来源暂无此曲目，请尝试其他提供商。</string>
+    <string name="d_dl_err_restricted">此曲目或音质受提供商限制，请尝试其他音质或提供商。</string>
+    <string name="d_dl_err_extension">获取此曲目时扩展发生错误，请重试或切换提供商。</string>
+    <string name="d_dl_err_generic">下载失败，请重试或切换提供商。</string>
 </resources>

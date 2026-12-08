@@ -446,11 +446,12 @@ private fun DownloadRow(
                     color = DesktopSecondary,
                 )
                 is DesktopDownloadState.Running -> Column {
+                    val downloadingLabel = DesktopStrings["downloading", "Downloading"]
                     Text(
-                        if (state.fraction > 0f) {
-                            "Downloading · ${(state.fraction * 100).toInt()}%"
-                        } else {
-                            "Downloading"
+                        when {
+                            state.fraction > 0f -> "$downloadingLabel · ${(state.fraction * 100).toInt()}%"
+                            state.downloadedBytes > 0L -> "$downloadingLabel · ${formatDownloadBytes(state.downloadedBytes)}"
+                            else -> downloadingLabel
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = DesktopSecondary,
@@ -497,7 +498,7 @@ private fun DownloadRow(
                         state.reason,
                         style = MaterialTheme.typography.bodySmall,
                         color = DesktopAccent,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -536,6 +537,14 @@ private fun DownloadRow(
                 }
             }
             is DesktopDownloadState.Failed -> {
+                IconButton(onClick = { DesktopDownloadQueue.switchProvider(item.song.videoId) }) {
+                    Icon(
+                        Icons.Rounded.SwapHoriz,
+                        DesktopStrings["d_switch_provider", "Switch provider"],
+                        tint = DesktopSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
                 IconButton(onClick = { DesktopDownloadQueue.retry(item.song.videoId) }) {
                     Icon(Icons.Rounded.Refresh, DesktopStrings["retry", "Retry"], tint = DesktopSecondary, modifier = Modifier.size(18.dp))
                 }
@@ -545,6 +554,29 @@ private fun DownloadRow(
         IconButton(onClick = { DesktopDownloadQueue.cancel(item.song.videoId) }) {
             Icon(Icons.Rounded.Close, DesktopStrings["cancel", "Cancel"], tint = DesktopSecondary, modifier = Modifier.size(18.dp))
         }
+    }
+}
+
+internal fun formatDownloadBytes(bytes: Long): String = when {
+    bytes >= 1024L * 1024L -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
+    bytes >= 1024L -> "${bytes / 1024L} KB"
+    else -> "$bytes B"
+}
+
+internal fun downloadQueueButtonLabel(active: Map<String, DesktopDownloadItem>): String {
+    val queueWord = DesktopStrings["queue", "Queue"]
+    if (active.isEmpty()) return queueWord
+    val runningWithProgress = active.values.mapNotNull { item ->
+        (item.state as? DesktopDownloadState.Running)?.fraction?.takeIf { it > 0f }
+    }
+    val failedOnly = active.values.all { it.state is DesktopDownloadState.Failed }
+    return when {
+        runningWithProgress.isNotEmpty() -> {
+            val avgPct = ((runningWithProgress.sum() / runningWithProgress.size) * 100f).toInt().coerceIn(1, 99)
+            "$queueWord · ${active.size} · $avgPct%"
+        }
+        failedOnly -> "$queueWord · ${active.size}"
+        else -> "$queueWord · ${active.size}"
     }
 }
 

@@ -114,4 +114,31 @@ class DesktopAudioQualityTest {
         assertTrue(DesktopExtensionSource.isStreamCapable(streamCapable))
         assertTrue(DesktopExtensionSource.isDownloadCapable(streamCapable))
     }
+
+    @Test
+    fun `quota formatter distinguishes daily-tracks and daily-budget without treating 403 as network error`() {
+        val beforeLang = DesktopStrings.language.value
+        try {
+            DesktopStrings.setLanguage("en")
+            val tracksQuota = DesktopAddonQuota("daily-tracks", 3600L, "limit reached")
+            val budgetQuota = DesktopAddonQuota("daily-budget", 7200L, "budget reached")
+
+            assertFalse(DesktopPlaybackErrorFormatter.isNetworkFailure(tracksQuota))
+            assertFalse(DesktopPlaybackErrorFormatter.isNetworkFailure(budgetQuota))
+            assertFalse(DesktopPlaybackErrorFormatter.isNetworkFailure(DesktopAddonException("HTTP 403")))
+
+            val wrappedTracks = DesktopPlaybackErrorFormatter.strictFailure(DesktopAudioQuality.LOSSLESS, tracksQuota)
+            assertEquals(DesktopStrictQualityException.Reason.QUOTA_EXCEEDED, wrappedTracks.reason)
+            assertEquals(
+                "Your daily limit for this source is spent. It resets at 00:00 WIB, or use a key with a higher limit.",
+                DesktopPlaybackErrorFormatter.format(wrappedTracks, DesktopAudioQuality.LOSSLESS),
+            )
+            assertEquals(
+                "This source has served its daily transfer budget. Try again tomorrow.",
+                DesktopPlaybackErrorFormatter.format(budgetQuota, DesktopAudioQuality.AUTO),
+            )
+        } finally {
+            DesktopStrings.setLanguage(beforeLang)
+        }
+    }
 }
