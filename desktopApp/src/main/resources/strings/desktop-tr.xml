@@ -826,4 +826,7 @@
     <string name="d_dl_err_restricted">Bu parça veya kalite sağlayıcı tarafından kısıtlanmış. Başka bir kalite veya sağlayıcı deneyin.</string>
     <string name="d_dl_err_extension">Bu parça alınırken eklentide bir hata oluştu. Tekrar deneyin veya sağlayıcıyı değiştirin.</string>
     <string name="d_dl_err_generic">İndirme başarısız oldu. Lütfen tekrar deneyin veya sağlayıcıyı değiştirin.</string>
+    <string name="d_offline_mode">Çevrimdışı mod</string>
+    <string name="d_offline_mode_subtitle">Yalnızca çevrimdışı menüler</string>
+    <string name="d_offline_mode_retry">Çevrimdışı mod · Yeniden denemek için tıklayın</string>
 </resources>

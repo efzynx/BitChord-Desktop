@@ -826,4 +826,7 @@
     <string name="d_dl_err_restricted">הרצועה או האיכות הזו מוגבלות על ידי הספק. נסה איכות או ספק אחר.</string>
     <string name="d_dl_err_extension">אירעה שגיאה בהרחבה בעת קבלת הרצועה. נסה שוב או החלף ספק.</string>
     <string name="d_dl_err_generic">ההורדה נכשלה. נסה שוב או החלף ספק.</string>
+    <string name="d_offline_mode">מצב לא מקוון</string>
+    <string name="d_offline_mode_subtitle">תפריטים לא מקוונים בלבד</string>
+    <string name="d_offline_mode_retry">מצב לא מקוון · לחץ כדי לנסות שוב</string>
 </resources>

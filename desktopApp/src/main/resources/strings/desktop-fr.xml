@@ -826,4 +826,7 @@
     <string name="d_dl_err_restricted">Ce titre ou cette qualité est restreint par le fournisseur. Essayez une autre qualité ou un autre fournisseur.</string>
     <string name="d_dl_err_extension">L\'extension a rencontré une erreur lors de la récupération de ce titre. Réessayez ou changez de fournisseur.</string>
     <string name="d_dl_err_generic">Échec du téléchargement. Veuillez réessayer ou changer de fournisseur.</string>
+    <string name="d_offline_mode">Mode hors ligne</string>
+    <string name="d_offline_mode_subtitle">Menus hors ligne uniquement</string>
+    <string name="d_offline_mode_retry">Mode hors ligne · Cliquer pour réessayer</string>
 </resources>

@@ -551,6 +551,10 @@ internal enum class DesktopDestination(val id: String, val label: String) {
     DOWNLOADS("downloads", "Downloads"),
     LOCAL_MUSIC("local-music", "Local Music"),
     SETTINGS("settings", "Settings"),
+    ;
+
+    val offlineAvailable: Boolean
+        get() = this == DOWNLOADS || this == LOCAL_MUSIC || this == SETTINGS
 }
 
 internal enum class DesktopRepeatMode {

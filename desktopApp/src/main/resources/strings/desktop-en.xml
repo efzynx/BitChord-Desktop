@@ -826,4 +826,7 @@
     <string name="d_dl_err_restricted">This track or quality is restricted by the provider. Try another quality or provider.</string>
     <string name="d_dl_err_extension">The extension ran into an error while fetching this track. Try retrying or switching provider.</string>
     <string name="d_dl_err_generic">Download failed. Please try again or switch provider.</string>
+    <string name="d_offline_mode">Offline mode</string>
+    <string name="d_offline_mode_subtitle">Offline menus only</string>
+    <string name="d_offline_mode_retry">Offline mode · Click to retry</string>
 </resources>

@@ -213,6 +213,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
@@ -220,6 +221,7 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -843,6 +845,9 @@ internal fun DesktopSidebar(
     replayYear: ReplayYearBadge? = null,
     searchPlaceholder: String = DesktopStrings["search", "Search"],
     searchProviderPicker: (@Composable (onMenuOpenChange: (Boolean) -> Unit, refocusSearch: () -> Unit) -> Unit)? = null,
+    offlineMode: Boolean = false,
+    checkingConnection: Boolean = false,
+    onRetryConnection: () -> Unit = {},
 ) {
     val searchFocusRequester = remember { FocusRequester() }
     LaunchedEffect(focusSearch) {
@@ -943,9 +948,13 @@ internal fun DesktopSidebar(
                     modifier = Modifier
                         .size(width = 26.dp, height = 17.dp)
                         .clip(RoundedCornerShape(4.dp))
-                        .clickable { onDestinationSelected(DesktopDestination.LISTEN_NOW) },
+                        .clickable {
+                            onDestinationSelected(
+                                if (offlineMode) DesktopDestination.DOWNLOADS else DesktopDestination.LISTEN_NOW,
+                            )
+                        },
                 )
-                if (replayYear != null) {
+                if (!offlineMode && replayYear != null) {
                     Spacer(Modifier.height(6.dp))
                     Box(
                         modifier = Modifier
@@ -974,76 +983,119 @@ internal fun DesktopSidebar(
                     )
                     Spacer(Modifier.height(6.dp))
                 }
-                DesktopSidebarRailItem(
-                    icon = BitChordIcons.Search,
-                    label = DesktopStrings["search", "Search"],
-                    selected = destination == DesktopDestination.SEARCH,
-                    onClick = { onDestinationSelected(DesktopDestination.SEARCH) },
-                )
-                Spacer(Modifier.height(8.dp))
-                DesktopSidebarRailItem(
-                    icon = BitChordIcons.Home,
-                    label = DesktopStrings["home", "Home"],
-                    selected = destination == DesktopDestination.LISTEN_NOW,
-                    onClick = { onDestinationSelected(DesktopDestination.LISTEN_NOW) },
-                )
-                Spacer(Modifier.height(6.dp))
-                DesktopSidebarRailItem(
-                    icon = BitChordIcons.Explore,
-                    label = DesktopStrings["explore", "Explore"],
-                    selected = destination == DesktopDestination.EXPLORE,
-                    onClick = { onDestinationSelected(DesktopDestination.EXPLORE) },
-                )
-                Spacer(Modifier.height(6.dp))
-                DesktopSidebarRailItem(
-                    icon = BitChordIcons.TabRadio,
-                    label = DesktopStrings["radio", "Radio"],
-                    selected = destination == DesktopDestination.RADIO,
-                    onClick = { onDestinationSelected(DesktopDestination.RADIO) },
-                )
-                Spacer(Modifier.height(6.dp))
-                DesktopSidebarRailItem(
-                    icon = BitChordIcons.Library,
-                    label = DesktopStrings["library", "Library"],
-                    selected = destination == DesktopDestination.LIBRARY && openedCollectionId != "VLLM",
-                    onClick = { onDestinationSelected(DesktopDestination.LIBRARY) },
-                )
-                Spacer(Modifier.height(6.dp))
-                DesktopSidebarRailItem(
-                    icon = BitChordIcons.HeartFilled,
-                    label = DesktopStrings["auto_liked", "Liked songs"],
-                    selected = openedCollectionId == "VLLM",
-                    onClick = onOpenLikedMusic,
-                )
-                Spacer(Modifier.height(6.dp))
-                if (HISTORY_KEY !in hiddenSidebar) {
+                if (offlineMode) {
                     DesktopSidebarRailItem(
-                        icon = BitChordIcons.Clock,
-                        label = DesktopStrings["history", "History"],
-                        selected = destination == DesktopDestination.HISTORY,
-                        onClick = { onDestinationSelected(DesktopDestination.HISTORY) },
+                        icon = Icons.Rounded.WifiOff,
+                        label = DesktopStrings["d_offline_mode_retry", "Offline mode · Click to retry"],
+                        selected = false,
+                        onClick = onRetryConnection,
                     )
-                    Spacer(Modifier.height(6.dp))
-                }
-                if (DOWNLOADS_KEY !in hiddenSidebar) {
+                    Spacer(Modifier.height(8.dp))
                     DesktopSidebarRailItem(
                         icon = BitChordIcons.Download,
                         label = DesktopStrings["downloads", "Downloads"],
-                        selected = destination == DesktopDestination.DOWNLOADS,
+                        selected = destination == DesktopDestination.DOWNLOADS && !settingsOpen,
                         onClick = { onDestinationSelected(DesktopDestination.DOWNLOADS) },
                     )
                     Spacer(Modifier.height(6.dp))
+                    DesktopSidebarRailItem(
+                        icon = BitChordIcons.Library,
+                        label = DesktopStrings["local_music", "Local Music"],
+                        selected = destination == DesktopDestination.LOCAL_MUSIC && !settingsOpen,
+                        onClick = { onDestinationSelected(DesktopDestination.LOCAL_MUSIC) },
+                    )
+                    if (localPlaylists.isNotEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        DesktopSidebarRailPlaylistsItem(
+                            accountPlaylists = emptyList(),
+                            localPlaylists = localPlaylists,
+                            hiddenSidebar = emptyMap(),
+                            openedCollectionId = openedCollectionId,
+                            onOpenAccountPlaylist = onOpenAccountPlaylist,
+                            onOpenLocalPlaylist = onOpenLocalPlaylist,
+                        )
+                    }
+                } else {
+                    DesktopSidebarRailItem(
+                        icon = BitChordIcons.Search,
+                        label = DesktopStrings["search", "Search"],
+                        selected = destination == DesktopDestination.SEARCH,
+                        onClick = { onDestinationSelected(DesktopDestination.SEARCH) },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    DesktopSidebarRailItem(
+                        icon = BitChordIcons.Home,
+                        label = DesktopStrings["home", "Home"],
+                        selected = destination == DesktopDestination.LISTEN_NOW,
+                        onClick = { onDestinationSelected(DesktopDestination.LISTEN_NOW) },
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    DesktopSidebarRailItem(
+                        icon = BitChordIcons.Explore,
+                        label = DesktopStrings["explore", "Explore"],
+                        selected = destination == DesktopDestination.EXPLORE,
+                        onClick = { onDestinationSelected(DesktopDestination.EXPLORE) },
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    DesktopSidebarRailItem(
+                        icon = BitChordIcons.TabRadio,
+                        label = DesktopStrings["radio", "Radio"],
+                        selected = destination == DesktopDestination.RADIO,
+                        onClick = { onDestinationSelected(DesktopDestination.RADIO) },
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    DesktopSidebarRailItem(
+                        icon = BitChordIcons.Library,
+                        label = DesktopStrings["library", "Library"],
+                        selected = destination == DesktopDestination.LIBRARY && openedCollectionId != "VLLM",
+                        onClick = { onDestinationSelected(DesktopDestination.LIBRARY) },
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    DesktopSidebarRailItem(
+                        icon = BitChordIcons.HeartFilled,
+                        label = DesktopStrings["auto_liked", "Liked songs"],
+                        selected = openedCollectionId == "VLLM",
+                        onClick = onOpenLikedMusic,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    if (HISTORY_KEY !in hiddenSidebar) {
+                        DesktopSidebarRailItem(
+                            icon = BitChordIcons.Clock,
+                            label = DesktopStrings["history", "History"],
+                            selected = destination == DesktopDestination.HISTORY,
+                            onClick = { onDestinationSelected(DesktopDestination.HISTORY) },
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    if (DOWNLOADS_KEY !in hiddenSidebar) {
+                        DesktopSidebarRailItem(
+                            icon = BitChordIcons.Download,
+                            label = DesktopStrings["downloads", "Downloads"],
+                            selected = destination == DesktopDestination.DOWNLOADS,
+                            onClick = { onDestinationSelected(DesktopDestination.DOWNLOADS) },
+                        )
+                        Spacer(Modifier.height(6.dp))
+                    }
+                    DesktopSidebarRailPlaylistsItem(
+                        accountPlaylists = accountPlaylists,
+                        localPlaylists = localPlaylists,
+                        hiddenSidebar = hiddenSidebar,
+                        openedCollectionId = openedCollectionId,
+                        onOpenAccountPlaylist = onOpenAccountPlaylist,
+                        onOpenLocalPlaylist = onOpenLocalPlaylist,
+                    )
                 }
-                DesktopSidebarRailPlaylistsItem(
-                    accountPlaylists = accountPlaylists,
-                    localPlaylists = localPlaylists,
-                    hiddenSidebar = hiddenSidebar,
-                    openedCollectionId = openedCollectionId,
-                    onOpenAccountPlaylist = onOpenAccountPlaylist,
-                    onOpenLocalPlaylist = onOpenLocalPlaylist,
-                )
                 Spacer(Modifier.weight(1f))
-                DesktopAccountButton(avatar = accountAvatar, onClick = onOpenAccounts)
+                if (offlineMode) {
+                    DesktopSidebarRailItem(
+                        icon = Icons.Rounded.Settings,
+                        label = DesktopStrings["settings", "Settings"],
+                        selected = settingsOpen,
+                        onClick = onOpenSettings,
+                    )
+                } else {
+                    DesktopAccountButton(avatar = accountAvatar, onClick = onOpenAccounts)
+                }
                 if (!compact) {
                     Spacer(Modifier.height(8.dp))
                     DesktopSidebarRailItem(
@@ -1106,9 +1158,13 @@ internal fun DesktopSidebar(
                             modifier = Modifier
                                 .size(width = 30.dp, height = 20.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .clickable { onDestinationSelected(DesktopDestination.LISTEN_NOW) },
+                                .clickable {
+                                    onDestinationSelected(
+                                        if (offlineMode) DesktopDestination.DOWNLOADS else DesktopDestination.LISTEN_NOW,
+                                    )
+                                },
                         )
-                        if (replayYear != null) {
+                        if (!offlineMode && replayYear != null) {
                             Spacer(Modifier.width(10.dp))
                             ReplayYearButton(replayYear, height = 24.dp)
                         } else {
@@ -1120,7 +1176,11 @@ internal fun DesktopSidebar(
                                 color = DesktopInk,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .clickable { onDestinationSelected(DesktopDestination.LISTEN_NOW) },
+                                    .clickable {
+                                        onDestinationSelected(
+                                            if (offlineMode) DesktopDestination.DOWNLOADS else DesktopDestination.LISTEN_NOW,
+                                        )
+                                    },
                             )
                         }
                         Spacer(Modifier.weight(1f))
@@ -1138,153 +1198,216 @@ internal fun DesktopSidebar(
                             }
                         }
                     }
-                    DesktopSearchField(
-                        query = query,
-                        onQueryChange = onQueryChange,
-                        onSearch = onSearch,
-                        focusRequester = searchFocusRequester,
-                        onFocusChanged = { searchFocused = it },
-                        placeholder = searchPlaceholder,
-                    )
-                    var searchPickerMenuOpen by remember { mutableStateOf(false) }
-                    var showSearchPicker by remember { mutableStateOf(false) }
-                    LaunchedEffect(searchFocused, searchPickerMenuOpen) {
-                        if (searchFocused || searchPickerMenuOpen) {
-                            showSearchPicker = true
-                        } else {
-                            delay(180)
-                            showSearchPicker = false
-                        }
-                    }
-                    if (searchProviderPicker != null) {
-                        AnimatedVisibility(
-                            visible = showSearchPicker,
-                            enter = fadeIn(tween(150)) + expandVertically(tween(180)),
-                            exit = fadeOut(tween(120)) + shrinkVertically(tween(150)),
+                    if (offlineMode) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(DesktopInk.copy(alpha = 0.08f))
+                                .border(0.75.dp, desktopChromeDivider(), RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                                searchProviderPicker(
-                                    { searchPickerMenuOpen = it },
-                                    { runCatching { searchFocusRequester.requestFocus() } },
+                            Icon(
+                                Icons.Rounded.WifiOff,
+                                contentDescription = null,
+                                tint = DesktopSecondary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = DesktopStrings["d_offline_mode", "Offline mode"],
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = DesktopInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = DesktopStrings["d_offline_mode_subtitle", "Offline menus only"],
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = DesktopSecondary,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            DesktopToolbarButton(
+                                onClick = onRetryConnection,
+                                enabled = !checkingConnection,
+                                size = 26.dp,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Refresh,
+                                    contentDescription = DesktopStrings["retry", "Retry"],
+                                    tint = DesktopSecondary.copy(alpha = if (checkingConnection) 0.4f else 0.9f),
+                                    modifier = Modifier.size(15.dp),
                                 )
                             }
                         }
+                        Spacer(Modifier.height(14.dp))
+                    } else {
+                        DesktopSearchField(
+                            query = query,
+                            onQueryChange = onQueryChange,
+                            onSearch = onSearch,
+                            focusRequester = searchFocusRequester,
+                            onFocusChanged = { searchFocused = it },
+                            placeholder = searchPlaceholder,
+                        )
+                        var searchPickerMenuOpen by remember { mutableStateOf(false) }
+                        var showSearchPicker by remember { mutableStateOf(false) }
+                        LaunchedEffect(searchFocused, searchPickerMenuOpen) {
+                            if (searchFocused || searchPickerMenuOpen) {
+                                showSearchPicker = true
+                            } else {
+                                delay(180)
+                                showSearchPicker = false
+                            }
+                        }
+                        if (searchProviderPicker != null) {
+                            AnimatedVisibility(
+                                visible = showSearchPicker,
+                                enter = fadeIn(tween(150)) + expandVertically(tween(180)),
+                                exit = fadeOut(tween(120)) + shrinkVertically(tween(150)),
+                            ) {
+                                Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                                    searchProviderPicker(
+                                        { searchPickerMenuOpen = it },
+                                        { runCatching { searchFocusRequester.requestFocus() } },
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        DesktopSidebarItem(BitChordIcons.Home, DesktopStrings["home", "Home"], destination == DesktopDestination.LISTEN_NOW) {
+                            onDestinationSelected(DesktopDestination.LISTEN_NOW)
+                        }
+                        DesktopSidebarItem(BitChordIcons.Explore, DesktopStrings["explore", "Explore"], destination == DesktopDestination.EXPLORE) {
+                            onDestinationSelected(DesktopDestination.EXPLORE)
+                        }
+                        DesktopSidebarItem(BitChordIcons.TabRadio, DesktopStrings["radio", "Radio"], destination == DesktopDestination.RADIO) {
+                            onDestinationSelected(DesktopDestination.RADIO)
+                        }
+                        DesktopSidebarItem(BitChordIcons.Library, DesktopStrings["library", "Library"], destination == DesktopDestination.LIBRARY && openedCollectionId != "VLLM") {
+                            onDestinationSelected(DesktopDestination.LIBRARY)
+                        }
+                        DesktopSidebarItem(
+                            BitChordIcons.HeartFilled,
+                            DesktopStrings["auto_liked", "Liked songs"],
+                            openedCollectionId == "VLLM",
+                        ) {
+                            onOpenLikedMusic()
+                        }
+                        DesktopSidebarItem(BitChordIcons.Search, DesktopStrings["search", "Search"], destination == DesktopDestination.SEARCH) {
+                            onDestinationSelected(DesktopDestination.SEARCH)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        HorizontalDivider(color = desktopChromeDivider())
+                        Spacer(Modifier.height(12.dp))
+                        if (HISTORY_KEY !in hiddenSidebar) {
+                            DesktopSidebarItem(
+                                BitChordIcons.Clock,
+                                DesktopStrings["history", "History"],
+                                destination == DesktopDestination.HISTORY,
+                                onClick = { onDestinationSelected(DesktopDestination.HISTORY) },
+                                onHide = { DesktopSidebarVisibility.hide(HISTORY_KEY, DesktopStrings["history", "History"]) },
+                            )
+                        }
                     }
-            Spacer(Modifier.height(20.dp))
-            DesktopSidebarItem(BitChordIcons.Home, DesktopStrings["home", "Home"], destination == DesktopDestination.LISTEN_NOW) {
-                onDestinationSelected(DesktopDestination.LISTEN_NOW)
-            }
-            DesktopSidebarItem(BitChordIcons.Explore, DesktopStrings["explore", "Explore"], destination == DesktopDestination.EXPLORE) {
-                onDestinationSelected(DesktopDestination.EXPLORE)
-            }
-            DesktopSidebarItem(BitChordIcons.TabRadio, DesktopStrings["radio", "Radio"], destination == DesktopDestination.RADIO) {
-                onDestinationSelected(DesktopDestination.RADIO)
-            }
-            DesktopSidebarItem(BitChordIcons.Library, DesktopStrings["library", "Library"], destination == DesktopDestination.LIBRARY && openedCollectionId != "VLLM") {
-                onDestinationSelected(DesktopDestination.LIBRARY)
-            }
-            DesktopSidebarItem(
-                BitChordIcons.HeartFilled,
-                DesktopStrings["auto_liked", "Liked songs"],
-                openedCollectionId == "VLLM",
-            ) {
-                onOpenLikedMusic()
-            }
-            DesktopSidebarItem(BitChordIcons.Search, DesktopStrings["search", "Search"], destination == DesktopDestination.SEARCH) {
-                onDestinationSelected(DesktopDestination.SEARCH)
-            }
-            Spacer(Modifier.height(6.dp))
-            HorizontalDivider(color = desktopChromeDivider())
-            Spacer(Modifier.height(12.dp))
-            if (HISTORY_KEY !in hiddenSidebar) {
-                DesktopSidebarItem(
-                    BitChordIcons.Clock,
-                    DesktopStrings["history", "History"],
-                    destination == DesktopDestination.HISTORY,
-                    onClick = { onDestinationSelected(DesktopDestination.HISTORY) },
-                    onHide = { DesktopSidebarVisibility.hide(HISTORY_KEY, DesktopStrings["history", "History"]) },
-                )
-            }
             val queued by DesktopDownloadQueue.active.collectAsState()
-            if (DOWNLOADS_KEY !in hiddenSidebar) {
+            if (offlineMode || DOWNLOADS_KEY !in hiddenSidebar) {
                 DesktopSidebarItem(
                     BitChordIcons.Download,
                     if (queued.isEmpty()) DesktopStrings["downloads", "Downloads"] else "${DesktopStrings["downloads", "Downloads"]} · ${queued.size}",
-                    destination == DesktopDestination.DOWNLOADS,
+                    destination == DesktopDestination.DOWNLOADS && !settingsOpen && openedCollectionId == null,
                     onClick = { onDestinationSelected(DesktopDestination.DOWNLOADS) },
-                    onHide = { DesktopSidebarVisibility.hide(DOWNLOADS_KEY, DesktopStrings["downloads", "Downloads"]) },
+                    onHide = if (offlineMode) null else { { DesktopSidebarVisibility.hide(DOWNLOADS_KEY, DesktopStrings["downloads", "Downloads"]) } },
                 )
             }
-            if (LOCAL_MUSIC_KEY !in hiddenSidebar) {
+            if (offlineMode || LOCAL_MUSIC_KEY !in hiddenSidebar) {
                 DesktopSidebarItem(
                     BitChordIcons.Library,
                     DesktopStrings["local_music", "Local Music"],
-                    destination == DesktopDestination.LOCAL_MUSIC,
+                    destination == DesktopDestination.LOCAL_MUSIC && !settingsOpen && openedCollectionId == null,
                     onClick = { onDestinationSelected(DesktopDestination.LOCAL_MUSIC) },
-                    onHide = { DesktopSidebarVisibility.hide(LOCAL_MUSIC_KEY, DesktopStrings["local_music", "Local Music"]) },
+                    onHide = if (offlineMode) null else { { DesktopSidebarVisibility.hide(LOCAL_MUSIC_KEY, DesktopStrings["local_music", "Local Music"]) } },
                 )
             }
-            Spacer(Modifier.height(6.dp))
-            HorizontalDivider(color = desktopChromeDivider())
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = DesktopStrings["playlists", "Playlists"],
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = DesktopSecondary.copy(alpha = 0.65f),
-                fontSize = 11.sp,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-            )
-            Spacer(Modifier.height(2.dp))
-            val visibleAccount = accountPlaylists
-                .filterNot { "account:${it.browseId}" in hiddenSidebar }
-                .filterNot {
-                    it.browseId == "VLLM" || it.browseId == "LM" ||
-                        it.title.equals("Liked Music", ignoreCase = true) ||
-                        it.title.equals("Musik yang Disukai", ignoreCase = true)
-                }
-            val visibleLocal = localPlaylists.filterNot { "local:${it.id}" in hiddenSidebar }
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentPadding = PaddingValues(bottom = 8.dp),
-            ) {
-                items(visibleAccount, key = { "account:${it.browseId}" }) { playlist ->
-                    DesktopSidebarItem(
-                        icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                        label = playlist.title,
-                        selected = openedCollectionId == playlist.browseId,
-                        onDelete = onDeleteAccountPlaylist?.let { del -> { del(playlist) } },
-                        onClick = { onOpenAccountPlaylist(playlist) },
-                        onHide = {
-                            DesktopSidebarVisibility.hide("account:${playlist.browseId}", playlist.title)
-                        },
-                    )
-                }
-                items(visibleLocal, key = { "local:${it.id}" }) { playlist ->
-                    DesktopSidebarItem(
-                        icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                        label = playlist.title,
-                        selected = openedCollectionId == playlist.id,
-                        onRename = onRenameLocalPlaylist?.let { ren -> { ren(playlist) } },
-                        onDelete = onDeleteLocalPlaylist?.let { del -> { del(playlist) } },
-                        onClick = { onOpenLocalPlaylist(playlist) },
-                        onHide = { DesktopSidebarVisibility.hide("local:${playlist.id}", playlist.title) },
-                    )
-                }
-                if (visibleAccount.isEmpty() && visibleLocal.isEmpty()) {
-                    item {
-                        Text(
-                            DesktopStrings["d_playlists_empty_hint", "Your playlists will appear here"],
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
-                            color = DesktopSecondary.copy(alpha = 0.68f),
-                            style = MaterialTheme.typography.bodySmall,
+            val visibleAccount = if (offlineMode) {
+                emptyList()
+            } else {
+                accountPlaylists
+                    .filterNot { "account:${it.browseId}" in hiddenSidebar }
+                    .filterNot {
+                        it.browseId == "VLLM" || it.browseId == "LM" ||
+                            it.title.equals("Liked Music", ignoreCase = true) ||
+                            it.title.equals("Musik yang Disukai", ignoreCase = true)
+                    }
+            }
+            val visibleLocal = if (offlineMode) {
+                localPlaylists
+            } else {
+                localPlaylists.filterNot { "local:${it.id}" in hiddenSidebar }
+            }
+            if (!offlineMode || visibleLocal.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                HorizontalDivider(color = desktopChromeDivider())
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = DesktopStrings["playlists", "Playlists"],
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = DesktopSecondary.copy(alpha = 0.65f),
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                )
+                Spacer(Modifier.height(2.dp))
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(bottom = 8.dp),
+                ) {
+                    items(visibleAccount, key = { "account:${it.browseId}" }) { playlist ->
+                        DesktopSidebarItem(
+                            icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                            label = playlist.title,
+                            selected = openedCollectionId == playlist.browseId,
+                            onDelete = onDeleteAccountPlaylist?.let { del -> { del(playlist) } },
+                            onClick = { onOpenAccountPlaylist(playlist) },
+                            onHide = {
+                                DesktopSidebarVisibility.hide("account:${playlist.browseId}", playlist.title)
+                            },
                         )
                     }
+                    items(visibleLocal, key = { "local:${it.id}" }) { playlist ->
+                        DesktopSidebarItem(
+                            icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                            label = playlist.title,
+                            selected = openedCollectionId == playlist.id,
+                            onRename = onRenameLocalPlaylist?.let { ren -> { ren(playlist) } },
+                            onDelete = onDeleteLocalPlaylist?.let { del -> { del(playlist) } },
+                            onClick = { onOpenLocalPlaylist(playlist) },
+                            onHide = if (offlineMode) null else { { DesktopSidebarVisibility.hide("local:${playlist.id}", playlist.title) } },
+                        )
+                    }
+                    if (!offlineMode && visibleAccount.isEmpty() && visibleLocal.isEmpty()) {
+                        item {
+                            Text(
+                                DesktopStrings["d_playlists_empty_hint", "Your playlists will appear here"],
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp),
+                                color = DesktopSecondary.copy(alpha = 0.68f),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
                 }
+            } else {
+                Spacer(Modifier.weight(1f))
             }
             HorizontalDivider(color = desktopChromeDivider())
             Spacer(Modifier.height(8.dp))
-            if (hiddenSidebar.isNotEmpty()) {
+            if (!offlineMode && hiddenSidebar.isNotEmpty()) {
                 DesktopSidebarRestoreRow(hiddenSidebar)
             }
             val accountInteraction = remember { MutableInteractionSource() }
@@ -1295,63 +1418,96 @@ internal fun DesktopSidebar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Row(
-                    Modifier
-                        .weight(1f)
-                        .desktopGlassPress(RoundedCornerShape(10.dp), interactionSource = accountInteraction, pressScale = 0.97f)
-                        .clip(RoundedCornerShape(10.dp))
-                        .desktopHoverFill(corner = 10.dp, alpha = 0.12f)
-                        .clickable(
-                            interactionSource = accountInteraction,
-                            indication = null,
-                            onClick = onOpenAccounts,
-                        )
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (accountAvatar != null) {
-                        DesktopArtwork(
-                            accountAvatar,
-                            Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .border(1.dp, DesktopCardEdge, CircleShape),
-                            contentScale = ContentScale.Crop,
-                            px = 96,
-                        )
-                    } else {
-                        Box(
-                            Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(DesktopInk.copy(alpha = 0.12f))
-                                .border(1.dp, DesktopCardEdge, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Rounded.Person,
-                                null,
-                                tint = DesktopInk.copy(alpha = 0.85f),
-                                modifier = Modifier.size(16.dp),
+                if (offlineMode) {
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .desktopGlassPress(RoundedCornerShape(10.dp), interactionSource = accountInteraction, pressScale = 0.97f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .desktopHoverFill(corner = 10.dp, alpha = 0.12f)
+                            .clickable(
+                                interactionSource = accountInteraction,
+                                indication = null,
+                                onClick = onOpenSettings,
                             )
-                        }
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Rounded.Settings,
+                            contentDescription = null,
+                            tint = if (settingsOpen) DesktopAccent else DesktopInk.copy(alpha = 0.85f),
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
                         Text(
-                            text = accountName ?: DesktopStrings["accounts", "Account"],
-                            color = DesktopInk,
+                            text = DesktopStrings["settings", "Settings"],
+                            color = if (settingsOpen) DesktopAccent else DesktopInk,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            text = DesktopStrings["switch_account", "Switch account"],
-                            color = DesktopSecondary,
-                            style = MaterialTheme.typography.bodySmall,
-                            fontSize = 11.sp,
-                        )
+                    }
+                } else {
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .desktopGlassPress(RoundedCornerShape(10.dp), interactionSource = accountInteraction, pressScale = 0.97f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .desktopHoverFill(corner = 10.dp, alpha = 0.12f)
+                            .clickable(
+                                interactionSource = accountInteraction,
+                                indication = null,
+                                onClick = onOpenAccounts,
+                            )
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (accountAvatar != null) {
+                            DesktopArtwork(
+                                accountAvatar,
+                                Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .border(1.dp, DesktopCardEdge, CircleShape),
+                                contentScale = ContentScale.Crop,
+                                px = 96,
+                            )
+                        } else {
+                            Box(
+                                Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(DesktopInk.copy(alpha = 0.12f))
+                                    .border(1.dp, DesktopCardEdge, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Person,
+                                    null,
+                                    tint = DesktopInk.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = accountName ?: DesktopStrings["accounts", "Account"],
+                                color = DesktopInk,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = DesktopStrings["switch_account", "Switch account"],
+                                color = DesktopSecondary,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontSize = 11.sp,
+                            )
+                        }
                     }
                 }
                 if (!compact) {

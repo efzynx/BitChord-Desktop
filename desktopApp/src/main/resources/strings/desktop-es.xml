@@ -826,4 +826,7 @@
     <string name="d_dl_err_restricted">Esta pista o calidad está restringida por el proveedor. Prueba otra calidad o proveedor.</string>
     <string name="d_dl_err_extension">La extensión encontró un error al obtener esta pista. Intenta reintentar o cambiar de proveedor.</string>
     <string name="d_dl_err_generic">Error al descargar. Inténtalo de nuevo o cambia de proveedor.</string>
+    <string name="d_offline_mode">Modo sin conexión</string>
+    <string name="d_offline_mode_subtitle">Solo menús sin conexión</string>
+    <string name="d_offline_mode_retry">Modo sin conexión · Haz clic para reintentar</string>
 </resources>

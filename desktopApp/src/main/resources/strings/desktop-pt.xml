@@ -826,4 +826,7 @@
     <string name="d_dl_err_restricted">Esta faixa ou qualidade é restrita pelo provedor. Tente outra qualidade ou provedor.</string>
     <string name="d_dl_err_extension">A extensão encontrou um erro ao obter esta faixa. Tente novamente ou troque de provedor.</string>
     <string name="d_dl_err_generic">Falha no download. Tente novamente ou troque de provedor.</string>
+    <string name="d_offline_mode">Modo offline</string>
+    <string name="d_offline_mode_subtitle">Apenas menus offline</string>
+    <string name="d_offline_mode_retry">Modo offline · Clique para tentar novamente</string>
 </resources>

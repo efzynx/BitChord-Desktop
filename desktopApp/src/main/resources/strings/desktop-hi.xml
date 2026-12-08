@@ -826,4 +826,7 @@
     <string name="d_dl_err_restricted">यह ट्रैक या गुणवत्ता प्रदाता द्वारा प्रतिबंधित है। कोई अन्य गुणवत्ता या प्रदाता आज़माएँ।</string>
     <string name="d_dl_err_extension">यह ट्रैक प्राप्त करते समय एक्सटेंशन में त्रुटि आई। पुनः प्रयास करें या प्रदाता बदलें।</string>
     <string name="d_dl_err_generic">डाउनलोड विफल रहा। कृपया पुनः प्रयास करें या प्रदाता बदलें।</string>
+    <string name="d_offline_mode">ऑफ़लाइन मोड</string>
+    <string name="d_offline_mode_subtitle">केवल ऑफ़लाइन मेनू</string>
+    <string name="d_offline_mode_retry">ऑफ़लाइन मोड · पुनः प्रयास करने के लिए क्लिक करें</string>
 </resources>

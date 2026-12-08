@@ -826,4 +826,7 @@
     <string name="d_dl_err_restricted">Этот трек или качество ограничены провайдером. Попробуйте другое качество или провайдера.</string>
     <string name="d_dl_err_extension">Ошибка расширения при получении трека. Повторите попытку или смените провайдера.</string>
     <string name="d_dl_err_generic">Не удалось загрузить трек. Повторите попытку или смените провайдера.</string>
+    <string name="d_offline_mode">Офлайн-режим</string>
+    <string name="d_offline_mode_subtitle">Только офлайн-меню</string>
+    <string name="d_offline_mode_retry">Офлайн-режим · Нажмите, чтобы повторить</string>
 </resources>

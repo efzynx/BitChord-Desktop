@@ -826,4 +826,7 @@
     <string name="d_dl_err_restricted">Questa traccia o qualità è limitata dal provider. Prova un\'altra qualità o un altro provider.</string>
     <string name="d_dl_err_extension">L\'estensione ha riscontrato un errore durante il recupero della traccia. Riprova o cambia provider.</string>
     <string name="d_dl_err_generic">Download non riuscito. Riprova o cambia provider.</string>
+    <string name="d_offline_mode">Modalità offline</string>
+    <string name="d_offline_mode_subtitle">Solo menu offline</string>
+    <string name="d_offline_mode_retry">Modalità offline · Fai clic per riprovare</string>
 </resources>

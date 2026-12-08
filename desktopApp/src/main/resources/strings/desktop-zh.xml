@@ -826,4 +826,7 @@
     <string name="d_dl_err_restricted">此曲目或音质受提供商限制，请尝试其他音质或提供商。</string>
     <string name="d_dl_err_extension">获取此曲目时扩展发生错误，请重试或切换提供商。</string>
     <string name="d_dl_err_generic">下载失败，请重试或切换提供商。</string>
+    <string name="d_offline_mode">离线模式</string>
+    <string name="d_offline_mode_subtitle">仅显示离线菜单</string>
+    <string name="d_offline_mode_retry">离线模式 · 点击重试</string>
 </resources>
