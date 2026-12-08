@@ -1335,27 +1335,19 @@ fun BitChordDesktopApp() {
         }
     }
 
-    /** Copies the track's YouTube Music link. */
+    /** Copies the track's BitChord share link. */
     fun shareSong(song: Song) {
-        DesktopExternalLinks.copy("https://music.youtube.com/watch?v=${song.videoId}")
-        DesktopTrackLog.log("copied a link to '${song.title}'")
+        DesktopExternalLinks.copy(DesktopShareLinks.songUrl(song))
+        DesktopTrackLog.log("copied a share link to '${song.title}'")
         DesktopPlayerHost.messages.value = DesktopStrings["link_copied", "Link copied to clipboard"]
     }
 
-    /**
-     * The link YouTube Music's own overflow shares for a release, built from the browse id rather
-     * than fetched — nothing about it depends on the tracks or the account. Albums and playlists
-     * only: an artist's is a channel link, not a release.
-     */
+    /** Copies the collection's BitChord share link (public YouTube playlists/albums/artists). */
     fun shareCollection(collection: DesktopCollection) {
-        val id = collection.browseId
-        val url = when (collection.type) {
-            BrowseType.PLAYLIST -> "https://music.youtube.com/playlist?list=${id.removePrefix("VL")}"
-            BrowseType.ALBUM -> "https://music.youtube.com/browse/$id"
-            else -> return
-        }
+        if (playlists.any { it.id == collection.browseId }) return
+        val url = DesktopShareLinks.collectionUrl(collection) ?: return
         DesktopExternalLinks.copy(url)
-        DesktopTrackLog.log("copied a link to '${collection.title}'")
+        DesktopTrackLog.log("copied a share link to '${collection.title}'")
         DesktopPlayerHost.messages.value = DesktopStrings["link_copied", "Link copied to clipboard"]
     }
 
@@ -3362,6 +3354,103 @@ fun BitChordDesktopApp() {
                         "--next" -> playNext()
                         "--previous" -> playPrevious()
                         else -> DesktopWindowVisibility.show()
+                    }
+                }
+            },
+            onDeepLink = { link ->
+                DesktopSingleInstance.runOnUiThread {
+                    DesktopWindowVisibility.show()
+                    DesktopTrackLog.log("deep link received: $link")
+                    when (link) {
+                        is DesktopDeepLink.Track -> {
+                            scope.launch {
+                                val resolvedSong = if (!link.videoId.isNullOrBlank()) {
+                                    val fetched = withContext(Dispatchers.IO) {
+                                        DesktopSearchClient.trackLinks(link.videoId).getOrNull()
+                                    }
+                                    fetched ?: Song(
+                                        videoId = link.videoId,
+                                        title = link.title ?: "Shared Track",
+                                        artist = link.artist.orEmpty(),
+                                        thumbnailUrl = "https://i.ytimg.com/vi/${link.videoId}/hqdefault.jpg",
+                                    )
+                                } else {
+                                    val q = listOfNotNull(link.artist, link.title).joinToString(" ").trim()
+                                    val found = if (q.isNotEmpty()) {
+                                        withContext(Dispatchers.IO) {
+                                            DesktopSearchClient.search(q, SearchFilter.SONGS).getOrNull()
+                                                ?.firstNotNullOfOrNull { (it as? SearchResult.Track)?.song }
+                                        }
+                                    } else {
+                                        null
+                                    }
+                                    if (found == null && q.isNotEmpty()) {
+                                        DesktopSingleInstance.runOnUiThread {
+                                            overlays.nowPlaying = false
+                                            overlays.settingsPage = null
+                                            editQuery(q)
+                                            selectDestination(DesktopDestination.SEARCH)
+                                            search()
+                                        }
+                                        return@launch
+                                    }
+                                    found
+                                } ?: return@launch
+                                DesktopSingleInstance.runOnUiThread {
+                                    overlays.settingsPage = null
+                                    // Open track ready to play without auto-playing (Option A).
+                                    playSong(resolvedSong, startPlaying = false)
+                                    overlays.nowPlaying = true
+                                }
+                            }
+                        }
+                        is DesktopDeepLink.Playlist -> {
+                            val browseId = "VL${link.playlistId.removePrefix("VL")}"
+                            overlays.nowPlaying = false
+                            overlays.settingsPage = null
+                            openCollection(
+                                browseId = browseId,
+                                fallback = BrowseItem(
+                                    browseId = browseId,
+                                    title = link.title ?: DesktopStrings["playlist", "Playlist"],
+                                    subtitle = "",
+                                    thumbnailUrl = null,
+                                    type = BrowseType.PLAYLIST,
+                                ),
+                            )
+                        }
+                        is DesktopDeepLink.Album -> {
+                            overlays.nowPlaying = false
+                            overlays.settingsPage = null
+                            openCollection(
+                                browseId = link.browseId,
+                                fallback = BrowseItem(
+                                    browseId = link.browseId,
+                                    title = link.title ?: DesktopStrings["album", "Album"],
+                                    subtitle = link.artist.orEmpty(),
+                                    thumbnailUrl = null,
+                                    type = BrowseType.ALBUM,
+                                ),
+                            )
+                        }
+                        is DesktopDeepLink.Artist -> {
+                            overlays.nowPlaying = false
+                            overlays.settingsPage = null
+                            openArtist(link.browseId, link.name ?: DesktopStrings["artist", "Artist"])
+                        }
+                        is DesktopDeepLink.Party -> {
+                            overlays.nowPlaying = false
+                            overlays.settingsPage = null
+                            overlays.listenTogether = true
+                            scope.launch {
+                                link.serverUrl?.let { srv ->
+                                    DesktopListenTogether.setCustomServerUrl(srv)
+                                }
+                                DesktopListenTogether.joinParty(link.code).onFailure { err ->
+                                    DesktopPlayerHost.messages.value = err.message ?: "Could not join party ${link.code}"
+                                }
+                            }
+                        }
                     }
                 }
             },

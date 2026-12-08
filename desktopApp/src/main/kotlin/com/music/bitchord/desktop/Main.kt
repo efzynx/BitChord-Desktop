@@ -40,6 +40,7 @@ fun main(args: Array<String> = emptyArray()) {
         exitProcess(0)
     }
     DesktopJvmProfile.reconcileWindowsLauncherConfig()
+    DesktopProtocolHandler.ensureRegisteredAsync()
     // Before any WebView exists, so the sign-in window can start over with an empty jar.
     DesktopWebCookies.install()
     DesktopWindowVisibility.install()
