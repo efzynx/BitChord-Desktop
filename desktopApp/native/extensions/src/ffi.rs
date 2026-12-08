@@ -371,6 +371,8 @@ pub extern "C" fn bitchord_ext_js_check_availability(
     })
 }
 
+pub type NativeProgressCallback = extern "C" fn(u64, u64);
+
 /// Resolve an extension track to either a direct stream URL or a downloaded local file.
 #[unsafe(no_mangle)]
 pub extern "C" fn bitchord_ext_js_resolve_audio(
@@ -382,6 +384,30 @@ pub extern "C" fn bitchord_ext_js_resolve_audio(
     req_json_ptr: *const c_char,
     prefer_stream: u8,
 ) -> *mut c_char {
+    bitchord_ext_js_resolve_audio_with_progress(
+        ext_dir_ptr,
+        settings_json_ptr,
+        work_dir_ptr,
+        track_id_ptr,
+        quality_ptr,
+        req_json_ptr,
+        prefer_stream,
+        None,
+    )
+}
+
+/// Resolve an extension track with an optional C progress callback `(done, total)`.
+#[unsafe(no_mangle)]
+pub extern "C" fn bitchord_ext_js_resolve_audio_with_progress(
+    ext_dir_ptr: *const c_char,
+    settings_json_ptr: *const c_char,
+    work_dir_ptr: *const c_char,
+    track_id_ptr: *const c_char,
+    quality_ptr: *const c_char,
+    req_json_ptr: *const c_char,
+    prefer_stream: u8,
+    progress_cb: Option<NativeProgressCallback>,
+) -> *mut c_char {
     guarded(|| {
         let ext_dir = read_c_str(ext_dir_ptr, "ext_dir")?;
         let settings_json = read_opt_c_str(settings_json_ptr)?.unwrap_or_else(|| "{}".into());
@@ -391,7 +417,12 @@ pub extern "C" fn bitchord_ext_js_resolve_audio(
         let req_raw = read_opt_c_str(req_json_ptr)?.unwrap_or_else(|| "{}".into());
         let req: js_runtime::JsResolveRequest =
             serde_json::from_str(&req_raw).map_err(|e| format!("invalid request JSON: {e}"))?;
-        js_runtime::resolve_audio(
+        let progress: Option<js_runtime::ProgressFn> = progress_cb.map(|cb| {
+            std::sync::Arc::new(move |done: u64, total: u64| {
+                cb(done, total);
+            }) as js_runtime::ProgressFn
+        });
+        js_runtime::resolve_audio_with_progress(
             Path::new(&ext_dir),
             &settings_json,
             Path::new(&work_dir),
@@ -399,6 +430,7 @@ pub extern "C" fn bitchord_ext_js_resolve_audio(
             &quality,
             &req,
             prefer_stream != 0,
+            progress,
         )
         .map_err(|e| e.to_string())
     })

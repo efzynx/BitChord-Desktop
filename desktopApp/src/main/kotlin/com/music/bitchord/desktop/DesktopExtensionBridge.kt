@@ -395,6 +395,10 @@ internal interface NativeMediaConvertCallback : Callback {
     ): Int
 }
 
+internal interface NativeProgressCallback : Callback {
+    fun invoke(done: Long, total: Long)
+}
+
 internal interface NativeExtensionLibrary : Library {
     fun bitchord_ext_version(): Pointer?
     fun bitchord_ext_free_string(ptr: Pointer?)
@@ -450,6 +454,16 @@ internal interface NativeExtensionLibrary : Library {
         quality: String?,
         reqJson: String?,
         preferStream: Int,
+    ): Pointer?
+    fun bitchord_ext_js_resolve_audio_with_progress(
+        extDir: String,
+        settingsJson: String?,
+        workDir: String,
+        trackId: String?,
+        quality: String?,
+        reqJson: String?,
+        preferStream: Int,
+        progressCb: NativeProgressCallback?,
     ): Pointer?
     fun bitchord_ext_session_status(extDir: String): Pointer?
     fun bitchord_ext_session_clear(extDir: String): Pointer?
@@ -693,17 +707,49 @@ internal object DesktopExtensionBridge {
         quality: String = "LOSSLESS",
         request: DesktopExtensionResolveRequest = DesktopExtensionResolveRequest(),
         preferStream: Boolean = true,
+        onProgress: ((done: Long, total: Long) -> Unit)? = null,
     ): Result<DesktopExtensionResolvedAudio> = invokeJson {
         val reqJson = json.encodeToString(DesktopExtensionResolveRequest.serializer(), request)
-        it.bitchord_ext_js_resolve_audio(
-            extDir.absolutePath,
-            settingsJson,
-            workDir.absolutePath,
-            trackId,
-            quality,
-            reqJson,
-            if (preferStream) 1 else 0,
-        )
+        val preferFlag = if (preferStream) 1 else 0
+        if (onProgress == null) {
+            it.bitchord_ext_js_resolve_audio(
+                extDir.absolutePath,
+                settingsJson,
+                workDir.absolutePath,
+                trackId,
+                quality,
+                reqJson,
+                preferFlag,
+            )
+        } else {
+            val cb = object : NativeProgressCallback {
+                override fun invoke(done: Long, total: Long) {
+                    runCatching { onProgress(done, total) }
+                }
+            }
+            try {
+                it.bitchord_ext_js_resolve_audio_with_progress(
+                    extDir.absolutePath,
+                    settingsJson,
+                    workDir.absolutePath,
+                    trackId,
+                    quality,
+                    reqJson,
+                    preferFlag,
+                    cb,
+                )
+            } catch (_: UnsatisfiedLinkError) {
+                it.bitchord_ext_js_resolve_audio(
+                    extDir.absolutePath,
+                    settingsJson,
+                    workDir.absolutePath,
+                    trackId,
+                    quality,
+                    reqJson,
+                    preferFlag,
+                )
+            }
+        }
     }
 
     fun sessionStatus(extDir: File): Result<DesktopExtensionSessionStatus> =

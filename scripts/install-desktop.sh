@@ -73,9 +73,12 @@ sed -e "s|^Exec=bitchord|Exec=$BIN_DIR/bitchord|" \
     "$DESKTOP_SRC" > "$DESKTOP_DIR/bitchord.desktop"
 chmod +x "$DESKTOP_DIR/bitchord.desktop"
 
-echo "5. Memperbarui desktop database..."
+echo "5. Memperbarui desktop database & protokol bitchord://..."
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$DESKTOP_DIR" || true
+fi
+if command -v xdg-mime >/dev/null 2>&1; then
+    xdg-mime default bitchord.desktop x-scheme-handler/bitchord || true
 fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -f -t "${PREFIX}/share/icons/hicolor" || true

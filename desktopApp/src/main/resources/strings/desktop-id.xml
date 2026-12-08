@@ -815,4 +815,18 @@
     <string name="d_error_high_source_disabled">Belum ada sumber kualitas tinggi aktif. Aktifkan JioSaavn atau ubah ke Auto.</string>
     <string name="d_error_local_file_missing">File audio tidak ditemukan di penyimpanan</string>
     <string name="d_builtin_addon_key_expired">Kunci addon bawaan sudah kedaluwarsa. Silakan perbarui BitChord Desktop.</string>
+    <string name="d_error_quota_tracks">Kuota harian untuk sumber ini sudah habis. Reset pukul 00.00 WIB, atau gunakan key dengan batas lebih tinggi.</string>
+    <string name="d_error_quota_budget">Sumber ini sudah mencapai batas transfer hari ini. Coba lagi besok.</string>
+    <string name="d_dl_err_disk_full">Ruang penyimpanan tidak cukup untuk menyimpan lagu ini.</string>
+    <string name="d_dl_err_permission">Tidak dapat menulis ke folder unduhan. Periksa izin folder.</string>
+    <string name="d_dl_err_rate_limited">Terlalu banyak permintaan saat ini. Tunggu sebentar lalu coba lagi.</string>
+    <string name="d_dl_err_network">Gangguan jaringan saat mengunduh. Periksa koneksi lalu coba lagi.</string>
+    <string name="d_dl_err_server">Server penyedia sedang tidak tersedia sementara. Coba lagi nanti.</string>
+    <string name="d_dl_err_unavailable">Lagu ini tidak tersedia di sumber yang dipilih. Coba penyedia lain.</string>
+    <string name="d_dl_err_restricted">Lagu atau kualitas ini dibatasi oleh penyedia. Coba kualitas atau penyedia lain.</string>
+    <string name="d_dl_err_extension">Ekstensi mengalami kendala saat mengambil lagu ini. Coba ulangi atau ganti penyedia.</string>
+    <string name="d_dl_err_generic">Unduhan gagal. Silakan coba lagi atau ganti penyedia.</string>
+    <string name="d_offline_mode">Mode offline</string>
+    <string name="d_offline_mode_subtitle">Hanya menu offline</string>
+    <string name="d_offline_mode_retry">Mode offline · Klik untuk coba lagi</string>
 </resources>

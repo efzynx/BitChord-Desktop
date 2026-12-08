@@ -815,4 +815,18 @@
     <string name="d_error_high_source_disabled">Aucune source haute qualité active. Activez JioSaavn ou passez en Auto.</string>
     <string name="d_error_local_file_missing">Fichier audio introuvable sur le disque</string>
     <string name="d_builtin_addon_key_expired">La clé du module intégré a expiré. Veuillez mettre à jour BitChord Desktop.</string>
+    <string name="d_error_quota_tracks">Votre limite quotidienne pour cette source est épuisée. Elle se réinitialise à 00:00 WIB, ou utilisez une clé avec une limite supérieure.</string>
+    <string name="d_error_quota_budget">Cette source a atteint son budget de transfert quotidien. Réessayez demain.</string>
+    <string name="d_dl_err_disk_full">Espace de stockage insuffisant pour enregistrer ce titre.</string>
+    <string name="d_dl_err_permission">Impossible d\'écrire dans le dossier de téléchargement. Vérifiez les permissions du dossier.</string>
+    <string name="d_dl_err_rate_limited">Trop de requêtes pour le moment. Patientez un instant puis réessayez.</string>
+    <string name="d_dl_err_network">Erreur réseau pendant le téléchargement. Vérifiez votre connexion puis réessayez.</string>
+    <string name="d_dl_err_server">Le serveur du fournisseur est temporairement indisponible. Réessayez plus tard.</string>
+    <string name="d_dl_err_unavailable">Ce titre n\'est pas disponible sur la source sélectionnée. Essayez un autre fournisseur.</string>
+    <string name="d_dl_err_restricted">Ce titre ou cette qualité est restreint par le fournisseur. Essayez une autre qualité ou un autre fournisseur.</string>
+    <string name="d_dl_err_extension">L\'extension a rencontré une erreur lors de la récupération de ce titre. Réessayez ou changez de fournisseur.</string>
+    <string name="d_dl_err_generic">Échec du téléchargement. Veuillez réessayer ou changer de fournisseur.</string>
+    <string name="d_offline_mode">Mode hors ligne</string>
+    <string name="d_offline_mode_subtitle">Menus hors ligne uniquement</string>
+    <string name="d_offline_mode_retry">Mode hors ligne · Cliquer pour réessayer</string>
 </resources>

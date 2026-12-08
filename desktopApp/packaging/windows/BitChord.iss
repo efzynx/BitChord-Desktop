@@ -77,6 +77,12 @@ Name: "{group}\BitChord Desktop"; Filename: "{app}\BitChord.exe"
 Name: "{group}\Uninstall BitChord Desktop"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\BitChord Desktop"; Filename: "{app}\BitChord.exe"; Tasks: desktopicon
 
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\bitchord"; ValueType: string; ValueName: ""; ValueData: "URL:BitChord Protocol"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\bitchord"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\bitchord\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\BitChord.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\bitchord\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\BitChord.exe"" ""%1"""
+
 [Run]
 Filename: "{app}\BitChord.exe"; Description: "{cm:LaunchProgram,BitChord Desktop}"; Flags: nowait postinstall skipifsilent
 

@@ -815,4 +815,18 @@
     <string name="d_error_high_source_disabled">尚未啟用高音質音源。請啟用 JioSaavn 或切換為自動。</string>
     <string name="d_error_local_file_missing">磁碟上找不到音訊檔案</string>
     <string name="d_builtin_addon_key_expired">內建外掛金鑰已過期，請更新 BitChord Desktop。</string>
+    <string name="d_error_quota_tracks">此音源的每日額度已用完。將於 00:00 WIB 重置，或使用更高額度的金鑰。</string>
+    <string name="d_error_quota_budget">此音源今日的傳輸配額已用完，請明天再試。</string>
+    <string name="d_dl_err_disk_full">儲存空間不足，無法儲存此曲目。</string>
+    <string name="d_dl_err_permission">無法寫入下載資料夾，請檢查資料夾權限。</string>
+    <string name="d_dl_err_rate_limited">目前請求過多，請稍後再試。</string>
+    <string name="d_dl_err_network">下載時發生網路錯誤，請檢查連線後重試。</string>
+    <string name="d_dl_err_server">提供者伺服器暫時無法使用，請稍後再試。</string>
+    <string name="d_dl_err_unavailable">所選來源無法取得此曲目，請嘗試其他提供者。</string>
+    <string name="d_dl_err_restricted">此曲目或音質受提供者限制，請嘗試其他音質或提供者。</string>
+    <string name="d_dl_err_extension">取得此曲目時擴充功能發生錯誤，請重試或切換提供者。</string>
+    <string name="d_dl_err_generic">下載失敗，請重試或切換提供者。</string>
+    <string name="d_offline_mode">離線模式</string>
+    <string name="d_offline_mode_subtitle">僅顯示離線選單</string>
+    <string name="d_offline_mode_retry">離線模式 · 點擊重試</string>
 </resources>

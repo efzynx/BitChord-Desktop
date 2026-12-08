@@ -815,4 +815,18 @@
     <string name="d_error_high_source_disabled">Keine Quelle mit hoher Qualität aktiv. Aktiviere JioSaavn oder wechsle zu Auto.</string>
     <string name="d_error_local_file_missing">Audiodatei auf dem Datenträger nicht gefunden</string>
     <string name="d_builtin_addon_key_expired">Der Schlüssel des integrierten Addons ist abgelaufen. Bitte aktualisiere BitChord Desktop.</string>
+    <string name="d_error_quota_tracks">Dein Tageslimit für diese Quelle ist aufgebraucht. Es wird um 00:00 WIB zurückgesetzt, oder nutze einen Schlüssel mit höherem Limit.</string>
+    <string name="d_error_quota_budget">Diese Quelle hat ihr tägliches Transferbudget erreicht. Versuch es morgen erneut.</string>
+    <string name="d_dl_err_disk_full">Nicht genügend Speicherplatz, um diesen Titel zu speichern.</string>
+    <string name="d_dl_err_permission">Schreiben in den Download-Ordner fehlgeschlagen. Prüfe die Ordnerberechtigungen.</string>
+    <string name="d_dl_err_rate_limited">Derzeit zu viele Anfragen. Bitte warte einen Moment und versuche es erneut.</string>
+    <string name="d_dl_err_network">Netzwerkfehler beim Herunterladen. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="d_dl_err_server">Der Server des Anbieters ist vorübergehend nicht erreichbar. Versuche es später erneut.</string>
+    <string name="d_dl_err_unavailable">Dieser Titel ist in der gewählten Quelle nicht verfügbar. Probiere einen anderen Anbieter.</string>
+    <string name="d_dl_err_restricted">Dieser Titel oder diese Qualität ist vom Anbieter eingeschränkt. Wähle eine andere Qualität oder einen anderen Anbieter.</string>
+    <string name="d_dl_err_extension">Bei der Erweiterung ist beim Abrufen dieses Titels ein Fehler aufgetreten. Versuche es erneut oder wechsle den Anbieter.</string>
+    <string name="d_dl_err_generic">Download fehlgeschlagen. Bitte versuche es erneut oder wechsle den Anbieter.</string>
+    <string name="d_offline_mode">Offline-Modus</string>
+    <string name="d_offline_mode_subtitle">Nur Offline-Menüs</string>
+    <string name="d_offline_mode_retry">Offline-Modus · Klicken zum erneuten Prüfen</string>
 </resources>

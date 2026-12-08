@@ -204,6 +204,20 @@ pub fn download_to_file(
     dest_path: &Path,
     headers: &BTreeMap<String, String>,
 ) -> Result<u64, ExtensionError> {
+    download_to_file_with_progress(url, dest_path, headers, &mut |_, _| {})
+}
+
+/// Download a file to disk with bounded size, custom headers, and periodic progress callbacks
+/// reporting `(downloaded_bytes, total_bytes_or_zero)`.
+pub fn download_to_file_with_progress<F>(
+    url: &str,
+    dest_path: &Path,
+    headers: &BTreeMap<String, String>,
+    on_progress: &mut F,
+) -> Result<u64, ExtensionError>
+where
+    F: FnMut(u64, u64),
+{
     let parsed = validate_http_url(url)?;
     let agent = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(15))
@@ -226,6 +240,16 @@ pub fn download_to_file(
         .call()
         .map_err(|err| ExtensionError::Network(err.to_string()))?;
 
+    let expected_total: u64 = resp
+        .header("Content-Range")
+        .and_then(|cr| cr.rsplit('/').next())
+        .and_then(|s| s.trim().parse::<u64>().ok())
+        .or_else(|| {
+            resp.header("Content-Length")
+                .and_then(|s| s.trim().parse::<u64>().ok())
+        })
+        .unwrap_or(0);
+
     if let Some(parent) = dest_path.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -233,7 +257,11 @@ pub fn download_to_file(
     let mut reader = resp.into_reader();
     let mut out = fs::File::create(dest_path)?;
     let mut total: u64 = 0;
+    let mut last_reported: u64 = 0;
     let mut buf = [0u8; 16 * 1024];
+    if expected_total > 0 {
+        on_progress(0, expected_total);
+    }
     loop {
         let n = reader.read(&mut buf)?;
         if n == 0 {
@@ -248,6 +276,14 @@ pub fn download_to_file(
             ));
         }
         std::io::Write::write_all(&mut out, &buf[..n])?;
+        if total.saturating_sub(last_reported) >= 64 * 1024 {
+            last_reported = total;
+            on_progress(total, expected_total);
+        }
+    }
+    let final_total = if expected_total > 0 { expected_total.max(total) } else { total };
+    if total > 0 {
+        on_progress(total, final_total);
     }
     Ok(total)
 }
@@ -258,6 +294,19 @@ pub fn download_segments_to_file(
     dest_path: &Path,
     max_parallel: usize,
 ) -> Result<u64, ExtensionError> {
+    download_segments_to_file_with_progress(segments, dest_path, max_parallel, &|_, _| {})
+}
+
+/// Download media segments in parallel and emit `(completed_segments, total_segments)` progress.
+pub fn download_segments_to_file_with_progress<F>(
+    segments: &[(String, BTreeMap<String, String>)],
+    dest_path: &Path,
+    max_parallel: usize,
+    on_progress: &F,
+) -> Result<u64, ExtensionError>
+where
+    F: Fn(u64, u64) + Sync,
+{
     use std::io::Write;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -289,9 +338,12 @@ pub fn download_segments_to_file(
     fs::create_dir_all(&stage_dir)?;
 
     let worker_count = max_parallel.clamp(1, 4).min(segments.len());
+    let total_segments = segments.len() as u64;
     let next_idx = AtomicUsize::new(0);
+    let completed_segments = AtomicUsize::new(0);
     let stop = AtomicBool::new(false);
     let first_err: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    on_progress(0, total_segments);
 
     let result = (|| -> Result<u64, ExtensionError> {
         std::thread::scope(|scope| {
@@ -331,6 +383,8 @@ pub fn download_segments_to_file(
                             }
                             break;
                         }
+                        let done = completed_segments.fetch_add(1, Ordering::AcqRel) + 1;
+                        on_progress(done as u64, total_segments);
                     }
                 });
             }

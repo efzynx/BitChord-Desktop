@@ -1,11 +1,15 @@
 package com.music.bitchord.desktop
 
+import com.music.bitchord.data.model.Song
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -173,5 +177,163 @@ class DesktopRangeStreamTest {
         stream.seek(body.size.toLong())
         assertEquals(-1, stream.read(ByteArray(16), 16))
         assertTrue(!stream.failed)
+    }
+
+    @Test
+    fun `seeking back more than one window reads from playback cache slot without HTTP requests`() = serve { url, requested ->
+        val tempDir = Files.createTempDirectory("bitchord-range-slot-seek")
+        try {
+            val store = DesktopStreamPreCacheStore(cacheDir = tempDir, maxBytes = 4L * 1024L * 1024L)
+            val slot = store.openForPlayback(
+                videoId = "seek-track",
+                quality = DesktopAudioQuality.LOSSLESS,
+                windowBytes = 32 * 1024,
+            )
+            assertNotNull(slot)
+            val stream = DesktopRangeStream(
+                url = url,
+                windowBytes = 32 * 1024,
+                prefetchNextWindow = true,
+                cacheSlot = slot,
+            )
+            stream.use {
+                val buf = ByteArray(16 * 1024)
+                var totalRead = 0
+                while (totalRead < 110_000) {
+                    val n = it.read(buf, buf.size)
+                    assertTrue(n > 0)
+                    totalRead += n
+                }
+                // Let any in-flight next-window prefetch settle before counting backward-seek requests.
+                Thread.sleep(100)
+                val requestsBeforeSeek = requested.size
+
+                // Seek back more than two full 32 KiB windows and re-read 96 KiB from disk cache.
+                it.seek(0L)
+                val reRead = ByteArray(96 * 1024)
+                var filled = 0
+                while (filled < reRead.size) {
+                    val chunk = ByteArray(minOf(16 * 1024, reRead.size - filled))
+                    val n = it.read(chunk, chunk.size)
+                    assertTrue(n > 0)
+                    System.arraycopy(chunk, 0, reRead, filled, n)
+                    filled += n
+                }
+                assertContentEquals(body.copyOfRange(0, reRead.size), reRead)
+                assertEquals(
+                    requestsBeforeSeek,
+                    requested.size,
+                    "Expected zero new HTTP range requests when seeking back across cached windows",
+                )
+            }
+            slot.close()
+        } finally {
+            tempDir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `completing playback finalizes cache entry and persists across store restart`() = serve { url, _ ->
+        val tempDir = Files.createTempDirectory("bitchord-range-slot-persist")
+        try {
+            val song = Song(
+                videoId = "persist-track",
+                title = "Hi-Res Demo",
+                artist = "Artist",
+                thumbnailUrl = null,
+                fromAutoplay = false,
+            )
+            val meta = DesktopStreamPreCacheStore.EntryMeta(
+                codec = "flac",
+                kbps = 2400,
+                sampleRateHz = 96_000,
+                bitDepth = 24,
+                channels = 2,
+                container = "FLAC",
+                sourceId = DesktopSeededAddon.SEEDED_ID,
+                createdAtMs = System.currentTimeMillis(),
+            )
+            val store = DesktopStreamPreCacheStore(cacheDir = tempDir, maxBytes = 4L * 1024L * 1024L)
+            val slot = store.openForPlayback(
+                videoId = song.videoId,
+                quality = DesktopAudioQuality.LOSSLESS,
+                windowBytes = 32 * 1024,
+                meta = meta,
+            )
+            assertNotNull(slot)
+            DesktopRangeStream(
+                url = url,
+                windowBytes = 32 * 1024,
+                prefetchNextWindow = true,
+                cacheSlot = slot,
+            ).use { stream ->
+                val collected = ArrayList<Byte>(body.size)
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val n = stream.read(buf, buf.size)
+                    if (n <= 0) break
+                    repeat(n) { idx -> collected += buf[idx] }
+                }
+                assertContentEquals(body, collected.toByteArray())
+            }
+            slot.close()
+
+            val sameSessionHit = store.cachedStreamFor(song, DesktopAudioQuality.LOSSLESS)
+            assertNotNull(sameSessionHit)
+            assertContentEquals(body, Files.readAllBytes(Path.of(sameSessionHit.url)))
+            assertEquals("flac", sameSessionHit.format.codec)
+            assertEquals(96_000, sameSessionHit.format.sampleRateHz)
+
+            // Simulate app shutdown and restart on the same cache directory.
+            store.shutdown()
+            val reopened = DesktopStreamPreCacheStore(cacheDir = tempDir, maxBytes = 4L * 1024L * 1024L)
+            val persistedHit = reopened.cachedStreamFor(song, DesktopAudioQuality.LOSSLESS)
+            assertNotNull(persistedHit)
+            assertContentEquals(body, Files.readAllBytes(Path.of(persistedHit.url)))
+        } finally {
+            tempDir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `cache disk failure degrades gracefully to direct HTTP streaming`() = serve { url, _ ->
+        val tempDir = Files.createTempDirectory("bitchord-range-slot-fallback")
+        try {
+            val store = DesktopStreamPreCacheStore(cacheDir = tempDir, maxBytes = 4L * 1024L * 1024L)
+            val slot = store.openForPlayback(
+                videoId = "disk-fail-track",
+                quality = DesktopAudioQuality.AUTO,
+                windowBytes = 32 * 1024,
+            )
+            assertNotNull(slot)
+            DesktopRangeStream(
+                url = url,
+                windowBytes = 32 * 1024,
+                prefetchNextWindow = false,
+                cacheSlot = slot,
+            ).use { stream ->
+                val first = ByteArray(4096)
+                assertEquals(first.size, stream.read(first, first.size))
+
+                // Simulate external eviction / unwritable cache path mid-playback.
+                Files.deleteIfExists(slot.path)
+                Files.createDirectory(slot.path)
+
+                // Seek back to 0 and read the entire file; playback must succeed cleanly via HTTP.
+                stream.seek(0L)
+                val collected = ArrayList<Byte>(body.size)
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val n = stream.read(buf, buf.size)
+                    if (n <= 0) break
+                    repeat(n) { idx -> collected += buf[idx] }
+                }
+                assertContentEquals(body, collected.toByteArray())
+                assertTrue(!stream.failed)
+            }
+            slot.close()
+        } finally {
+            tempDir.toFile().deleteRecursively()
+        }
     }
 }

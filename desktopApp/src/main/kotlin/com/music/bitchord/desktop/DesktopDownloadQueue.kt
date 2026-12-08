@@ -20,8 +20,12 @@ sealed interface DesktopDownloadState {
     /** Accepted, waiting for the one in front of it. */
     data object Queued : DesktopDownloadState
 
-    /** [fraction] is 0f until the length is known, which is the first thing asked for. */
-    data class Running(val fraction: Float) : DesktopDownloadState
+    /** [fraction] is 0f until the length is known; [downloadedBytes] tracks raw progress when total is unknown. */
+    data class Running(
+        val fraction: Float,
+        val downloadedBytes: Long = 0L,
+        val totalBytes: Long? = null,
+    ) : DesktopDownloadState
 
     /** Paused because the provider's signed session expired or needs browser verification. */
     data class PausedVerification(
@@ -309,6 +313,8 @@ object DesktopDownloadQueue {
                     if (id !in current && synchronized(lock) { id !in running }) current
                     else current + (id to item.copy(state = DesktopDownloadState.Running(0f)))
                 }
+                var lastEmittedFraction = -1f
+                var lastEmittedBytes = -1L
                 val result = runCatching {
                     downloadExecutor(item) { downloaded, total ->
                         val fraction = if (total != null && total > 0L) {
@@ -316,9 +322,27 @@ object DesktopDownloadQueue {
                         } else {
                             0f
                         }
+                        val shouldEmit = when {
+                            lastEmittedFraction < 0f -> true
+                            fraction >= 1f && lastEmittedFraction < 1f -> true
+                            fraction > 0f && kotlin.math.abs(fraction - lastEmittedFraction) >= 0.005f -> true
+                            fraction == 0f && downloaded > 0L && (lastEmittedBytes <= 0L || downloaded - lastEmittedBytes >= 64 * 1024L) -> true
+                            else -> false
+                        }
+                        if (!shouldEmit) return@downloadExecutor
+                        lastEmittedFraction = fraction
+                        lastEmittedBytes = downloaded
                         _active.update { current ->
                             if (id !in current) current
-                            else current + (id to item.copy(state = DesktopDownloadState.Running(fraction)))
+                            else current + (
+                                id to item.copy(
+                                    state = DesktopDownloadState.Running(
+                                        fraction = fraction,
+                                        downloadedBytes = downloaded.coerceAtLeast(0L),
+                                        totalBytes = total?.takeIf { it > 0L },
+                                    ),
+                                )
+                            )
                         }
                     }
                 }
@@ -416,9 +440,10 @@ object DesktopDownloadQueue {
             return
         }
 
-        val reason = cause.message?.takeIf(String::isNotBlank) ?: "The download did not finish"
-        _active.update { it + (id to item.copy(state = DesktopDownloadState.Failed(reason))) }
-        DesktopTrackLog.log("download failed for '${item.song.title}' — $reason")
+        val rawDetail = cause.message?.takeIf(String::isNotBlank) ?: cause.javaClass.simpleName
+        val friendlyReason = DesktopDownloadErrorFormatter.format(cause)
+        _active.update { it + (id to item.copy(state = DesktopDownloadState.Failed(friendlyReason))) }
+        DesktopTrackLog.log("download failed for '${item.song.title}' — $rawDetail")
     }
 
     private fun pauseVerificationForItemAndSiblingPending(

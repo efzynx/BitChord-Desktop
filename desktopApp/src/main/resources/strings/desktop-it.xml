@@ -815,4 +815,18 @@
     <string name="d_error_high_source_disabled">Nessuna sorgente ad alta qualità attiva. Attiva JioSaavn o passa ad Auto.</string>
     <string name="d_error_local_file_missing">File audio non trovato sul disco</string>
     <string name="d_builtin_addon_key_expired">La chiave dell'addon integrato è scaduta. Aggiorna BitChord Desktop.</string>
+    <string name="d_error_quota_tracks">Il tuo limite giornaliero per questa sorgente è esaurito. Si azzera alle 00:00 WIB, oppure usa una chiave con un limite più alto.</string>
+    <string name="d_error_quota_budget">Questa sorgente ha esaurito il budget giornaliero di trasferimento. Riprova domani.</string>
+    <string name="d_dl_err_disk_full">Spazio di archiviazione insufficiente per salvare questa traccia.</string>
+    <string name="d_dl_err_permission">Impossibile scrivere nella cartella dei download. Controlla i permessi della cartella.</string>
+    <string name="d_dl_err_rate_limited">Troppe richieste al momento. Attendi un istante e riprova.</string>
+    <string name="d_dl_err_network">Errore di rete durante il download. Controlla la connessione e riprova.</string>
+    <string name="d_dl_err_server">Il server del provider è temporaneamente non disponibile. Riprova più tardi.</string>
+    <string name="d_dl_err_unavailable">Questa traccia non è disponibile nella sorgente selezionata. Prova un altro provider.</string>
+    <string name="d_dl_err_restricted">Questa traccia o qualità è limitata dal provider. Prova un\'altra qualità o un altro provider.</string>
+    <string name="d_dl_err_extension">L\'estensione ha riscontrato un errore durante il recupero della traccia. Riprova o cambia provider.</string>
+    <string name="d_dl_err_generic">Download non riuscito. Riprova o cambia provider.</string>
+    <string name="d_offline_mode">Modalità offline</string>
+    <string name="d_offline_mode_subtitle">Solo menu offline</string>
+    <string name="d_offline_mode_retry">Modalità offline · Fai clic per riprovare</string>
 </resources>

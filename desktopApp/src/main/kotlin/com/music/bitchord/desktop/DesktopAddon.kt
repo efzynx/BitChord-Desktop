@@ -255,6 +255,20 @@ internal class DesktopAddonNotFound : DesktopAddonException("Not found")
 /** A transient outage rather than a configuration error; the row says so. */
 internal class DesktopAddonUnavailable(message: String) : DesktopAddonException(message)
 
+/** Daily quota exceeded (user track limit or server transfer budget); not a miss or outage. */
+internal class DesktopAddonQuota(
+    val reason: String,
+    val retryAfterSeconds: Long,
+    message: String,
+) : DesktopAddonException(message)
+
+@Serializable
+private data class DesktopAddonQuotaBody(
+    @SerialName("error") val error: String = "",
+    @SerialName("message") val message: String = "",
+    @SerialName("retryAfter") val retryAfter: Long? = null,
+)
+
 // ── Client ───────────────────────────────────────────────────────────────
 
 /** One addon server, and every question this app knows how to ask it. */
@@ -410,6 +424,22 @@ internal class DesktopAddonClient(rawBaseUrl: String) {
                 code in 200..299 -> return@withContext response.bodyAsText().takeIf { it.isNotBlank() }
                     ?: throw DesktopAddonException("Empty response")
                 code == 404 -> throw DesktopAddonNotFound()
+                code == 403 -> {
+                    val parsed = runCatching {
+                        json.decodeFromString<DesktopAddonQuotaBody>(response.bodyAsText())
+                    }.getOrNull()
+                    if (parsed != null && (parsed.error == "daily-tracks" || parsed.error == "daily-budget")) {
+                        val retry = parsed.retryAfter
+                            ?: response.headers["Retry-After"]?.trim()?.toLongOrNull()
+                            ?: 0L
+                        throw DesktopAddonQuota(
+                            reason = parsed.error,
+                            retryAfterSeconds = retry.coerceAtLeast(0L),
+                            message = parsed.message.ifBlank { parsed.error },
+                        )
+                    }
+                    throw DesktopAddonException("HTTP $code")
+                }
                 code >= 500 -> throw DesktopAddonUnavailable("HTTP $code")
                 code != 429 -> throw DesktopAddonException("HTTP $code")
                 attempt >= MAX_RETRIES -> throw DesktopAddonUnavailable("This addon is rate limiting BitChord")
@@ -709,6 +739,13 @@ internal object DesktopAddonSource {
             // A 404 is the addon saying it does not hold this one, which is a miss, not a fault.
             val failure = outcome.exceptionOrNull()
             noteError(config.id, failure)
+            if (failure is DesktopAddonQuota) {
+                DesktopTrackLog.log(
+                    "${config.displayName}: quota exceeded for ${reference.trackId} — " +
+                        "${failure.reason} (retryAfter=${failure.retryAfterSeconds}s)",
+                )
+                throw failure
+            }
             if (failure !is DesktopAddonNotFound) {
                 DesktopTrackLog.log(
                     "${config.displayName}: stream failed for ${reference.trackId} — " +

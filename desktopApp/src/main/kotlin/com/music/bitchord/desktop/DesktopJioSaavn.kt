@@ -216,6 +216,7 @@ internal object DesktopMusicSources {
         allowAutoSwitch: Boolean = false,
         allowProviderSwitch: Boolean = DesktopPersistence().downloadAutoSwitch(),
         excludedSourceIds: Set<String> = emptySet(),
+        onProgress: ((downloaded: Long, total: Long?) -> Unit)? = null,
     ): Result<DesktopStream> = DesktopSourceRegistry.resolveForDownload(
         song = song,
         quality = qualityOverride,
@@ -224,6 +225,7 @@ internal object DesktopMusicSources {
         allowAutoSwitch = allowAutoSwitch,
         allowProviderSwitch = allowProviderSwitch,
         excludedSourceIds = excludedSourceIds,
+        onProgress = onProgress,
     )
 
     /** As [resolve], but for playback: races the sources and reports what is still running. */

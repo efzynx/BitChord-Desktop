@@ -297,4 +297,59 @@ class DesktopDownloadQueueTest {
         }
         assertTrue(predicate(), "Condition did not become true within ${timeoutMs}ms")
     }
+
+    @Test
+    fun `download error formatter replaces raw JS runtime errors with friendly messages`() {
+        val jsCrash = IllegalStateException("JS runtime error: TypeError: cannot read property 'url' of undefined")
+        val jsMsg = DesktopDownloadErrorFormatter.format(jsCrash)
+        assertFalse(jsMsg.contains("JS runtime", ignoreCase = true))
+        assertFalse(jsMsg.contains("TypeError", ignoreCase = true))
+        assertTrue(jsMsg.contains("extension", ignoreCase = true) || jsMsg.contains("ekstensi", ignoreCase = true))
+
+        val jsNotFound = IllegalStateException("JS runtime error: not_found: Track unavailable on extension")
+        val notFoundMsg = DesktopDownloadErrorFormatter.format(jsNotFound)
+        assertFalse(notFoundMsg.contains("JS runtime", ignoreCase = true))
+        assertTrue(notFoundMsg.contains("unavailable", ignoreCase = true) || notFoundMsg.contains("tidak tersedia", ignoreCase = true))
+
+        val rateLimited = IllegalStateException("JS runtime error: network: HTTP 429 Too Many Requests")
+        val rateMsg = DesktopDownloadErrorFormatter.format(rateLimited)
+        assertTrue(rateMsg.contains("requests", ignoreCase = true) || rateMsg.contains("permintaan", ignoreCase = true))
+
+        val diskFull = java.io.IOException("No space left on device")
+        val diskMsg = DesktopDownloadErrorFormatter.format(diskFull)
+        assertTrue(diskMsg.contains("storage", ignoreCase = true) || diskMsg.contains("penyimpanan", ignoreCase = true))
+
+        val quota = DesktopAddonQuota(reason = "daily-tracks", retryAfterSeconds = 3600L, message = "limit")
+        val quotaMsg = DesktopDownloadErrorFormatter.format(quota)
+        assertTrue(quotaMsg.contains("00:00 WIB") || quotaMsg.contains("00.00 WIB"))
+    }
+
+    @Test
+    fun `queue reports percentage progress and queue button reflects active percentage`() =
+        kotlinx.coroutines.runBlocking {
+            val original = DesktopDownloadQueue.downloadExecutor
+            val proceed = java.util.concurrent.CountDownLatch(1)
+            try {
+                DesktopDownloadQueue.cancelAll()
+                DesktopDownloadQueue.downloadExecutor = { item, onProgress ->
+                    onProgress(400_000L, 1_000_000L)
+                    proceed.await(3, java.util.concurrent.TimeUnit.SECONDS)
+                    Result.success(item.song.copy(localPath = "/tmp/prog.flac"))
+                }
+
+                DesktopDownloadQueue.enqueue(song("prog-1"))
+                waitUntil {
+                    val state = DesktopDownloadQueue.active.value["prog-1"]?.state
+                    state is DesktopDownloadState.Running && state.fraction >= 0.39f
+                }
+                val running = DesktopDownloadQueue.active.value["prog-1"]?.state as DesktopDownloadState.Running
+                assertEquals(0.4f, running.fraction, 0.01f)
+                assertEquals(400_000L, running.downloadedBytes)
+                assertTrue(downloadQueueButtonLabel(DesktopDownloadQueue.active.value).contains("40%"))
+            } finally {
+                proceed.countDown()
+                DesktopDownloadQueue.cancelAll()
+                DesktopDownloadQueue.downloadExecutor = original
+            }
+        }
 }

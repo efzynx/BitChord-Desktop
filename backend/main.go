@@ -68,8 +68,12 @@ func main() {
 	mux.HandleFunc("GET /api/stats/live", handleLiveStats)
 	mux.HandleFunc("GET /api/stats/live/badge.svg", handleLiveBadge)
 
-	// Web invite endpoint
+	// Web invite & share deep-link landing endpoints
 	mux.HandleFunc("GET /invite/{code}", handleInviteLanding)
+	mux.HandleFunc("GET /track/{id}", handleShareTrack)
+	mux.HandleFunc("GET /playlist/{id}", handleSharePlaylist)
+	mux.HandleFunc("GET /album/{id}", handleShareAlbum)
+	mux.HandleFunc("GET /artist/{id}", handleShareArtist)
 
 	// WebSocket endpoint
 	mux.HandleFunc("GET /ws/parties/{code}", handleWebSocket)

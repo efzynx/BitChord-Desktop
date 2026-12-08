@@ -44,12 +44,17 @@ internal class DesktopSingleInstance private constructor(
     @Volatile
     private var onActionHandler: (String) -> Unit = {}
 
+    @Volatile
+    private var onDeepLinkHandler: (DesktopDeepLink) -> Unit = {}
+
     fun bindActions(
         onShow: () -> Unit,
         onAction: (String) -> Unit,
+        onDeepLink: (DesktopDeepLink) -> Unit = {},
     ) {
         onShowHandler = onShow
         onActionHandler = onAction
+        onDeepLinkHandler = onDeepLink
     }
 
     private fun startListening() {
@@ -100,6 +105,17 @@ internal class DesktopSingleInstance private constructor(
             onShowHandler()
             return
         }
+        val deepLink = args.firstNotNullOfOrNull(DesktopDeepLink::parse)
+        if (deepLink != null) {
+            onShowHandler()
+            val handler = pendingDeepLink
+            if (handler != null) {
+                onDeepLinkHandler(deepLink)
+            } else {
+                queuedDeepLink.set(deepLink)
+            }
+            return
+        }
         val mediaAction = args.firstOrNull {
             it == "--play-pause" || it == "--next" || it == "--previous"
         }
@@ -138,6 +154,11 @@ internal class DesktopSingleInstance private constructor(
         @Volatile
         private var pendingAction: ((String) -> Unit)? = null
 
+        @Volatile
+        private var pendingDeepLink: ((DesktopDeepLink) -> Unit)? = null
+
+        private val queuedDeepLink = java.util.concurrent.atomic.AtomicReference<DesktopDeepLink?>(null)
+
         sealed class Acquisition {
             data class Primary(val instance: DesktopSingleInstance) : Acquisition()
             data object Forwarded : Acquisition()
@@ -172,9 +193,14 @@ internal class DesktopSingleInstance private constructor(
                 is Acquisition.Primary -> {
                     val instance = result.instance
                     activeInstance = instance
+                    args.firstNotNullOfOrNull(DesktopDeepLink::parse)?.let { queuedDeepLink.set(it) }
                     instance.bindActions(
                         onShow = { pendingShow?.invoke() ?: DesktopWindowVisibility.show() },
                         onAction = { cmd -> pendingAction?.invoke(cmd) },
+                        onDeepLink = { link ->
+                            val handler = pendingDeepLink
+                            if (handler != null) handler(link) else queuedDeepLink.set(link)
+                        },
                     )
                     Runtime.getRuntime().addShutdownHook(
                         Thread { release() }.apply { name = "BitChord-SingleInstance-Shutdown" },
@@ -182,17 +208,23 @@ internal class DesktopSingleInstance private constructor(
                     true
                 }
                 Acquisition.Forwarded -> false
-                Acquisition.Failed -> true
+                Acquisition.Failed -> {
+                    args.firstNotNullOfOrNull(DesktopDeepLink::parse)?.let { queuedDeepLink.set(it) }
+                    true
+                }
             }
         }
 
         fun bindUiActions(
             onShow: () -> Unit,
             onAction: (String) -> Unit,
+            onDeepLink: (DesktopDeepLink) -> Unit = {},
         ) {
             pendingShow = onShow
             pendingAction = onAction
-            activeInstance?.bindActions(onShow, onAction)
+            pendingDeepLink = onDeepLink
+            activeInstance?.bindActions(onShow, onAction, onDeepLink)
+            queuedDeepLink.getAndSet(null)?.let(onDeepLink)
         }
 
         fun release() {

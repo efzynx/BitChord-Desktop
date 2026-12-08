@@ -1096,11 +1096,24 @@ fn merge_manifest_settings(
     serde_json::Value::Object(map)
 }
 
+pub type ProgressFn = Arc<dyn Fn(u64, u64) + Send + Sync>;
+
 fn run_in_vm<T>(
     ext_dir: &Path,
     settings_json: &str,
     work_dir: &Path,
     prefer_stream: bool,
+    f: impl for<'js> FnOnce(&Ctx<'js>, &Arc<Mutex<Option<CapturedDownload>>>, Option<&SignedSessionClient>, &Arc<Mutex<Vec<(String, String)>>>) -> Result<T, ExtensionError>,
+) -> Result<T, ExtensionError> {
+    run_in_vm_with_progress(ext_dir, settings_json, work_dir, prefer_stream, None, f)
+}
+
+fn run_in_vm_with_progress<T>(
+    ext_dir: &Path,
+    settings_json: &str,
+    work_dir: &Path,
+    prefer_stream: bool,
+    progress: Option<ProgressFn>,
     f: impl for<'js> FnOnce(&Ctx<'js>, &Arc<Mutex<Option<CapturedDownload>>>, Option<&SignedSessionClient>, &Arc<Mutex<Vec<(String, String)>>>) -> Result<T, ExtensionError>,
 ) -> Result<T, ExtensionError> {
     let (manifest, code) = load_manifest_and_code(ext_dir)?;
@@ -1236,6 +1249,7 @@ fn run_in_vm<T>(
         let dl_work = work_dir.clone();
         let dl_cap = Arc::clone(&captured);
         let dl_cap_files = Arc::clone(&captured_files);
+        let dl_progress = progress.clone();
         globals
             .set(
                 "__bc_file_download",
@@ -1267,7 +1281,12 @@ fn run_in_vm<T>(
                             })
                             .to_string();
                         }
-                        match http_client::download_to_file(&url, &target, &headers) {
+                        let mut emit = |done: u64, total: u64| {
+                            if let Some(ref cb) = dl_progress {
+                                cb(done, total);
+                            }
+                        };
+                        match http_client::download_to_file_with_progress(&url, &target, &headers, &mut emit) {
                             Ok(bytes) => serde_json::json!({
                                 "success": true,
                                 "path": target.to_string_lossy(),
@@ -1286,8 +1305,32 @@ fn run_in_vm<T>(
             )
             .map_err(|e| ExtensionError::Script(e.to_string()))?;
 
+        let js_progress = progress.clone();
+        globals
+            .set(
+                "__bc_progress",
+                Function::new(ctx.clone(), move |value: f64| {
+                    if !value.is_finite() || value <= 0.0 {
+                        return;
+                    }
+                    if let Some(ref cb) = js_progress {
+                        let scaled = if value <= 1.0 {
+                            (value * 1000.0).round() as u64
+                        } else {
+                            (value.clamp(0.0, 100.0) * 10.0).round() as u64
+                        };
+                        if scaled > 0 {
+                            cb(scaled.min(1000), 1000);
+                        }
+                    }
+                })
+                .map_err(|e| ExtensionError::Script(e.to_string()))?,
+            )
+            .map_err(|e| ExtensionError::Script(e.to_string()))?;
+
         let dl_seg_hosts = Arc::clone(&allowed_hosts);
         let dl_seg_work = work_dir.clone();
+        let dl_seg_progress = progress.clone();
         globals
             .set(
                 "__bc_file_download_segments",
@@ -1327,7 +1370,14 @@ fn run_in_vm<T>(
                         } else {
                             4
                         };
-                        match http_client::download_segments_to_file(&segments, &target, workers) {
+                        let emit = |done: u64, total: u64| {
+                            if let Some(ref cb) = dl_seg_progress {
+                                cb(done, total);
+                            }
+                        };
+                        match http_client::download_segments_to_file_with_progress(
+                            &segments, &target, workers, &emit,
+                        ) {
                             Ok(bytes) => serde_json::json!({
                                 "success": true,
                                 "path": target.to_string_lossy(),
@@ -1400,6 +1450,7 @@ fn run_in_vm<T>(
         let rd_hosts = Arc::clone(&allowed_hosts);
         let rd_cap = Arc::clone(&captured);
         let rd_cap_files = Arc::clone(&captured_files);
+        let rd_progress = progress.clone();
         globals
             .set(
                 "__bc_file_read_text",
@@ -1407,7 +1458,7 @@ fn run_in_vm<T>(
                     let Ok(confined) = confine_work_path(&rd_work, &path) else {
                         return String::new();
                     };
-                    if ensure_materialized_file(&confined, &rd_cap_files, &rd_hosts, &rd_cap).is_err() {
+                    if ensure_materialized_file(&confined, &rd_cap_files, &rd_hosts, &rd_cap, rd_progress.as_ref()).is_err() {
                         return String::new();
                     }
                     fs::read_to_string(confined).unwrap_or_default()
@@ -1438,6 +1489,7 @@ fn run_in_vm<T>(
         let pt_hosts = Arc::clone(&allowed_hosts);
         let pt_cap = Arc::clone(&captured);
         let pt_cap_files = Arc::clone(&captured_files);
+        let pt_progress = progress.clone();
         globals
             .set(
                 "__bc_file_patterned_transform",
@@ -1449,7 +1501,7 @@ fn run_in_vm<T>(
                                 .map_err(|e| format!("invalid transform options JSON: {e}"))?;
                             let in_confined = confine_work_path(&pt_work, &input_path)?;
                             let out_confined = confine_work_path(&pt_work, &output_path)?;
-                            ensure_materialized_file(&in_confined, &pt_cap_files, &pt_hosts, &pt_cap)?;
+                            ensure_materialized_file(&in_confined, &pt_cap_files, &pt_hosts, &pt_cap, pt_progress.as_ref())?;
                             let key_enc = spec_val
                                 .get("keyEncoding")
                                 .or_else(|| spec_val.get("key_encoding"))
@@ -1572,6 +1624,7 @@ fn run_in_vm<T>(
         let rb_hosts = Arc::clone(&allowed_hosts);
         let rb_cap = Arc::clone(&captured);
         let rb_cap_files = Arc::clone(&captured_files);
+        let rb_progress = progress.clone();
         globals
             .set(
                 "__bc_file_read_bytes",
@@ -1604,7 +1657,7 @@ fn run_in_vm<T>(
                                 return Ok((encoded, buf.len()));
                             }
                         }
-                        ensure_materialized_file(&confined, &rb_cap_files, &rb_hosts, &rb_cap)?;
+                        ensure_materialized_file(&confined, &rb_cap_files, &rb_hosts, &rb_cap, rb_progress.as_ref())?;
                         let mut f = fs::File::open(&confined).map_err(|e| e.to_string())?;
                         f.seek(SeekFrom::Start(offset)).map_err(|e| e.to_string())?;
                         let mut buf = vec![0u8; length];
@@ -1636,13 +1689,14 @@ fn run_in_vm<T>(
         let gaq_hosts = Arc::clone(&allowed_hosts);
         let gaq_cap = Arc::clone(&captured);
         let gaq_cap_files = Arc::clone(&captured_files);
+        let gaq_progress = progress.clone();
         globals
             .set(
                 "__bc_gobackend_audio_quality",
                 Function::new(ctx.clone(), move |file_path: String| -> String {
                     let res = (|| -> Result<serde_json::Value, String> {
                         let confined = confine_work_path(&gaq_work, &file_path)?;
-                        ensure_materialized_file(&confined, &gaq_cap_files, &gaq_hosts, &gaq_cap)?;
+                        ensure_materialized_file(&confined, &gaq_cap_files, &gaq_hosts, &gaq_cap, gaq_progress.as_ref())?;
                         let tagged = Probe::open(&confined)
                             .map_err(|e| e.to_string())?
                             .read()
@@ -1669,6 +1723,7 @@ fn run_in_vm<T>(
         let ff_hosts = Arc::clone(&allowed_hosts);
         let ff_cap = Arc::clone(&captured);
         let ff_cap_files = Arc::clone(&captured_files);
+        let ff_progress = progress.clone();
         globals
             .set(
                 "__bc_ffmpeg_convert",
@@ -1680,7 +1735,7 @@ fn run_in_vm<T>(
                                 serde_json::from_str(&opts_json).unwrap_or_default();
                             let in_confined = confine_work_path(&ff_work, &input_path)?;
                             let out_confined = confine_work_path(&ff_work, &output_path)?;
-                            ensure_materialized_file(&in_confined, &ff_cap_files, &ff_hosts, &ff_cap)?;
+                            ensure_materialized_file(&in_confined, &ff_cap_files, &ff_hosts, &ff_cap, ff_progress.as_ref())?;
                             let format = opts
                                 .get("format")
                                 .or_else(|| opts.get("container"))
@@ -2100,6 +2155,7 @@ fn ensure_materialized_file(
     captured_files: &Arc<Mutex<BTreeMap<PathBuf, CapturedDownload>>>,
     allowed_hosts: &[String],
     main_captured: &Arc<Mutex<Option<CapturedDownload>>>,
+    progress: Option<&ProgressFn>,
 ) -> Result<(), String> {
     if path.is_file() {
         return Ok(());
@@ -2110,7 +2166,13 @@ fn ensure_materialized_file(
         .and_then(|mut map| map.remove(path));
     if let Some(cap) = pending {
         host_allowed(&cap.url, allowed_hosts)?;
-        http_client::download_to_file(&cap.url, path, &cap.headers).map_err(|e| e.to_string())?;
+        let mut emit = |done: u64, total: u64| {
+            if let Some(cb) = progress {
+                cb(done, total);
+            }
+        };
+        http_client::download_to_file_with_progress(&cap.url, path, &cap.headers, &mut emit)
+            .map_err(|e| e.to_string())?;
         if let Ok(mut guard) = main_captured.lock() {
             *guard = None;
         }
@@ -2524,9 +2586,25 @@ pub fn resolve_audio(
     request: &JsResolveRequest,
     prefer_stream: bool,
 ) -> Result<JsResolvedAudio, ExtensionError> {
+    resolve_audio_with_progress(ext_dir, settings_json, work_dir, track_id, quality, request, prefer_stream, None)
+}
+
+/// Resolve an extension track with optional progress reporting `(done, total)`.
+#[allow(clippy::too_many_arguments)]
+pub fn resolve_audio_with_progress(
+    ext_dir: &Path,
+    settings_json: &str,
+    work_dir: &Path,
+    track_id: &str,
+    quality: &str,
+    request: &JsResolveRequest,
+    prefer_stream: bool,
+    progress: Option<ProgressFn>,
+) -> Result<JsResolvedAudio, ExtensionError> {
     let job_seq = JOB_SEQ.fetch_add(1, Ordering::Relaxed);
     let job_stem = format!("track-{}-{job_seq}", std::process::id());
-    run_in_vm(ext_dir, settings_json, work_dir, prefer_stream, |ctx, captured, session_client, _logs| {
+    let fallback_progress = progress.clone();
+    run_in_vm_with_progress(ext_dir, settings_json, work_dir, prefer_stream, progress, |ctx, captured, session_client, _logs| {
         let req_json =
             serde_json::to_string(request).map_err(|e| ExtensionError::Script(e.to_string()))?;
         let tid_json =
@@ -2591,7 +2669,7 @@ pub fn resolve_audio(
                 }};
                 var res = null;
                 if (typeof ext.download === 'function') {{
-                    res = ext.download(trackId, {qual_json}, {out_path_json}, function() {{}}, dlOpts);
+                    res = ext.download(trackId, {qual_json}, {out_path_json}, function(p) {{ __bc_progress(Number(p) || 0); }}, dlOpts);
                 }} else if (typeof ext.getDownloadUrl === 'function') {{
                     res = ext.getDownloadUrl(trackId, {qual_json}, dlOpts);
                 }} else if ({prefer_stream_js} && typeof ext.getPreviewUrl === 'function') {{
@@ -2734,7 +2812,12 @@ pub fn resolve_audio(
             host_allowed(&transfer.url, &hosts_snapshot).map_err(ExtensionError::Network)?;
             let ext_suffix = if raw_ext.is_empty() { "flac" } else { raw_ext.as_str() };
             let dest = work_dir.join(format!("{job_stem}.{ext_suffix}"));
-            http_client::download_to_file(&transfer.url, &dest, &transfer.headers)?;
+            let mut emit = |done: u64, total: u64| {
+                if let Some(ref cb) = fallback_progress {
+                    cb(done, total);
+                }
+            };
+            http_client::download_to_file_with_progress(&transfer.url, &dest, &transfer.headers, &mut emit)?;
             file_path = dest.to_string_lossy().into_owned();
             file_exists = dest.is_file();
         }

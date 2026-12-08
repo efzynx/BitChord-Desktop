@@ -14,6 +14,8 @@ import org.junit.Test
 import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 class DesktopStreamPreCacheTest {
@@ -187,6 +189,114 @@ class DesktopStreamPreCacheTest {
             assertNotNull("Pre-cache should recover after transient 503", cached)
             assertEquals(2, failedOnceAtChunk2.get())
             assertArrayEquals(payload, Files.readAllBytes(Path.of(cached!!.url)))
+        } finally {
+            server.stop(0)
+            tempDir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `skipping mid-track creates no complete entry and shutdown cleans part files`() {
+        val tempDir = Files.createTempDirectory("bitchord-precache-skip")
+        try {
+            val store = DesktopStreamPreCacheStore(cacheDir = tempDir, maxBytes = 2L * 1024L * 1024L)
+            val song = Song(videoId = "skip-1", title = "Skipped", artist = "Artist", thumbnailUrl = null, fromAutoplay = false)
+            val slot = store.openForPlayback(song.videoId, DesktopAudioQuality.LOSSLESS, windowBytes = 32 * 1024)
+            assertNotNull(slot)
+            val partPath = slot!!.path
+            slot.writeWindow(0, ByteArray(32 * 1024) { 1 }, reportedTotalLength = 100_000L)
+            slot.writeWindow(1, ByteArray(32 * 1024) { 2 }, reportedTotalLength = 100_000L)
+            assertFalse(slot.isComplete())
+            slot.close()
+
+            // No finalized `.audio` entry exists, while `.part` stays until LRU or shutdown.
+            assertNull(store.cachedStreamFor(song, DesktopAudioQuality.LOSSLESS))
+            assertTrue(Files.isRegularFile(partPath))
+
+            store.shutdown()
+            assertFalse(Files.exists(partPath))
+            assertNull(store.cachedStreamFor(song, DesktopAudioQuality.LOSSLESS))
+        } finally {
+            tempDir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `active playback slot blocks duplicate prefetch and is skipped by LRU eviction`() = runBlocking {
+        val payload = ByteArray(96 * 1024) { idx -> (idx and 0xFF).toByte() }
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/media/") { exchange ->
+            exchange.responseHeaders.add("Content-Type", "audio/flac")
+            exchange.sendResponseHeaders(200, payload.size.toLong())
+            exchange.responseBody.use { it.write(payload) }
+        }
+        server.start()
+
+        val tempDir = Files.createTempDirectory("bitchord-precache-protect")
+        try {
+            // Tight cap (120 KiB) so adding a second 96 KiB entry forces eviction of inactive entries.
+            val store = DesktopStreamPreCacheStore(
+                cacheDir = tempDir,
+                maxBytes = 120L * 1024L,
+                windowBytes = 32 * 1024,
+                httpClient = OkHttpClient(),
+            )
+            val baseUrl = "http://127.0.0.1:${server.address.port}/media"
+            val songActive = Song(videoId = "active-1", title = "Active", artist = "Artist", thumbnailUrl = null, fromAutoplay = false)
+            val songIdle = Song(videoId = "idle-1", title = "Idle", artist = "Artist", thumbnailUrl = null, fromAutoplay = false)
+            val flac = DesktopStreamFormat(codec = "flac", kbps = 960, sampleRateHz = 44_100, bitDepth = 16)
+
+            // Open active playback slot and write 64 KiB (2 of 3 windows).
+            val slot = store.openForPlayback(songActive.videoId, DesktopAudioQuality.LOSSLESS, windowBytes = 32 * 1024)
+            assertNotNull(slot)
+            slot!!.writeWindow(0, payload.copyOfRange(0, 32 * 1024), payload.size.toLong())
+            slot.writeWindow(1, payload.copyOfRange(32 * 1024, 64 * 1024), payload.size.toLong())
+
+            // Prefetch for the same key must be ignored while playback holds the slot.
+            val resolverCalls = AtomicInteger(0)
+            store.schedulePrefetch(
+                song = songActive,
+                quality = DesktopAudioQuality.LOSSLESS,
+                resolver = {
+                    resolverCalls.incrementAndGet()
+                    DesktopStream("$baseUrl/active", format = flac)
+                },
+            )
+            Thread.sleep(60)
+            assertEquals(0, resolverCalls.get())
+            assertNull(store.downloadIntoCache(songActive, DesktopAudioQuality.LOSSLESS, DesktopStream("$baseUrl/active", format = flac)))
+
+            // Caching another entry triggers evictIfNeeded(); the active playback `.part` must survive.
+            Thread.sleep(25)
+            assertNotNull(store.downloadIntoCache(songIdle, DesktopAudioQuality.LOSSLESS, DesktopStream("$baseUrl/idle", format = flac)))
+            assertTrue("Active playback slot must not be evicted by LRU", Files.isRegularFile(slot.path))
+            assertNotNull(slot.readWindow(0))
+
+            // Opening a playback slot for a key with an in-flight prefetch cancels that prefetch.
+            val songRace = Song(videoId = "race-1", title = "Race", artist = "Artist", thumbnailUrl = null, fromAutoplay = false)
+            val resolverEntered = CountDownLatch(1)
+            val resolverCancelled = CountDownLatch(1)
+            store.schedulePrefetch(
+                song = songRace,
+                quality = DesktopAudioQuality.LOSSLESS,
+                resolver = {
+                    resolverEntered.countDown()
+                    try {
+                        kotlinx.coroutines.delay(5_000)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        resolverCancelled.countDown()
+                        throw e
+                    }
+                    DesktopStream("$baseUrl/race", format = flac)
+                },
+            )
+            assertTrue(resolverEntered.await(2, TimeUnit.SECONDS))
+            val raceSlot = store.openForPlayback(songRace.videoId, DesktopAudioQuality.LOSSLESS, windowBytes = 32 * 1024)
+            assertNotNull(raceSlot)
+            assertTrue("Opening playback slot must cancel in-flight prefetch for same key", resolverCancelled.await(2, TimeUnit.SECONDS))
+
+            raceSlot!!.close()
+            slot.close()
         } finally {
             server.stop(0)
             tempDir.toFile().deleteRecursively()

@@ -510,9 +510,9 @@ class DesktopPlaybackEngine(
      * [release], then waits for the audio thread to close its decoders and the output stream.
      */
     fun shutdown(timeoutMs: Long = 2_000) {
-        DesktopStreamPreCache.shutdown()
         release()
         runCatching { thread.join(timeoutMs) }
+        DesktopStreamPreCache.shutdown()
     }
 
     /** Android's "Smart audio alignment": align playback time when swapping renditions. */
