@@ -1252,30 +1252,37 @@ private fun TurntableQueueList(
         }
     }
 
-    LazyColumn(
+    val queuePadding = PaddingValues(top = 4.dp, bottom = 14.dp)
+    DesktopScrollableListBox(
         state = listState,
-        contentPadding = PaddingValues(top = 4.dp, bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.fillMaxSize(),
+        contentPadding = queuePadding,
     ) {
-        itemsIndexed(
-            items = queue,
-            key = { idx, item -> "${item.queueEntryId ?: item.videoId}#$idx" },
-        ) { index, track ->
-            val isRowActive = index == queueIndex
-            TurntableQueueRow(
-                index = index,
-                song = track,
-                active = isRowActive,
-                qualityBadge = track.sourceQualityBadge() ?: activeQualityBadge.takeIf { isRowActive },
-                deckScale = deckScale,
-                canRemove = !controlsLocked && !isRowActive,
-                ink = ink,
-                secondaryInk = secondaryInk,
-                palette = palette,
-                onClick = { if (!controlsLocked) onJumpTo(index) },
-                onRemove = { onRemoveFromQueue(index) },
-            )
+        LazyColumn(
+            state = listState,
+            contentPadding = queuePadding,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            itemsIndexed(
+                items = queue,
+                key = { idx, item -> "${item.queueEntryId ?: item.videoId}#$idx" },
+            ) { index, track ->
+                val isRowActive = index == queueIndex
+                TurntableQueueRow(
+                    index = index,
+                    song = track,
+                    active = isRowActive,
+                    qualityBadge = track.sourceQualityBadge() ?: activeQualityBadge.takeIf { isRowActive },
+                    deckScale = deckScale,
+                    canRemove = !controlsLocked && !isRowActive,
+                    ink = ink,
+                    secondaryInk = secondaryInk,
+                    palette = palette,
+                    onClick = { if (!controlsLocked) onJumpTo(index) },
+                    onRemove = { onRemoveFromQueue(index) },
+                )
+            }
         }
     }
 }

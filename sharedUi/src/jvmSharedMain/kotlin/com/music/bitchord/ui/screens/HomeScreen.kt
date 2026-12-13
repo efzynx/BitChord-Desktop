@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import com.music.bitchord.ui.components.LocalVerticalScrollChrome
 import com.music.bitchord.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -176,18 +177,24 @@ fun HomeScreen(
         state = pullState,
         modifier = modifier,
     ) {
+        val resolvedPadding = if (title != null && showWordmark) {
+            PaddingValues(
+                top = (contentPadding.calculateTopPadding() - HOME_TITLE_LIFT).coerceAtLeast(0.dp),
+                bottom = contentPadding.calculateBottomPadding(),
+            )
+        } else {
+            contentPadding
+        }
+        LocalVerticalScrollChrome.current.WrapList(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = resolvedPadding,
+        ) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
             // The heading sits higher than the other tabs' first row when the wordmark is shown.
-            contentPadding = if (title != null && showWordmark) {
-                PaddingValues(
-                    top = (contentPadding.calculateTopPadding() - HOME_TITLE_LIFT).coerceAtLeast(0.dp),
-                    bottom = contentPadding.calculateBottomPadding(),
-                )
-            } else {
-                contentPadding
-            },
+            contentPadding = resolvedPadding,
         ) {
             if (title != null) {
                 if (showWordmark) {
@@ -258,6 +265,7 @@ fun HomeScreen(
                     if (loadingMore) feedMoreSkeleton()
                 }
             }
+        }
         }
     }
 

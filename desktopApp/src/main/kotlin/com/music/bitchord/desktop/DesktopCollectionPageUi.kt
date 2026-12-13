@@ -411,8 +411,15 @@ internal fun DesktopLicensesPage(onDismiss: () -> Unit) {
             subtitle = DesktopStrings["d_bitchord_is_free_software_and_so_is_everything_it_is_bui", "BitChord is free software, and so is everything it is built on."],
             onBack = onDismiss,
         )
+        val licensesListState = rememberLazyListState()
+        DesktopScrollableListBox(
+            state = licensesListState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp),
+        ) {
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            state = licensesListState,
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -448,6 +455,7 @@ internal fun DesktopLicensesPage(onDismiss: () -> Unit) {
                     }
                 }
             }
+        }
         }
     }
 }
@@ -527,13 +535,22 @@ internal fun DesktopCollectionPage(
             isCurrentRow = isCurrentRow,
         )
         val isCollectionPlaying = isPlaying && isCollectionActive
+        val collectionListState = rememberLazyListState()
+        val collectionPadding = pagePadding(
+            start = DesktopPageGutter,
+            top = DesktopPageGutter,
+            end = DesktopPageGutter,
+            bottom = 32.dp,
+        )
+        DesktopScrollableListBox(
+            state = collectionListState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = collectionPadding,
+        ) {
         LazyColumn(
-            contentPadding = pagePadding(
-                start = DesktopPageGutter,
-                top = DesktopPageGutter,
-                end = DesktopPageGutter,
-                bottom = 32.dp,
-            ),
+            state = collectionListState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = collectionPadding,
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             item {
@@ -759,6 +776,7 @@ internal fun DesktopCollectionPage(
                     }
                 }
             }
+        }
         }
     }
 }

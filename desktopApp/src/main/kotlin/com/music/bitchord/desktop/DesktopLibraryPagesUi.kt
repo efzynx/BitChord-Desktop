@@ -847,6 +847,10 @@ internal fun DesktopHistoryPage(
                     }
                 }
             }
+            DesktopVerticalScrollbar(
+                state = listState,
+                contentPadding = PaddingValues(bottom = 32.dp),
+            )
             if (glassAlpha > 0.01f && history.isNotEmpty()) {
                 val historyStickyShape = RoundedCornerShape(20.dp)
                 Box(

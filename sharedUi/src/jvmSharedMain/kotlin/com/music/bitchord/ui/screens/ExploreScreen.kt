@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.music.bitchord.ui.components.LocalVerticalScrollChrome
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.MoodGenre
@@ -77,6 +78,11 @@ fun ExploreScreen(
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val columns = moodColumns(maxWidth)
+            LocalVerticalScrollChrome.current.WrapList(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = contentPadding,
+            ) {
             LazyColumn(
                 state = listState,
                 contentPadding = contentPadding,
@@ -115,6 +121,7 @@ fun ExploreScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -316,10 +323,15 @@ fun MoodGenrePlaylistsScreen(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
+    LocalVerticalScrollChrome.current.WrapList(
+        state = listState,
+        modifier = modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+    ) {
     LazyColumn(
         state = listState,
         contentPadding = contentPadding,
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
     ) {
         item {
             Text(
@@ -340,5 +352,6 @@ fun MoodGenrePlaylistsScreen(
                 Shelf(shelf = shelf, onItemClick = onItemClick)
             }
         }
+    }
     }
 }
