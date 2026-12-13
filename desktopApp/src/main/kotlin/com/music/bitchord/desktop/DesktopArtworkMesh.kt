@@ -29,6 +29,7 @@ internal object DesktopArtworkMesh {
 
     private const val MESH_VIBRANCE = 1.12f
     private const val MESH_FLOOR = 0.045f
+    private const val MESH_DARK_CEIL = 0.36f
 
     /** Averages [source] into the mesh texture, flipped top to bottom and then rotated sideways. */
     fun of(source: ImageBitmap, seed: Int, lightTheme: Boolean = false): ImageBitmap? {
@@ -238,7 +239,11 @@ internal object DesktopArtworkMesh {
             else -> 60f * (((r - g) / delta) + 4f)
         }
         saturation = (saturation * MESH_VIBRANCE).coerceAtMost(1f)
-        return hslToArgb(if (hue < 0f) hue + 360f else hue, saturation, lightness.coerceAtLeast(MESH_FLOOR))
+        return hslToArgb(
+            if (hue < 0f) hue + 360f else hue,
+            saturation,
+            lightness.coerceIn(MESH_FLOOR, MESH_DARK_CEIL),
+        )
     }
 
     private fun findDominantChroma(means: IntArray): Pair<Float, Float>? {

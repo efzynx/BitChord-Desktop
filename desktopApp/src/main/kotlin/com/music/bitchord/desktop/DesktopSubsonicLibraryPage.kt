@@ -215,7 +215,7 @@ internal fun DesktopSubsonicLibraryPage(
                                             countSummary.takeIf { it.isNotBlank() },
                                         ).joinToString(" · "),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = DesktopSecondary,
+                                        color = DesktopInk.copy(alpha = 0.72f),
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -251,24 +251,16 @@ internal fun DesktopSubsonicLibraryPage(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                FilterChip(
+                                SubsonicFolderChip(
+                                    label = DesktopStrings["d_subsonic_all_folders", "All folders"],
                                     selected = selectedFolderId == null,
                                     onClick = { onSelectFolder(null) },
-                                    label = { Text(DesktopStrings["d_subsonic_all_folders", "All folders"]) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = DesktopAccent.copy(alpha = 0.2f),
-                                        selectedLabelColor = DesktopAccent,
-                                    ),
                                 )
                                 lib.musicFolders.forEach { folder ->
-                                    FilterChip(
+                                    SubsonicFolderChip(
+                                        label = folder.name,
                                         selected = selectedFolderId == folder.id,
                                         onClick = { onSelectFolder(folder.id) },
-                                        label = { Text(folder.name) },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = DesktopAccent.copy(alpha = 0.2f),
-                                            selectedLabelColor = DesktopAccent,
-                                        ),
                                     )
                                 }
                             }
@@ -369,6 +361,32 @@ internal fun DesktopSubsonicLibraryPage(
             }
         }
     }
+}
+
+@Composable
+private fun SubsonicFolderChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                text = label,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            )
+        },
+        colors = desktopChipColors(),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = DesktopCardEdge,
+            selectedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+            borderWidth = 1.dp,
+        ),
+    )
 }
 
 @Composable

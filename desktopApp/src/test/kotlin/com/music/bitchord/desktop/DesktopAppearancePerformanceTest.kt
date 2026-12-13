@@ -592,6 +592,32 @@ class DesktopAppearancePerformanceTest {
             maxOf(c.red, c.green, c.blue) - minOf(c.red, c.green, c.blue)
         }.average()
         assertTrue(avgChromaSpread > 0.16, "Expected mixed cover mesh to keep rich chroma ($avgChromaSpread) instead of grey washout")
+
+        // Pure white artwork in dark mode must stay capped at a dark luminance so light text and chips keep contrast
+        val whiteBitmap = Bitmap().apply {
+            allocPixels(ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.PREMUL))
+            val bytes = ByteArray(w * h * 4)
+            for (i in 0 until w * h) {
+                val at = i * 4
+                bytes[at] = 255.toByte()
+                bytes[at + 1] = 255.toByte()
+                bytes[at + 2] = 255.toByte()
+                bytes[at + 3] = 255.toByte()
+            }
+            installPixels(bytes)
+            setImmutable()
+        }
+        val whiteDarkMesh = assertNotNull(
+            DesktopArtworkMesh.of(
+                org.jetbrains.skia.Image.makeFromBitmap(whiteBitmap).toComposeImageBitmap(),
+                seed = 9,
+                lightTheme = false,
+            ),
+        )
+        val whiteDarkPixels = IntArray(whiteDarkMesh.width * whiteDarkMesh.height)
+        whiteDarkMesh.readPixels(whiteDarkPixels)
+        val avgWhiteDarkLum = whiteDarkPixels.map { Color(it).luminance() }.average()
+        assertTrue(avgWhiteDarkLum < 0.20, "Expected dark-mode mesh to cap pure white covers (<0.20), was $avgWhiteDarkLum")
     }
 
     @Test

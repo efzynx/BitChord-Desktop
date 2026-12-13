@@ -575,9 +575,9 @@ internal fun DesktopPageBackdrop(
                 Brush.verticalGradient(
                     if (isDark) {
                         listOf(
-                            Color.Black.copy(alpha = 0.28f),
-                            Color.Black.copy(alpha = 0.66f),
-                            Color.Black.copy(alpha = 0.80f),
+                            Color.Black.copy(alpha = 0.50f),
+                            Color.Black.copy(alpha = 0.68f),
+                            Color.Black.copy(alpha = 0.82f),
                         )
                     } else {
                         listOf(
