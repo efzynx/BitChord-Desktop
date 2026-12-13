@@ -826,4 +826,21 @@
     <string name="d_offline_mode">מצב לא מקוון</string>
     <string name="d_offline_mode_subtitle">תפריטים לא מקוונים בלבד</string>
     <string name="d_offline_mode_retry">מצב לא מקוון · לחץ כדי לנסות שוב</string>
+    <string name="d_add_opensubsonic">הוסף שרת OpenSubsonic</string>
+    <string name="d_add_opensubsonic_subtitle">Navidrome, Gonic, Airsonic — חיפוש מלא, עיון באמנים/אלבומים, מדפי בית והזרמה ללא אובדן</string>
+    <string name="d_opensubsonic_desc">חבר את Navidrome, Gonic, Airsonic או כל שרת OpenSubsonic לחיפוש ועיון באמנים, אלבומים, רשימות השמעה, מדפי בית והזרמה.</string>
+    <string name="d_opensubsonic_url">כתובת שרת</string>
+    <string name="d_opensubsonic_username">שם משתמש (אופציונלי עם מפתח API)</string>
+    <string name="d_opensubsonic_password">סיסמה או מפתח API</string>
+    <string name="d_opensubsonic_legacy_auth">אימות סיסמה ישן</string>
+    <string name="d_opensubsonic_legacy_auth_subtitle">השתמש ב-enc:password במקום אסימון MD5 עם salt עבור שרתים ישנים</string>
+    <string name="d_search_opensubsonic">OpenSubsonic</string>
+    <string name="d_search_opensubsonic_none_enabled">לא הופעלו שרתי OpenSubsonic. הוסף או הפעל אחד בהגדרות → מקורות ותוספים.</string>
+    <string name="d_opensubsonic_source_subtitle">שרת OpenSubsonic</string>
+    <string name="d_subsonic_favorites">מועדפים</string>
+    <string name="d_subsonic_all_folders">כל התיקיות</string>
+    <string name="d_subsonic_filter_placeholder">סינון ספרייה…</string>
+    <string name="d_subsonic_loading">טוען את %1$s…</string>
+    <string name="d_subsonic_empty_library">לא נמצא דבר בשרת זה</string>
+    <string name="d_subsonic_show_more">הצג עוד</string>
 </resources>

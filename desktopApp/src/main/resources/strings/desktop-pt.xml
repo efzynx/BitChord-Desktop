@@ -826,4 +826,21 @@
     <string name="d_offline_mode">Modo offline</string>
     <string name="d_offline_mode_subtitle">Apenas menus offline</string>
     <string name="d_offline_mode_retry">Modo offline · Clique para tentar novamente</string>
+    <string name="d_add_opensubsonic">Adicionar servidor OpenSubsonic</string>
+    <string name="d_add_opensubsonic_subtitle">Navidrome, Gonic, Airsonic — busca completa, navegação de artistas/álbuns, prateleiras na Home e streaming lossless</string>
+    <string name="d_opensubsonic_desc">Conecte Navidrome, Gonic, Airsonic ou qualquer servidor OpenSubsonic para buscar e explorar artistas, álbuns, playlists, prateleiras na Home e ouvir.</string>
+    <string name="d_opensubsonic_url">URL do servidor</string>
+    <string name="d_opensubsonic_username">Nome de usuário (opcional com chave API)</string>
+    <string name="d_opensubsonic_password">Senha ou chave API</string>
+    <string name="d_opensubsonic_legacy_auth">Autenticação de senha legada</string>
+    <string name="d_opensubsonic_legacy_auth_subtitle">Usar enc:password em vez de token MD5 com salt para servidores antigos</string>
+    <string name="d_search_opensubsonic">OpenSubsonic</string>
+    <string name="d_search_opensubsonic_none_enabled">Nenhum servidor OpenSubsonic ativado. Adicione ou ative um em Configurações → Fontes e extensões.</string>
+    <string name="d_opensubsonic_source_subtitle">Servidor OpenSubsonic</string>
+    <string name="d_subsonic_favorites">Favoritos</string>
+    <string name="d_subsonic_all_folders">Todas as pastas</string>
+    <string name="d_subsonic_filter_placeholder">Filtrar biblioteca…</string>
+    <string name="d_subsonic_loading">Carregando %1$s…</string>
+    <string name="d_subsonic_empty_library">Nada encontrado neste servidor</string>
+    <string name="d_subsonic_show_more">Mostrar mais</string>
 </resources>

@@ -437,7 +437,9 @@ internal object DesktopDiscordRpc {
         val isLocalTrack = song.localPath != null ||
             song.localUri != null ||
             song.videoId.startsWith("local:") ||
-            song.videoId.startsWith("ext:")
+            song.videoId.startsWith("ext:") ||
+            song.videoId.startsWith("subsonic:") ||
+            song.videoId.startsWith("addon:")
         if (isLocalTrack) {
             return null
         }

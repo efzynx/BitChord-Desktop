@@ -1414,7 +1414,9 @@ internal data class DesktopSearchProviderOption(
     val displayName: String,
     val extension: DesktopInstalledExtension? = null,
     val addon: DesktopSourceConfig? = null,
+    val openSubsonic: DesktopSourceConfig? = null,
     val isAllAddons: Boolean = false,
+    val isAllOpenSubsonic: Boolean = false,
 )
 
 @Composable

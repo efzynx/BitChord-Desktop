@@ -826,4 +826,21 @@
     <string name="d_offline_mode">离线模式</string>
     <string name="d_offline_mode_subtitle">仅显示离线菜单</string>
     <string name="d_offline_mode_retry">离线模式 · 点击重试</string>
+    <string name="d_add_opensubsonic">添加 OpenSubsonic 服务器</string>
+    <string name="d_add_opensubsonic_subtitle">Navidrome、Gonic、Airsonic — 完整搜索、艺术家/专辑浏览、主页书架及无损串流</string>
+    <string name="d_opensubsonic_desc">连接 Navidrome、Gonic、Airsonic 或任意 OpenSubsonic 服务器，搜索并浏览艺术家、专辑、歌单、主页书架并播放。</string>
+    <string name="d_opensubsonic_url">服务器 URL</string>
+    <string name="d_opensubsonic_username">用户名（使用 API 密钥时可选）</string>
+    <string name="d_opensubsonic_password">密码或 API 密钥</string>
+    <string name="d_opensubsonic_legacy_auth">旧版密码认证</string>
+    <string name="d_opensubsonic_legacy_auth_subtitle">为旧版服务器使用 enc:password 替代加盐 MD5 令牌</string>
+    <string name="d_search_opensubsonic">OpenSubsonic</string>
+    <string name="d_search_opensubsonic_none_enabled">未启用任何 OpenSubsonic 服务器。请在设置 → 音源与扩展中添加或启用。</string>
+    <string name="d_opensubsonic_source_subtitle">OpenSubsonic 服务器</string>
+    <string name="d_subsonic_favorites">收藏</string>
+    <string name="d_subsonic_all_folders">所有文件夹</string>
+    <string name="d_subsonic_filter_placeholder">筛选资料库…</string>
+    <string name="d_subsonic_loading">正在加载 %1$s…</string>
+    <string name="d_subsonic_empty_library">在此服务器上未找到任何内容</string>
+    <string name="d_subsonic_show_more">显示更多</string>
 </resources>

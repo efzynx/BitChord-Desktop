@@ -95,6 +95,33 @@ internal object DesktopSourceRegistry {
         fun owns(song: Song): Boolean = false
     }
 
+    private class OpenSubsonicAdapter(
+        override val config: DesktopSourceConfig,
+    ) : SourceAdapter {
+        override val descriptor: DesktopSourceDescriptor
+            get() = config.descriptor()
+
+        override fun owns(song: Song): Boolean =
+            DesktopOpenSubsonic.parseTrack(song.videoId)?.let { ref ->
+                ref.sourceId == config.id || ref.sourceId == config.id.replace(':', '_')
+            } == true
+
+        override suspend fun resolve(song: Song, quality: String?): Result<DesktopStream?> =
+            DesktopOpenSubsonic.stream(config, song, quality)
+
+        override suspend fun resolveOwned(song: Song, quality: String?): Result<DesktopStream?> =
+            DesktopOpenSubsonic.stream(config, song, quality)
+
+        override suspend fun resolveForDownload(
+            song: Song,
+            quality: String?,
+            allowFallback: Boolean,
+            onProgress: ((downloaded: Long, total: Long?) -> Unit)?,
+        ): Result<DesktopStream?> = DesktopOpenSubsonic.stream(config, song, quality)
+
+        override suspend fun matches(song: Song): List<Song> = DesktopOpenSubsonic.matches(config, song)
+    }
+
     private class AddonAdapter(
         override val config: DesktopSourceConfig,
     ) : SourceAdapter {
@@ -230,7 +257,8 @@ internal object DesktopSourceRegistry {
         hasYouTubeOriginal(song) -> song
         // A row picked from the Addons search is that addon's or nothing — no YouTube search and
         // Opus fetch behind it just to measure it. Left unmeasured, as in a party.
-        DesktopAddonSource.parseTrack(song.videoId) != null -> null
+        DesktopAddonSource.parseTrack(song.videoId) != null ||
+            DesktopOpenSubsonic.parseTrack(song.videoId) != null -> null
         else -> youTubeMatches(song).firstOrNull()
     }
 
@@ -244,9 +272,14 @@ internal object DesktopSourceRegistry {
      */
     fun mayServeFromAddon(song: Song): Boolean {
         if (DesktopPersistence().streamPrimaryYouTube() && hasYouTubeOriginal(song)) return false
-        val addons = playbackAdapters(null).filter { it is AddonAdapter || it is ExtensionAdapter }
+        val addons = playbackAdapters(null).filter {
+            it is AddonAdapter || it is ExtensionAdapter || it is OpenSubsonicAdapter
+        }
         if (addons.isEmpty()) return false
-        if (DesktopAddonSource.parseTrack(song.videoId) != null || DesktopExtensionSource.parseTrack(song.videoId) != null) {
+        if (DesktopAddonSource.parseTrack(song.videoId) != null ||
+            DesktopExtensionSource.parseTrack(song.videoId) != null ||
+            DesktopOpenSubsonic.parseTrack(song.videoId) != null
+        ) {
             return true
         }
         return hasYouTubeOriginal(song) && !song.isVideo && !DesktopOriginalVersion.isPinned(song.videoId)
@@ -282,9 +315,14 @@ internal object DesktopSourceRegistry {
         val configuredAdapters = configs()
             .inSourceOrder()
             .filter { it.enabled && it.isComplete }
-            .filterNot { forDownload && it.kind == DesktopSourceKind.ADDON && !DesktopAddonSource.allowsDownloads(it) }
+            .filterNot {
+                forDownload &&
+                    (it.kind == DesktopSourceKind.ADDON || it.kind == DesktopSourceKind.OPENSUBSONIC) &&
+                    !it.allowDownloads
+            }
             .map { config ->
                 when (config.kind) {
+                    DesktopSourceKind.OPENSUBSONIC -> OpenSubsonicAdapter(config)
                     DesktopSourceKind.ADDON -> AddonAdapter(config)
                     DesktopSourceKind.CUSTOM_MODULE,
                     DesktopSourceKind.MODULE,
@@ -348,9 +386,14 @@ internal object DesktopSourceRegistry {
         val moduleReference = DesktopModuleSource.parseTrack(song.videoId)
         val extensionReference = DesktopExtensionSource.parseTrack(song.videoId)
         val addonReference = DesktopAddonSource.parseTrack(song.videoId)
+        val subsonicReference = DesktopOpenSubsonic.parseTrack(song.videoId)
         val owned = when {
             extensionReference != null -> available.firstOrNull {
                 it.config.id == DesktopExtensionSource.sourceId(extensionReference.extId)
+            }
+            subsonicReference != null -> available.firstOrNull {
+                it.config.id == subsonicReference.sourceId ||
+                    it.config.id.replace(':', '_') == subsonicReference.sourceId
             }
             addonReference != null -> available.firstOrNull { it.config.id == addonReference.sourceId }
             moduleReference?.sourceId != null -> available.firstOrNull { it.config.id == moduleReference.sourceId }
@@ -371,8 +414,15 @@ internal object DesktopSourceRegistry {
         val heldBack = integrationExtensionHeldBack || (
             addonReference != null && owned == null &&
                 configs().any { it.id == addonReference.sourceId && it.enabled && it.isComplete }
+        ) || (
+            subsonicReference != null && owned == null &&
+                configs().any {
+                    it.kind == DesktopSourceKind.OPENSUBSONIC &&
+                        (it.id == subsonicReference.sourceId || it.id.replace(':', '_') == subsonicReference.sourceId) &&
+                        it.enabled && it.isComplete
+                }
         )
-        if (!heldBack && (extensionReference != null || addonReference != null || moduleReference != null || song.videoId.startsWith("jiosaavn:"))) {
+        if (!heldBack && (extensionReference != null || subsonicReference != null || addonReference != null || moduleReference != null || song.videoId.startsWith("jiosaavn:"))) {
             if (owned == null) {
                 if (mode.isStrict) {
                     throw DesktopStrictQualityException(mode, DesktopStrictQualityException.Reason.SOURCE_NOT_FOUND)
@@ -413,7 +463,7 @@ internal object DesktopSourceRegistry {
             // Never YouTube under an addon's own row: its Opus is not the copy that was picked.
             for (fallback in available.filter {
                 it !== owned && it.config.id != excludedSourceId &&
-                    !(addonReference != null && it.config.kind == DesktopSourceKind.YOUTUBE)
+                    !((addonReference != null || subsonicReference != null) && it.config.kind == DesktopSourceKind.YOUTUBE)
             }) {
                 val found = openBest(fallback, song, quality, onFailure = ::rememberFailure)
                 if (found != null) {
@@ -831,6 +881,7 @@ internal object DesktopSourceRegistry {
     /** Whether this row has a YouTube upload behind it to go back to. */
     fun hasYouTubeOriginal(song: Song): Boolean =
         DesktopAddonSource.parseTrack(song.videoId) == null &&
+            DesktopOpenSubsonic.parseTrack(song.videoId) == null &&
             DesktopExtensionSource.parseTrack(song.videoId) == null &&
             DesktopModuleSource.parseTrack(song.videoId) == null &&
             !song.videoId.startsWith("jiosaavn:") &&
@@ -1224,6 +1275,12 @@ internal object DesktopSourceRegistry {
             val meta = DesktopExtensionSource.cachedTrackMeta(matched.videoId)
             filterExtensionFormatsForTrack(baseOptions, matched, meta)
         }
+        source.config.kind == DesktopSourceKind.OPENSUBSONIC -> listOf(
+            DesktopDownloadFormatOption("LOSSLESS", "Original / Lossless (raw)", "Bit-exact original file from server"),
+            DesktopDownloadFormatOption("HIGH", "High Quality (320 kbps)", "Server transcoding max 320 kbps"),
+            DesktopDownloadFormatOption("MEDIUM", "Medium (192 kbps)", "Server transcoding max 192 kbps"),
+            DesktopDownloadFormatOption("LOW", "Low (96 kbps)", "Server transcoding max 96 kbps"),
+        )
         source.config.kind == DesktopSourceKind.ADDON || source.config.kind == DesktopSourceKind.CUSTOM_MODULE || source.config.kind == DesktopSourceKind.MODULE -> listOf(
             DesktopDownloadFormatOption("LOSSLESS", "FLAC / Lossless", "Bit-exact lossless where offered"),
             DesktopDownloadFormatOption("HIGH", "High Quality", "Standard compressed stream"),

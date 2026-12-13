@@ -826,4 +826,21 @@
     <string name="d_offline_mode">オフラインモード</string>
     <string name="d_offline_mode_subtitle">オフラインメニューのみ</string>
     <string name="d_offline_mode_retry">オフラインモード · クリックして再試行</string>
+    <string name="d_add_opensubsonic">OpenSubsonic サーバーを追加</string>
+    <string name="d_add_opensubsonic_subtitle">Navidrome、Gonic、Airsonic — 統合検索、アーティスト/アルバム閲覧、ホーム棚、ロスレス再生</string>
+    <string name="d_opensubsonic_desc">Navidrome、Gonic、Airsonic などの OpenSubsonic サーバーを接続して、アーティスト・アルバム・プレイリストの検索や閲覧、ホーム棚、ストリーミングを利用できます。</string>
+    <string name="d_opensubsonic_url">サーバー URL</string>
+    <string name="d_opensubsonic_username">ユーザー名（API キー使用時は任意）</string>
+    <string name="d_opensubsonic_password">パスワードまたは API キー</string>
+    <string name="d_opensubsonic_legacy_auth">レガシーパスワード認証</string>
+    <string name="d_opensubsonic_legacy_auth_subtitle">古いサーバー向けにソルト付き MD5 トークンの代わりに enc:password を使用</string>
+    <string name="d_search_opensubsonic">OpenSubsonic</string>
+    <string name="d_search_opensubsonic_none_enabled">有効な OpenSubsonic サーバーがありません。設定 → ソースと拡張機能から追加または有効にしてください。</string>
+    <string name="d_opensubsonic_source_subtitle">OpenSubsonic サーバー</string>
+    <string name="d_subsonic_favorites">お気に入り</string>
+    <string name="d_subsonic_all_folders">すべてのフォルダー</string>
+    <string name="d_subsonic_filter_placeholder">ライブラリを絞り込む…</string>
+    <string name="d_subsonic_loading">%1$s を読み込み中…</string>
+    <string name="d_subsonic_empty_library">このサーバーにコンテンツが見つかりません</string>
+    <string name="d_subsonic_show_more">さらに表示</string>
 </resources>

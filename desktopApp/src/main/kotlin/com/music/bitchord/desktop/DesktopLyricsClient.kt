@@ -118,8 +118,15 @@ object DesktopLyricsClient {
         // A downloaded or local file carries its own words; asking servers for a string already
         // on disk is a round trip, and it is why a download showed nothing offline.
         val embedded = if (only == null) embedded(song) else null
+        val subsonicLyrics = if (embedded == null && only == null && DesktopOpenSubsonic.parseTrack(song.videoId) != null) {
+            DesktopOpenSubsonic.fetchLyrics(song)
+        } else {
+            null
+        }
         val result = if (embedded != null) {
             Result.success(DesktopLyrics("Downloaded", embedded))
+        } else if (subsonicLyrics != null) {
+            Result.success(subsonicLyrics)
         } else {
             val prioritizeSyllables = persistence.boolean(KEY_PRIORITIZE_SYLLABLES, false)
             val firstBuiltInIdx = askedNames.indexOfFirst { lyricsSourceNamed(it) != null }

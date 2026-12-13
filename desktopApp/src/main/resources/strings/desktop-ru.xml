@@ -826,4 +826,21 @@
     <string name="d_offline_mode">Офлайн-режим</string>
     <string name="d_offline_mode_subtitle">Только офлайн-меню</string>
     <string name="d_offline_mode_retry">Офлайн-режим · Нажмите, чтобы повторить</string>
+    <string name="d_add_opensubsonic">Добавить сервер OpenSubsonic</string>
+    <string name="d_add_opensubsonic_subtitle">Navidrome, Gonic, Airsonic — полный поиск, обзор исполнителей/альбомов, подборки на Главной и lossless-стриминг</string>
+    <string name="d_opensubsonic_desc">Подключите Navidrome, Gonic, Airsonic или любой сервер OpenSubsonic для поиска и просмотра исполнителей, альбомов, плейлистов, подборок и стриминга.</string>
+    <string name="d_opensubsonic_url">URL сервера</string>
+    <string name="d_opensubsonic_username">Имя пользователя (необязательно с API-ключом)</string>
+    <string name="d_opensubsonic_password">Пароль или API-ключ</string>
+    <string name="d_opensubsonic_legacy_auth">Устаревшая аутентификация по паролю</string>
+    <string name="d_opensubsonic_legacy_auth_subtitle">Использовать enc:password вместо MD5-токена с солью для старых серверов</string>
+    <string name="d_search_opensubsonic">OpenSubsonic</string>
+    <string name="d_search_opensubsonic_none_enabled">Нет включённых серверов OpenSubsonic. Добавьте или включите сервер в разделе Настройки → Источники и расширения.</string>
+    <string name="d_opensubsonic_source_subtitle">Сервер OpenSubsonic</string>
+    <string name="d_subsonic_favorites">Избранное</string>
+    <string name="d_subsonic_all_folders">Все папки</string>
+    <string name="d_subsonic_filter_placeholder">Фильтр медиатеки…</string>
+    <string name="d_subsonic_loading">Загрузка %1$s…</string>
+    <string name="d_subsonic_empty_library">На этом сервере ничего не найдено</string>
+    <string name="d_subsonic_show_more">Показать ещё</string>
 </resources>

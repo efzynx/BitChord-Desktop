@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Favorite
@@ -53,7 +54,7 @@ internal fun LazyListScope.desktopSettingsSourcesSection(
             footer = DesktopStrings["d_sources_footer", "Lossless add-ons are tried in order above JioSaavn and YouTube Music when quality allows."],
         ) {
             state.sourceConfigs.inSourceOrder().forEach { config ->
-                row(config.displayName, config.kind.detail, "source", "addon", "module") {
+                row(config.displayName, config.kind.detail, "source", "addon", "module", "opensubsonic", "subsonic", "navidrome") {
                     Box(Modifier.padding(horizontal = DesktopRowPaddingH)) {
                         DesktopSourceSettingsRow(
                             position = state.sourceConfigs.inSourceOrder().indexOf(config) + 1,
@@ -88,6 +89,25 @@ internal fun LazyListScope.desktopSettingsSourcesSection(
                             DesktopSourceConfig(
                                 id = UUID.randomUUID().toString(),
                                 kind = DesktopSourceKind.ADDON,
+                            ),
+                        )
+                    },
+                )
+            }
+            val addSubsonicTitle = DesktopStrings["d_add_opensubsonic", "Add OpenSubsonic server"]
+            row(addSubsonicTitle, "opensubsonic", "subsonic", "navidrome", "gonic", "airsonic") {
+                DesktopSettingsRow(
+                    icon = Icons.Rounded.Dns,
+                    title = addSubsonicTitle,
+                    subtitle = DesktopStrings[
+                        "d_add_opensubsonic_subtitle",
+                        "Navidrome, Gonic, Airsonic — full search, artist/album browse, Home shelves, and lossless streaming",
+                    ],
+                    onClick = {
+                        onEditSource(
+                            DesktopSourceConfig(
+                                id = UUID.randomUUID().toString(),
+                                kind = DesktopSourceKind.OPENSUBSONIC,
                             ),
                         )
                     },

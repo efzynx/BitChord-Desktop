@@ -826,4 +826,21 @@
     <string name="d_offline_mode">Offline-Modus</string>
     <string name="d_offline_mode_subtitle">Nur Offline-Menüs</string>
     <string name="d_offline_mode_retry">Offline-Modus · Klicken zum erneuten Prüfen</string>
+    <string name="d_add_opensubsonic">OpenSubsonic-Server hinzufügen</string>
+    <string name="d_add_opensubsonic_subtitle">Navidrome, Gonic, Airsonic — vollständige Suche, Künstler-/Alben-Ansicht, Start-Regale und Lossless-Streaming</string>
+    <string name="d_opensubsonic_desc">Verbinde Navidrome, Gonic, Airsonic oder einen anderen OpenSubsonic-Server zum Suchen, Durchsuchen von Künstlern, Alben, Playlists und Start-Regalen.</string>
+    <string name="d_opensubsonic_url">Server-URL</string>
+    <string name="d_opensubsonic_username">Benutzername (optional bei API-Schlüssel)</string>
+    <string name="d_opensubsonic_password">Passwort oder API-Schlüssel</string>
+    <string name="d_opensubsonic_legacy_auth">Ältere Passwort-Authentifizierung</string>
+    <string name="d_opensubsonic_legacy_auth_subtitle">Für ältere Server enc:password statt MD5-Token mit Salt verwenden</string>
+    <string name="d_search_opensubsonic">OpenSubsonic</string>
+    <string name="d_search_opensubsonic_none_enabled">Keine OpenSubsonic-Server aktiviert. Füge in Einstellungen → Quellen und Erweiterungen einen hinzu oder aktiviere ihn.</string>
+    <string name="d_opensubsonic_source_subtitle">OpenSubsonic-Server</string>
+    <string name="d_subsonic_favorites">Favoriten</string>
+    <string name="d_subsonic_all_folders">Alle Ordner</string>
+    <string name="d_subsonic_filter_placeholder">Mediathek filtern…</string>
+    <string name="d_subsonic_loading">%1$s wird geladen…</string>
+    <string name="d_subsonic_empty_library">Nichts auf diesem Server gefunden</string>
+    <string name="d_subsonic_show_more">Mehr anzeigen</string>
 </resources>
