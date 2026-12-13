@@ -13,6 +13,16 @@ internal enum class DesktopSourceKind(
     val supportsLossless: Boolean,
     val rank: Int,
 ) {
+    /** An OpenSubsonic-compatible personal music server (Navidrome, Gonic, Airsonic, Ampache). */
+    OPENSUBSONIC(
+        label = "OpenSubsonic",
+        detail = "Navidrome, Gonic, Airsonic — search, browse albums, artists & playlists, Home shelves, and streaming.",
+        labels = listOf("FLAC", "Lossless", "Hi-Res", "Library"),
+        needsServer = true,
+        supportsLossless = true,
+        rank = 0,
+    ),
+
     /** An addon server the user pointed at themselves. */
     ADDON(
         label = "Addon",
@@ -153,8 +163,11 @@ internal data class DesktopSourceConfig(
     val label: String = "",
     val baseUrl: String = "",
     val enabled: Boolean = true,
-    /** The addon manifest's `allowDownloads`, as last read. */
+    /** The addon manifest's `allowDownloads`, or OpenSubsonic `downloadRole`, as last read. */
     val allowDownloads: Boolean = true,
+    val username: String = "",
+    val password: String = "",
+    val useLegacyAuth: Boolean = false,
 ) {
     val displayName: String
         get() = label.ifBlank {
@@ -165,14 +178,17 @@ internal data class DesktopSourceConfig(
         }
 
     val isComplete: Boolean
-        get() = !kind.needsServer || baseUrl.isNotBlank()
-
-    val isBuiltInAddon: Boolean
-        get() = DesktopSeededAddon.isBuiltIn(this)
+        get() = when (kind) {
+            DesktopSourceKind.OPENSUBSONIC ->
+                baseUrl.isNotBlank() && (username.isNotBlank() || password.isNotBlank())
+            else -> !kind.needsServer || baseUrl.isNotBlank()
+        }
 
     /** Whether this entry exists because the user added it, and so can be edited or removed. */
     val isUserAdded: Boolean
-        get() = (kind == DesktopSourceKind.ADDON || kind == DesktopSourceKind.CUSTOM_MODULE) && !isBuiltInAddon
+        get() = kind == DesktopSourceKind.ADDON ||
+            kind == DesktopSourceKind.CUSTOM_MODULE ||
+            kind == DesktopSourceKind.OPENSUBSONIC
 }
 
 /**
@@ -180,7 +196,7 @@ internal data class DesktopSourceConfig(
  * order the user added or arranged them in.
  */
 internal fun List<DesktopSourceConfig>.inSourceOrder(): List<DesktopSourceConfig> =
-    sortedWith(compareBy<DesktopSourceConfig>({ it.kind.rank }, { if (it.isBuiltInAddon) 1 else 0 }))
+    sortedBy { it.kind.rank }
 
 /** URL identity used to reject a second config for the same addon. */
 internal fun canonicalSourceUrl(raw: String): String {
@@ -201,10 +217,26 @@ internal fun canonicalSourceUrl(raw: String): String {
     }.getOrDefault(trimmed)
 }
 
-internal fun List<DesktopSourceConfig>.duplicateOf(url: String, exceptId: String? = null): DesktopSourceConfig? {
+internal fun List<DesktopSourceConfig>.duplicateOf(
+    url: String,
+    exceptId: String? = null,
+    kind: DesktopSourceKind? = null,
+    username: String = "",
+): DesktopSourceConfig? {
     val wanted = canonicalSourceUrl(url)
     if (wanted.isBlank()) return null
-    return firstOrNull { it.id != exceptId && canonicalSourceUrl(it.baseUrl) == wanted }
+    val normalizedUser = username.trim().lowercase()
+    return firstOrNull { existing ->
+        if (existing.id == exceptId) return@firstOrNull false
+        if (kind != null && existing.kind != kind) return@firstOrNull false
+        val urlMatches = canonicalSourceUrl(existing.baseUrl) == wanted
+        if (!urlMatches) return@firstOrNull false
+        if (existing.kind == DesktopSourceKind.OPENSUBSONIC || kind == DesktopSourceKind.OPENSUBSONIC) {
+            existing.username.trim().lowercase() == normalizedUser
+        } else {
+            true
+        }
+    }
 }
 
 /** Moves one user-added source within the priority group shared by addons and legacy indexes. */

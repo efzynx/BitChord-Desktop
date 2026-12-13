@@ -143,7 +143,7 @@ internal object DesktopCloudflareTunnel {
 
     /**
      * Probes the party server's /healthz endpoint locally using NO_PROXY.
-     * Ensures both HTTP success (200..299) and proper BitChord party server signature ("ok":true).
+     * Ensures both HTTP success (200..299) and proper BitChord party server signature ("ok":true + "serverMs").
      */
     fun isLocalHealthOk(port: Int): Boolean = runCatching {
         val conn = URI("http://127.0.0.1:$port/healthz").toURL().openConnection(Proxy.NO_PROXY) as HttpURLConnection
@@ -152,7 +152,7 @@ internal object DesktopCloudflareTunnel {
         conn.instanceFollowRedirects = false
         if (conn.responseCode in 200..299) {
             val body = conn.inputStream.bufferedReader().use { it.readText() }
-            body.contains("\"ok\":true")
+            (body.contains("\"ok\":true") || body.contains("\"ok\": true")) && body.contains("\"serverMs\"")
         } else {
             false
         }

@@ -113,7 +113,9 @@ internal sealed interface DesktopDeepLink {
     companion object {
         private val SHARE_HOSTS = setOf(
             "share.bitchord-desktop.my.id",
+            "party.bitchord-desktop.my.id",
             "bitchord-desktop.my.id",
+            "bitchord-desktop-party.efzyn.my.id",
             "bitchord-desktop.efzyn.my.id",
         )
 

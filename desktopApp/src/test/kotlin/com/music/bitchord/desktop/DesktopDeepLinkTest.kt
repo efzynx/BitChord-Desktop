@@ -103,10 +103,16 @@ class DesktopDeepLinkTest {
         assertEquals("Linkin Park", artist.name)
 
         val party = assertIs<DesktopDeepLink.Party>(
-            DesktopDeepLink.parse("bitchord://party/abc123?server=https%3A%2F%2Fshare.bitchord-desktop.my.id"),
+            DesktopDeepLink.parse("bitchord://party/abc123?server=https%3A%2F%2Fparty.bitchord-desktop.my.id"),
         )
         assertEquals("ABC123", party.code)
-        assertEquals("https://share.bitchord-desktop.my.id", party.serverUrl)
+        assertEquals("https://party.bitchord-desktop.my.id", party.serverUrl)
+
+        val httpsParty = assertIs<DesktopDeepLink.Party>(
+            DesktopDeepLink.parse("https://party.bitchord-desktop.my.id/invite/xyz789"),
+        )
+        assertEquals("XYZ789", httpsParty.code)
+        assertNull(httpsParty.serverUrl)
 
         assertNull(DesktopDeepLink.parse("https://example.com/track/kXYiU_JCYtU"))
         assertNull(DesktopDeepLink.parse("bitchord://auth?grant=xyz"))

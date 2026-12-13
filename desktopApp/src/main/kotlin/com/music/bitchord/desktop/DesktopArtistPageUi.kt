@@ -557,6 +557,7 @@ internal fun DesktopPageBackdrop(
     flatDominant: Boolean = false,
 ) {
     val disableBlendEffects by DesktopAppearanceSettings.disableBlendEffects.collectAsState()
+    val glowIntensity by DesktopAppearanceSettings.ambientWindowGlowIntensity.collectAsState()
     val isDark = DesktopIsDark
     val bg = DesktopBackground
     Box(
@@ -564,31 +565,37 @@ internal fun DesktopPageBackdrop(
             .fillMaxSize()
             .then(if (transparentBase) Modifier else Modifier.background(bg)),
     ) {
-        if (artworkUrl == null || disableBlendEffects) return@Box
-        if (flatDominant) {
-            DesktopFlatDominantBackdrop(artworkUrl, lightTheme = !isDark)
-            return@Box
-        }
-        DesktopMesh(artworkUrl, lightTheme = !isDark)
+        if (artworkUrl == null || disableBlendEffects || glowIntensity <= 0.001f) return@Box
         Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    if (isDark) {
-                        listOf(
-                            Color.Black.copy(alpha = 0.28f),
-                            Color.Black.copy(alpha = 0.66f),
-                            Color.Black.copy(alpha = 0.80f),
-                        )
-                    } else {
-                        listOf(
-                            Color.Transparent,
-                            bg.copy(alpha = 0.28f),
-                            bg.copy(alpha = 0.54f),
-                        )
-                    },
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = glowIntensity.coerceIn(0f, 1f) },
+        ) {
+            if (flatDominant) {
+                DesktopFlatDominantBackdrop(artworkUrl, lightTheme = !isDark)
+                return@Box
+            }
+            DesktopMesh(artworkUrl, lightTheme = !isDark)
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        if (isDark) {
+                            listOf(
+                                Color.Black.copy(alpha = 0.14f),
+                                Color.Black.copy(alpha = 0.22f),
+                                Color.Black.copy(alpha = 0.34f),
+                            )
+                        } else {
+                            listOf(
+                                Color.Transparent,
+                                bg.copy(alpha = 0.22f),
+                                bg.copy(alpha = 0.44f),
+                            )
+                        },
+                    ),
                 ),
-            ),
-        )
+            )
+        }
     }
 }
 
@@ -607,6 +614,7 @@ private const val MESH_SOURCE_PX = 120
 internal const val LOCAL_DOWNLOADS_ID = "local:downloads"
 internal const val LOCAL_MUSIC_ID = "local:all"
 internal const val LOCAL_PLAYLIST_PREFIX = "desktop-playlist:"
+internal const val SUBSONIC_LIBRARY_PREFIX = "app:subsonic:"
 
 
 
@@ -913,6 +921,8 @@ internal fun Song.withoutPlaybackOrigin(): Song = copy(
 
 internal data class DesktopArtistTarget(val browseId: String, val name: String)
 
+internal data class DesktopSubsonicLibraryTarget(val sourceId: String, val title: String)
+
 internal sealed interface DesktopPageRoute {
     val transitionKey: String
 
@@ -948,6 +958,10 @@ internal sealed interface DesktopPageRoute {
         override val transitionKey: String get() = "library_show_all:${shelf.title}"
     }
 
+    data class SubsonicLibrary(val target: DesktopSubsonicLibraryTarget) : DesktopPageRoute {
+        override val transitionKey: String get() = "subsonic_library:${target.sourceId}"
+    }
+
     data class Destination(val destination: DesktopDestination) : DesktopPageRoute {
         override val transitionKey: String get() = "dest:${destination.name}"
     }
@@ -963,10 +977,11 @@ internal data class DesktopNavEntry(
     val showAll: HomeShelf?,
     val replay: Boolean,
     val settings: DesktopSettingsPage?,
+    val subsonicLibrary: DesktopSubsonicLibraryTarget? = null,
 ) {
     /** What makes two entries the same place: an album that paged in more tracks has not moved. */
     val key: List<Any?>
-        get() = listOf(destination, artist?.browseId, collection?.browseId, mood?.browseId, mood?.params, homeMoodsAll, showAll?.title, replay, settings)
+        get() = listOf(destination, artist?.browseId, collection?.browseId, mood?.browseId, mood?.params, homeMoodsAll, showAll?.title, subsonicLibrary?.sourceId, replay, settings)
 }
 
 /** Deep enough for any way back anyone takes; the oldest fall off. */

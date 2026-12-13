@@ -167,6 +167,7 @@ internal class SettingsSearchFilter(
     val pageTitle: String? = null,
 ) {
     private val needle = query.trim()
+    val isSearching: Boolean get() = needle.isNotEmpty()
     var anyMatch = false
         private set
 
@@ -637,21 +638,40 @@ internal fun DesktopSettingsRouter(
     }
 
     editingSource?.let { config ->
-        DesktopSourceEditorDialog(
-            config = config,
-            configuredSources = state.sourceConfigs,
-            isNew = state.sourceConfigs.none { it.id == config.id },
-            status = state.sourceStatus[config.id],
-            onDismiss = { editingSource = null },
-            onSave = {
-                state.onSaveSource(it)
-                editingSource = null
-            },
-            onRemove = {
-                state.onRemoveSource(config)
-                editingSource = null
-            },
-            onTest = state.onTestSource,
-        )
+        if (config.kind == DesktopSourceKind.OPENSUBSONIC) {
+            DesktopOpenSubsonicEditorDialog(
+                config = config,
+                configuredSources = state.sourceConfigs,
+                isNew = state.sourceConfigs.none { it.id == config.id },
+                status = state.sourceStatus[config.id],
+                onDismiss = { editingSource = null },
+                onSave = {
+                    state.onSaveSource(it)
+                    editingSource = null
+                },
+                onRemove = {
+                    state.onRemoveSource(config)
+                    editingSource = null
+                },
+                onTest = state.onTestSource,
+            )
+        } else {
+            DesktopSourceEditorDialog(
+                config = config,
+                configuredSources = state.sourceConfigs,
+                isNew = state.sourceConfigs.none { it.id == config.id },
+                status = state.sourceStatus[config.id],
+                onDismiss = { editingSource = null },
+                onSave = {
+                    state.onSaveSource(it)
+                    editingSource = null
+                },
+                onRemove = {
+                    state.onRemoveSource(config)
+                    editingSource = null
+                },
+                onTest = state.onTestSource,
+            )
+        }
     }
 }

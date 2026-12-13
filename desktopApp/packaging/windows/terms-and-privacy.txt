@@ -3,7 +3,7 @@ BITCHORD DESKTOP - PRIVACY POLICY, TERMS OF SERVICE & GPLv3 LICENSE
 By installing and using BitChord Desktop, you acknowledge and agree to the following terms and open-source license:
 
 1. PRIVACY POLICY SUMMARY
-Full Privacy Policy: https://bitchord-desktop.efzyn.my.id/privacy.html
+Full Privacy Policy: https://bitchord-desktop.my.id/privacy.html
 
 - Local-First Architecture: BitChord Desktop runs directly on your device without a centralized developer tracking backend. Listening history, playlists, preferences, lyrics cache, and Replay statistics stay locally on your computer.
 - Third-Party Services You Enable:
@@ -13,7 +13,7 @@ Full Privacy Policy: https://bitchord-desktop.efzyn.my.id/privacy.html
 - No Ads & No Sale of Data: BitChord Desktop contains zero advertisements and never sells or monetizes personal data.
 
 2. TERMS OF SERVICE SUMMARY
-Full Terms of Service: https://bitchord-desktop.efzyn.my.id/terms.html
+Full Terms of Service: https://bitchord-desktop.my.id/terms.html
 
 - Independent Community Port: BitChord Desktop (maintained by efzynx) is an independent desktop port of BitChord by Kushagra Singh and is not affiliated with Google LLC, YouTube, Spotify, or Apple Inc.
 - Acceptable Use: You are responsible for complying with applicable laws and the terms of third-party streaming services you access through the client.

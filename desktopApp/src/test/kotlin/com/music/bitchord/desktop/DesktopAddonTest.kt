@@ -1,5 +1,7 @@
 package com.music.bitchord.desktop
 
+import java.util.UUID
+import java.util.prefs.Preferences
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -240,6 +242,49 @@ class DesktopAddonTest {
             listOf("b", "a", "jio", "youtube"),
             moveUserSource(sources, "b", -1).map { it.id },
         )
+    }
+
+    @Test
+    fun builtInSourcesAreOnlyJioSaavnAndYouTubeAndDropLegacySeededAddon() {
+        val node = Preferences.userRoot().node("com.music.bitchord.desktop.test.${UUID.randomUUID()}")
+        try {
+            val persistence = DesktopPersistence(node)
+            val defaults = persistence.sourceConfigs()
+            assertEquals(listOf("jiosaavn", "youtube"), defaults.map { it.id })
+
+            val userAddon = DesktopSourceConfig(
+                id = "user-addon-1",
+                kind = DesktopSourceKind.ADDON,
+                label = "Custom Addon",
+                baseUrl = "https://custom.example.com/secret-key",
+                enabled = true,
+            )
+            val withLegacySeeded = listOf(
+                DesktopSourceConfig(
+                    id = "bitchord-desktop-addon",
+                    kind = DesktopSourceKind.ADDON,
+                    label = "BitChord Desktop (Monochrome)",
+                    baseUrl = "",
+                    enabled = true,
+                ),
+                userAddon,
+                DesktopSourceConfig("jiosaavn", DesktopSourceKind.JIOSAAVN, enabled = true),
+                DesktopSourceConfig("youtube", DesktopSourceKind.YOUTUBE, enabled = true),
+            )
+            persistence.saveSourceConfigs(withLegacySeeded)
+            val reloaded = persistence.sourceConfigs()
+            assertEquals(listOf("user-addon-1", "jiosaavn", "youtube"), reloaded.map { it.id })
+        } finally {
+            node.removeNode()
+        }
+    }
+
+    @Test
+    fun redactUrlsInTextHidesAccessKeyPathSegments() {
+        val raw = "Request failed for https://addon.example.com/super-secret-key/search?q=test (404)"
+        val redacted = DesktopAddonClient.redactUrlsInText(raw)
+        assertFalse(redacted.contains("super-secret-key"))
+        assertTrue(redacted.contains("https://addon.example.com/***"))
     }
 
     private fun jsonOf(raw: String) = DesktopAddonClient.json.parseToJsonElement(raw)

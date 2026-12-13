@@ -681,9 +681,9 @@ internal fun DesktopPlaybackEngine.publishTrack(
         // A track opened, or the playing one replaced, starts the playhead somewhere new.
         seeks = _state.value.seeks + 1,
         durationMs = (track.decoder.durationUs ?: 0L) / 1_000,
-        // What the decoder is actually being fed, falling back to what the source promised only
-        // until something has been measured.
-        streamFormat = track.decoder.measuredFormat ?: track.stream.format,
+        // What the decoder is actually being fed, falling back to declared stream figures for
+        // metadata FFmpeg does not populate (such as WebM/Opus bitrate).
+        streamFormat = track.decoder.measuredFormat?.mergedWith(track.stream.format) ?: track.stream.format,
         streamSourceId = track.stream.sourceId,
         searchingBetter = track.song.videoId.let { it == searchingBetterFor || it == incomingSearchingFor },
         smartAnalysis = analysisStatus(track),

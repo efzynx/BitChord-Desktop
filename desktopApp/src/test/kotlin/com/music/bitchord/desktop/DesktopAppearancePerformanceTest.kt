@@ -592,6 +592,59 @@ class DesktopAppearancePerformanceTest {
             maxOf(c.red, c.green, c.blue) - minOf(c.red, c.green, c.blue)
         }.average()
         assertTrue(avgChromaSpread > 0.16, "Expected mixed cover mesh to keep rich chroma ($avgChromaSpread) instead of grey washout")
+
+        // Pure white artwork in dark mode must stay capped at a dark luminance so light text and chips keep contrast
+        val whiteBitmap = Bitmap().apply {
+            allocPixels(ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.PREMUL))
+            val bytes = ByteArray(w * h * 4)
+            for (i in 0 until w * h) {
+                val at = i * 4
+                bytes[at] = 255.toByte()
+                bytes[at + 1] = 255.toByte()
+                bytes[at + 2] = 255.toByte()
+                bytes[at + 3] = 255.toByte()
+            }
+            installPixels(bytes)
+            setImmutable()
+        }
+        val whiteDarkMesh = assertNotNull(
+            DesktopArtworkMesh.of(
+                org.jetbrains.skia.Image.makeFromBitmap(whiteBitmap).toComposeImageBitmap(),
+                seed = 9,
+                lightTheme = false,
+            ),
+        )
+        val whiteDarkPixels = IntArray(whiteDarkMesh.width * whiteDarkMesh.height)
+        whiteDarkMesh.readPixels(whiteDarkPixels)
+        val avgWhiteDarkLum = whiteDarkPixels.map { Color(it).luminance() }.average()
+        assertTrue(avgWhiteDarkLum < 0.20, "Expected dark-mode mesh to cap pure white covers (<0.20), was $avgWhiteDarkLum")
+
+        // Vivid saturated cover colors keep a stronger ambient glow than neutral white in dark mode
+        val vividBlueBitmap = Bitmap().apply {
+            allocPixels(ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.PREMUL))
+            val bytes = ByteArray(w * h * 4)
+            for (i in 0 until w * h) {
+                val at = i * 4
+                // Bright saturated blue BGRA: B=245, G=95, R=25
+                bytes[at] = 245.toByte()
+                bytes[at + 1] = 95.toByte()
+                bytes[at + 2] = 25.toByte()
+                bytes[at + 3] = 255.toByte()
+            }
+            installPixels(bytes)
+            setImmutable()
+        }
+        val blueDarkMesh = assertNotNull(
+            DesktopArtworkMesh.of(
+                org.jetbrains.skia.Image.makeFromBitmap(vividBlueBitmap).toComposeImageBitmap(),
+                seed = 11,
+                lightTheme = false,
+            ),
+        )
+        val blueDarkPixels = IntArray(blueDarkMesh.width * blueDarkMesh.height)
+        blueDarkMesh.readPixels(blueDarkPixels)
+        val avgBlueChroma = blueDarkPixels.map { Color(it).blue - Color(it).red }.average()
+        assertTrue(avgBlueChroma > 0.35, "Expected dark-mode mesh to retain vivid blue glow (>0.35), was $avgBlueChroma")
     }
 
     @Test

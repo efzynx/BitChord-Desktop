@@ -95,38 +95,43 @@ internal fun LazyListScope.desktopSettingsAppearanceSection(
         val ambient by DesktopAppearanceSettings.ambientBackdrop.collectAsState()
         val liquidGlassSupported = DesktopPlatform.supportsLiquidGlass
         val hideVolume by DesktopAppearanceSettings.hideVolumeBar.collectAsState()
+        var themeOpen by remember { mutableStateOf(false) }
+        var glassCustomizeOpen by remember { mutableStateOf(false) }
         var glassAdvancedOpen by remember { mutableStateOf(false) }
+        var ambientCustomizeOpen by remember { mutableStateOf(false) }
+        var windowMaterialOpen by remember { mutableStateOf(false) }
+        var mainStyleOpen by remember { mutableStateOf(false) }
+        var turntableSizesOpen by remember { mutableStateOf(false) }
+        var miniStyleOpen by remember { mutableStateOf(false) }
         val themeTitle = DesktopStrings["theme", "Theme"]
         val themeOptions = listOf(
             DesktopStrings["system", "System"],
             DesktopStrings["light", "Light"],
             DesktopStrings["dark", "Dark"],
         )
+        val themeLabel = themeOptions[DesktopThemeMode.entries.indexOf(themeMode).coerceAtLeast(0)]
         DesktopSearchableGroup(
             search = search,
             header = DesktopStrings["appearance", "Appearance"],
         ) {
             row(themeTitle, "theme", "dark mode", "light mode", "system") {
-                Column(Modifier.fillMaxWidth()) {
-                    DesktopSettingsRow(
-                        icon = Icons.Rounded.Brightness4,
-                        title = themeTitle,
-                        subtitle = DesktopStrings[
-                            "d_theme_subtitle",
-                            "Switch between Light, Dark, or follow your system appearance.",
-                        ],
-                    )
+                DesktopExpandableSettingsBranch(
+                    icon = Icons.Rounded.Brightness4,
+                    title = themeTitle,
+                    subtitle = DesktopStrings[
+                        "d_theme_subtitle",
+                        "Switch between Light, Dark, or follow your system appearance.",
+                    ],
+                    value = themeLabel,
+                    expanded = themeOpen || searching,
+                    onToggleExpand = { themeOpen = !themeOpen },
+                ) {
                     PillSegmentedControl(
                         options = themeOptions,
                         selectedIndex = DesktopThemeMode.entries.indexOf(themeMode).coerceAtLeast(0),
                         onSelect = { index ->
                             DesktopAppearanceSettings.setThemeMode(DesktopThemeMode.entries[index])
                         },
-                        modifier = Modifier.padding(
-                            start = DesktopDividerInset,
-                            end = DesktopRowPaddingH,
-                            bottom = 14.dp,
-                        ),
                     )
                 }
             }
@@ -199,7 +204,21 @@ internal fun LazyListScope.desktopSettingsAppearanceSection(
                     onClick = { DesktopAppearanceSettings.setDisableBlendEffects(!disableBlend) },
                 )
             }
-            row(DesktopStrings["d_liquid_glass", "Liquid Glass"], "liquid glass", "apple", "iphone", "refraction", "blur") {
+            val glassLevel by DesktopAppearanceSettings.liquidGlassLevel.collectAsState()
+            val levelLabels = listOf(
+                DesktopStrings["low", "Low"],
+                DesktopStrings["medium", "Medium"],
+                DesktopStrings["high", "High"],
+                DesktopStrings["d_liquid_glass_level_impressive", "Impressive"],
+            )
+            val glassLevelLabel = levelLabels[DesktopLiquidGlassLevel.entries.indexOf(glassLevel).coerceAtLeast(0)]
+            row(
+                DesktopStrings["d_liquid_glass", "Liquid Glass"],
+                "liquid glass", "apple", "iphone", "refraction", "blur",
+                "level", "low", "medium", "high", "impressive", "performance",
+                "click", "press", "ripple", "advanced", "rainbow", "distortion",
+                "chromatic", "dispersion", "outline", "reflection", "specular", "fresnel", "scale",
+            ) {
                 Column(Modifier.fillMaxWidth()) {
                     DesktopSettingsRow(
                         icon = Icons.Rounded.Computer,
@@ -252,27 +271,9 @@ internal fun LazyListScope.desktopSettingsAppearanceSection(
                                 ],
                             )
                         }
-                    }
-                }
-            }
-            if (liquidGlass && liquidGlassSupported) {
-                val glassLevel by DesktopAppearanceSettings.liquidGlassLevel.collectAsState()
-                val levelLabels = listOf(
-                    DesktopStrings["low", "Low"],
-                    DesktopStrings["medium", "Medium"],
-                    DesktopStrings["high", "High"],
-                    DesktopStrings["d_liquid_glass_level_impressive", "Impressive"],
-                )
-                row(DesktopStrings["d_liquid_glass_level", "Liquid Glass level"], "glass", "level", "low", "medium", "high", "impressive", divided = false) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = DesktopRowPaddingH, vertical = 10.dp)) {
-                        Text(
-                            text = DesktopStrings["d_liquid_glass_level", "Liquid Glass level"],
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = when (glassLevel) {
+                        DesktopExpandableSubBranch(
+                            title = DesktopStrings["d_customize_liquid_glass", "Customize Liquid Glass"],
+                            subtitle = when (glassLevel) {
                                 DesktopLiquidGlassLevel.LOW -> DesktopStrings[
                                     "d_liquid_glass_level_low_desc",
                                     "Soft frosted blur without lens refraction; lowest GPU use",
@@ -290,130 +291,78 @@ internal fun LazyListScope.desktopSettingsAppearanceSection(
                                     "High-res crystal lens refraction, 7-band chromatic dispersion, Fresnel gloss, and dual specular rims",
                                 ]
                             },
-                            color = DesktopSecondary,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        PillSegmentedControl(
-                            options = levelLabels,
-                            selectedIndex = DesktopLiquidGlassLevel.entries.indexOf(glassLevel).coerceAtLeast(0),
-                            onSelect = { index ->
-                                DesktopAppearanceSettings.setLiquidGlassLevel(DesktopLiquidGlassLevel.entries[index])
-                            },
-                        )
-                    }
-                }
-                if (glassLevel != DesktopLiquidGlassLevel.LOW) {
-                    row(DesktopStrings["d_glass_performance", "Better performance for glass"], "glass", "performance", "refraction", "frosted", divided = false) {
-                        DesktopSettingsSubRow(
-                            title = DesktopStrings["d_glass_performance", "Better performance for glass"],
-                            subtitle = DesktopStrings[
-                                "d_glass_performance_hint",
-                                "When on, switches from curved lens refraction to lighter frosted blur to lower GPU load; when off, full Skia refraction is active.",
-                            ],
-                            checked = glassPerformance,
-                            onCheckedChange = DesktopAppearanceSettings::setGlassPerformance,
-                        )
-                    }
-                }
-                row(DesktopStrings["d_glass_click_animations", "Liquid Glass click animations"], "glass", "click", "press", "ripple", "search", "sidebar", "selector", "animation", divided = false) {
-                    Column(Modifier.fillMaxWidth()) {
-                        DesktopSettingsSubRow(
-                            title = DesktopStrings["d_glass_click_animations", "Liquid Glass click animations"],
-                            subtitle = DesktopStrings[
-                                "d_glass_click_animations_hint",
-                                "Adds subtle press bounce and catchlight ripples when clicking Search, sidebar buttons, and tab selectors. Disabled automatically when Liquid Glass or Reduce animation is active.",
-                            ],
-                            checked = glassClickAnimations,
-                            onCheckedChange = DesktopAppearanceSettings::setGlassClickAnimations,
-                        )
-                        if (glassClickAnimations && reduceAnim && !reduceBlur) {
-                            DesktopSettingsEffectNote(
-                                text = DesktopStrings[
-                                    "d_glass_click_animations_blocked_by_anim",
-                                    "Paused while Reduce animation is on. Turn off Reduce animation to play interactive glass click animations.",
-                                ],
-                                isWarning = true,
-                                actionLabel = DesktopStrings["d_turn_off", "Turn off"],
-                                onAction = { DesktopAppearanceSettings.setReduceAnimation(false) },
-                            )
-                        }
-                    }
-                }
-                row(
-                    DesktopStrings["d_liquid_glass_advanced", "Advanced settings"],
-                    "advanced",
-                    "rainbow",
-                    "distortion",
-                    "chromatic",
-                    "dispersion",
-                    "outline",
-                    "reflection",
-                    "specular",
-                    "fresnel",
-                    "scale",
-                    divided = false,
-                ) {
-                    val expanded = glassAdvancedOpen || searching
-                    val isDefaultAdvanced =
-                        rainbowScale == DesktopAppearanceSettings.DEFAULT_LIQUID_GLASS_RAINBOW_SCALE &&
-                            outlineReflectionScale == DesktopAppearanceSettings.DEFAULT_LIQUID_GLASS_OUTLINE_REFLECTION_SCALE
-                    Column(Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .desktopRowClickable { glassAdvancedOpen = !glassAdvancedOpen }
-                                .padding(
-                                    start = DesktopDividerInset,
-                                    end = DesktopRowPaddingH,
-                                    top = 8.dp,
-                                    bottom = 12.dp,
-                                ),
-                            verticalAlignment = Alignment.CenterVertically,
+                            value = glassLevelLabel,
+                            expanded = glassCustomizeOpen || searching,
+                            onToggleExpand = { glassCustomizeOpen = !glassCustomizeOpen },
                         ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = DesktopStrings["d_liquid_glass_advanced", "Advanced settings"],
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = DesktopInk,
-                                )
-                                Text(
-                                    text = DesktopStrings.format(
-                                        "d_liquid_glass_advanced_summary",
-                                        rainbowScale,
-                                        outlineReflectionScale,
-                                        fallback = "Rainbow distortion %1\$d/10 · Outline reflection %2\$d/10",
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = DesktopSecondary,
+                            Text(
+                                text = DesktopStrings["d_liquid_glass_level", "Liquid Glass level"],
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = DesktopInk,
+                            )
+                            PillSegmentedControl(
+                                options = levelLabels,
+                                selectedIndex = DesktopLiquidGlassLevel.entries.indexOf(glassLevel).coerceAtLeast(0),
+                                onSelect = { index ->
+                                    DesktopAppearanceSettings.setLiquidGlassLevel(DesktopLiquidGlassLevel.entries[index])
+                                },
+                            )
+                            if (glassLevel != DesktopLiquidGlassLevel.LOW) {
+                                HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                                DesktopSettingsSubRow(
+                                    title = DesktopStrings["d_glass_performance", "Better performance for glass"],
+                                    subtitle = DesktopStrings[
+                                        "d_glass_performance_hint",
+                                        "When on, switches from curved lens refraction to lighter frosted blur to lower GPU load; when off, full Skia refraction is active.",
+                                    ],
+                                    checked = glassPerformance,
+                                    onCheckedChange = DesktopAppearanceSettings::setGlassPerformance,
+                                    insetStart = 0.dp,
+                                    endPadding = 0.dp,
                                 )
                             }
-                            Spacer(Modifier.width(12.dp))
-                            Icon(
-                                imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = null,
-                                tint = DesktopSecondary,
-                                modifier = Modifier.size(20.dp),
+                            HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                            DesktopSettingsSubRow(
+                                title = DesktopStrings["d_glass_click_animations", "Liquid Glass click animations"],
+                                subtitle = DesktopStrings[
+                                    "d_glass_click_animations_hint",
+                                    "Adds subtle press bounce and catchlight ripples when clicking Search, sidebar buttons, and tab selectors. Disabled automatically when Liquid Glass or Reduce animation is active.",
+                                ],
+                                checked = glassClickAnimations,
+                                onCheckedChange = DesktopAppearanceSettings::setGlassClickAnimations,
+                                insetStart = 0.dp,
+                                endPadding = 0.dp,
                             )
-                        }
-                        AnimatedVisibility(
-                            visible = expanded,
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut(),
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(
-                                        start = DesktopDividerInset,
-                                        end = DesktopRowPaddingH,
-                                        bottom = 12.dp,
-                                    )
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(DesktopInk.copy(alpha = if (DesktopIsDark) 0.045f else 0.04f))
-                                    .border(0.5.dp, DesktopCardEdge, RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            if (glassClickAnimations && reduceAnim && !reduceBlur) {
+                                DesktopSettingsEffectNote(
+                                    text = DesktopStrings[
+                                        "d_glass_click_animations_blocked_by_anim",
+                                        "Paused while Reduce animation is on. Turn off Reduce animation to play interactive glass click animations.",
+                                    ],
+                                    isWarning = true,
+                                    actionLabel = DesktopStrings["d_turn_off", "Turn off"],
+                                    onAction = { DesktopAppearanceSettings.setReduceAnimation(false) },
+                                    insetStart = 0.dp,
+                                    insetEnd = 0.dp,
+                                    bottomPad = 2.dp,
+                                )
+                            }
+                            HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                            val isDefaultAdvanced =
+                                rainbowScale == DesktopAppearanceSettings.DEFAULT_LIQUID_GLASS_RAINBOW_SCALE &&
+                                    outlineReflectionScale == DesktopAppearanceSettings.DEFAULT_LIQUID_GLASS_OUTLINE_REFLECTION_SCALE
+                            DesktopExpandableSubBranch(
+                                title = DesktopStrings["d_liquid_glass_advanced", "Advanced settings"],
+                                subtitle = DesktopStrings.format(
+                                    "d_liquid_glass_advanced_summary",
+                                    rainbowScale,
+                                    outlineReflectionScale,
+                                    fallback = "Rainbow distortion %1\$d/10 · Outline reflection %2\$d/10",
+                                ),
+                                expanded = glassAdvancedOpen || searching,
+                                onToggleExpand = { glassAdvancedOpen = !glassAdvancedOpen },
+                                insetStart = 0.dp,
                             ) {
                                 DesktopLiquidGlassScaleSlider(
                                     title = DesktopStrings["d_liquid_glass_rainbow", "Rainbow distortion"],
@@ -462,8 +411,13 @@ internal fun LazyListScope.desktopSettingsAppearanceSection(
                     }
                 }
             }
-            row(DesktopStrings["d_ambient_backdrop", "Ambient artwork glow"], "ambient", "backdrop", "glow", "artwork", "mesh", "flat", "dominant", "color") {
+            row(DesktopStrings["d_ambient_backdrop", "Ambient artwork glow"], "ambient", "backdrop", "glow", "artwork", "mesh", "flat", "dominant", "color", "intensity", "brightness") {
                 val ambientStyle by DesktopAppearanceSettings.ambientBackdropStyle.collectAsState()
+                val windowGlow by DesktopAppearanceSettings.ambientWindowGlowIntensity.collectAsState()
+                val meshLabel = DesktopStrings["d_ambient_style_mesh", "Cover mesh"]
+                val flatLabel = DesktopStrings["d_ambient_style_flat", "Flat color"]
+                val ambientStyleLabel = if (ambientStyle == DesktopAmbientBackdropStyle.FLAT_DOMINANT) flatLabel else meshLabel
+                val ambientBranchValue = "$ambientStyleLabel · ${(windowGlow * 100f).roundToInt()}%"
                 Column(Modifier.fillMaxWidth()) {
                     DesktopSettingsRow(
                         icon = Icons.Rounded.Computer,
@@ -478,55 +432,6 @@ internal fun LazyListScope.desktopSettingsAppearanceSection(
                         onClick = { DesktopAppearanceSettings.setAmbientBackdrop(!ambient) },
                     )
                     if (ambient) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            thickness = 0.5.dp,
-                            color = DesktopCardEdge,
-                        )
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = DesktopStrings["d_ambient_style_label", "Glow style"],
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = DesktopInk,
-                            )
-                            val styles = listOf(
-                                DesktopAmbientBackdropStyle.MESH,
-                                DesktopAmbientBackdropStyle.FLAT_DOMINANT,
-                            )
-                            PillSegmentedControl(
-                                options = listOf(
-                                    DesktopStrings["d_ambient_style_mesh", "Cover mesh"],
-                                    DesktopStrings["d_ambient_style_flat", "Flat color"],
-                                ),
-                                selectedIndex = styles.indexOf(ambientStyle).coerceAtLeast(0),
-                                onSelect = { idx -> DesktopAppearanceSettings.setAmbientBackdropStyle(styles[idx]) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(CircleShape)
-                                    .background(DesktopInk.copy(alpha = 0.06f)),
-                            )
-                            Text(
-                                text = if (ambientStyle == DesktopAmbientBackdropStyle.FLAT_DOMINANT) {
-                                    DesktopStrings[
-                                        "d_ambient_style_flat_hint",
-                                        "Uses one flat color extracted from the current cover's dominant tone.",
-                                    ]
-                                } else {
-                                    DesktopStrings[
-                                        "d_ambient_style_mesh_hint",
-                                        "Blends a soft multi-color mesh sampled directly from the cover artwork.",
-                                    ]
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = DesktopSecondary,
-                            )
-                        }
                         when {
                             disableBlend -> DesktopSettingsEffectNote(
                                 text = DesktopStrings[
@@ -556,6 +461,46 @@ internal fun LazyListScope.desktopSettingsAppearanceSection(
                                 onAction = { DesktopAppearanceSettings.setLiquidGlass(true) },
                             )
                         }
+                        DesktopExpandableSubBranch(
+                            title = DesktopStrings["d_ambient_style_label", "Glow style"],
+                            subtitle = if (ambientStyle == DesktopAmbientBackdropStyle.FLAT_DOMINANT) {
+                                DesktopStrings[
+                                    "d_ambient_style_flat_hint",
+                                    "Uses one flat color extracted from the current cover's dominant tone.",
+                                ]
+                            } else {
+                                DesktopStrings[
+                                    "d_ambient_style_mesh_hint",
+                                    "Blends a soft multi-color mesh sampled directly from the cover artwork.",
+                                ]
+                            },
+                            value = ambientBranchValue,
+                            expanded = ambientCustomizeOpen || searching,
+                            onToggleExpand = { ambientCustomizeOpen = !ambientCustomizeOpen },
+                        ) {
+                            val styles = listOf(
+                                DesktopAmbientBackdropStyle.MESH,
+                                DesktopAmbientBackdropStyle.FLAT_DOMINANT,
+                            )
+                            PillSegmentedControl(
+                                options = listOf(meshLabel, flatLabel),
+                                selectedIndex = styles.indexOf(ambientStyle).coerceAtLeast(0),
+                                onSelect = { idx -> DesktopAppearanceSettings.setAmbientBackdropStyle(styles[idx]) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(CircleShape)
+                                    .background(DesktopInk.copy(alpha = 0.06f)),
+                            )
+                            HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                            DesktopPercentScaleSlider(
+                                title = DesktopStrings["d_ambient_window_glow_intensity", "Menu glow intensity"],
+                                subtitle = DesktopStrings["d_ambient_window_glow_intensity_hint", "Controls how strongly album artwork glow appears behind Home, Library, and other pages"],
+                                value = windowGlow,
+                                min = DesktopAppearanceSettings.MIN_GLOW_INTENSITY,
+                                max = DesktopAppearanceSettings.MAX_GLOW_INTENSITY,
+                                onValueChange = DesktopAppearanceSettings::setAmbientWindowGlowIntensity,
+                            )
+                        }
                     }
                 }
             }
@@ -577,39 +522,37 @@ internal fun LazyListScope.desktopSettingsAppearanceSection(
                 val backdropChoice by DesktopWindowBackdrop.selected.collectAsState()
                 val backdropActive by DesktopWindowBackdrop.active.collectAsState()
                 val appBg by DesktopWindowBackdrop.appBackground.collectAsState()
-                row(DesktopStrings["d_window_material", "Window material"], "mica", "acrylic") {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = DesktopRowPaddingH, vertical = 12.dp)) {
-                        Text(DesktopStrings["d_window_material", "Window material"], style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            when {
-                                backdropChoice != DesktopBackdrop.OFF && backdropActive == DesktopBackdrop.OFF ->
-                                    if (DesktopPlatform.isMac) "Native vibrancy could not be attached" else "Needs Windows 11 version 22H2 or later"
-                                backdropChoice == DesktopBackdrop.MICA ->
-                                    if (DesktopPlatform.isMac) "A subtle blur of your desktop wallpaper" else "A soft tint taken from your wallpaper"
-                                backdropChoice == DesktopBackdrop.ACRYLIC -> "A frosted blur of whatever is behind the window"
-                                else -> DesktopStrings["d_window_material_subtitle", "Sets the material for the sidebar and top bar"]
-                            },
-                            color = DesktopSecondary,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Spacer(Modifier.height(10.dp))
+                row(DesktopStrings["d_window_material", "Window material"], "mica", "acrylic", "app background") {
+                    DesktopExpandableSettingsBranch(
+                        icon = Icons.Rounded.Computer,
+                        title = DesktopStrings["d_window_material", "Window material"],
+                        subtitle = when {
+                            backdropChoice != DesktopBackdrop.OFF && backdropActive == DesktopBackdrop.OFF ->
+                                if (DesktopPlatform.isMac) "Native vibrancy could not be attached" else "Needs Windows 11 version 22H2 or later"
+                            backdropChoice == DesktopBackdrop.MICA ->
+                                if (DesktopPlatform.isMac) "A subtle blur of your desktop wallpaper" else "A soft tint taken from your wallpaper"
+                            backdropChoice == DesktopBackdrop.ACRYLIC -> "A frosted blur of whatever is behind the window"
+                            else -> DesktopStrings["d_window_material_subtitle", "Sets the material for the sidebar and top bar"]
+                        },
+                        value = backdropChoice.label,
+                        expanded = windowMaterialOpen || searching,
+                        onToggleExpand = { windowMaterialOpen = !windowMaterialOpen },
+                    ) {
                         PillSegmentedControl(
                             options = DesktopBackdrop.entries.map { it.label },
                             selectedIndex = DesktopBackdrop.entries.indexOf(backdropChoice).coerceAtLeast(0),
                             onSelect = { DesktopWindowBackdrop.set(DesktopBackdrop.entries[it]) },
                         )
+                        HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                        DesktopSettingsSubRow(
+                            title = DesktopStrings["d_app_background", "App background"],
+                            subtitle = DesktopStrings["d_app_background_subtitle", "Use the window material instead of a solid gray background"],
+                            checked = appBg,
+                            onCheckedChange = DesktopWindowBackdrop::setAppBackground,
+                            insetStart = 0.dp,
+                            endPadding = 0.dp,
+                        )
                     }
-                }
-                row(DesktopStrings["d_app_background", "App background"]) {
-                    DesktopSettingsRow(
-                        icon = Icons.Rounded.Computer,
-                        title = DesktopStrings["d_app_background", "App background"],
-                        subtitle = DesktopStrings["d_app_background_subtitle", "Use the window material instead of a solid gray background"],
-                        trailing = {
-                            Switch(checked = appBg, onCheckedChange = DesktopWindowBackdrop::setAppBackground, colors = desktopSwitchColors())
-                        },
-                        onClick = { DesktopWindowBackdrop.setAppBackground(!appBg) },
-                    )
                 }
             }
             row(DesktopStrings["hide_volume_bar", "Hide volume bar"], "volume", "slider") {
@@ -623,12 +566,116 @@ internal fun LazyListScope.desktopSettingsAppearanceSection(
                     onClick = { DesktopAppearanceSettings.setHideVolumeBar(!hideVolume) },
                 )
             }
+            val mainPlayerStyle by DesktopAppearanceSettings.mainPlayerStyle.collectAsState()
+            val mainPlayerGlow by DesktopAppearanceSettings.mainPlayerGlowIntensity.collectAsState()
+            val discScale by DesktopAppearanceSettings.turntableDiscScale.collectAsState()
+            val artistScale by DesktopAppearanceSettings.turntableArtistScale.collectAsState()
+            val deckScale by DesktopAppearanceSettings.turntableDeckScale.collectAsState()
+            val mainStyleValue = when (mainPlayerStyle) {
+                DesktopMainPlayerStyle.DEFAULT -> DesktopStrings["d_main_player_style_default", "Default"]
+                DesktopMainPlayerStyle.TURNTABLE -> DesktopStrings["d_main_player_style_turntable", "Turntable"]
+            }
+            row(
+                DesktopStrings["d_main_player_style", "Main Player style"],
+                "main player", "now playing", "turntable", "style",
+                "size", "artist", "font", "scale", "queue",
+                "glow", "intensity", "brightness",
+            ) {
+                DesktopExpandableSettingsBranch(
+                    icon = Icons.Rounded.Album,
+                    title = DesktopStrings["d_main_player_style", "Main Player style"],
+                    subtitle = DesktopStrings["d_main_player_style_subtitle", "Choose the layout of the full-screen Now Playing view"],
+                    value = "$mainStyleValue · ${(mainPlayerGlow * 100f).roundToInt()}%",
+                    expanded = mainStyleOpen || searching,
+                    onToggleExpand = { mainStyleOpen = !mainStyleOpen },
+                ) {
+                    MainPlayerStyleCards(
+                        selected = mainPlayerStyle,
+                        onSelect = DesktopAppearanceSettings::setMainPlayerStyle,
+                    )
+                    HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                    DesktopPercentScaleSlider(
+                        title = DesktopStrings["d_main_player_glow_intensity", "Main Player glow intensity"],
+                        subtitle = DesktopStrings["d_main_player_glow_intensity_hint", "Controls how strongly album artwork glow appears inside the full-screen Now Playing backdrop"],
+                        value = mainPlayerGlow,
+                        min = DesktopAppearanceSettings.MIN_GLOW_INTENSITY,
+                        max = DesktopAppearanceSettings.MAX_GLOW_INTENSITY,
+                        onValueChange = DesktopAppearanceSettings::setMainPlayerGlowIntensity,
+                    )
+                    if (mainPlayerStyle == DesktopMainPlayerStyle.TURNTABLE || searching) {
+                        val isDefaultScales =
+                            kotlin.math.abs(discScale - DesktopAppearanceSettings.DEFAULT_TURNTABLE_DISC_SCALE) < 0.01f &&
+                                kotlin.math.abs(artistScale - DesktopAppearanceSettings.DEFAULT_TURNTABLE_ARTIST_SCALE) < 0.01f &&
+                                kotlin.math.abs(deckScale - DesktopAppearanceSettings.DEFAULT_TURNTABLE_DECK_SCALE) < 0.01f
+                        val scaleSummary = "${(discScale * 100f).roundToInt()}% · ${(artistScale * 100f).roundToInt()}% · ${(deckScale * 100f).roundToInt()}%"
+                        HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                        DesktopExpandableSubBranch(
+                            title = DesktopStrings["d_turntable_layout_sizes", "Turntable layout sizes"],
+                            value = scaleSummary,
+                            expanded = turntableSizesOpen || searching,
+                            onToggleExpand = { turntableSizesOpen = !turntableSizesOpen },
+                            insetStart = 0.dp,
+                        ) {
+                            DesktopPercentScaleSlider(
+                                title = DesktopStrings["d_turntable_disc_size", "Turntable size"],
+                                subtitle = DesktopStrings["d_turntable_disc_size_hint", "Scales the vinyl platter, progress arc, and tonearm"],
+                                value = discScale,
+                                min = DesktopAppearanceSettings.MIN_TURNTABLE_DISC_SCALE,
+                                max = DesktopAppearanceSettings.MAX_TURNTABLE_DISC_SCALE,
+                                onValueChange = DesktopAppearanceSettings::setTurntableDiscScale,
+                            )
+                            HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                            DesktopPercentScaleSlider(
+                                title = DesktopStrings["d_turntable_artist_size", "Artist title size"],
+                                subtitle = DesktopStrings["d_turntable_artist_size_hint", "Scales the hero artist headline in the Turntable deck"],
+                                value = artistScale,
+                                min = DesktopAppearanceSettings.MIN_TURNTABLE_ARTIST_SCALE,
+                                max = DesktopAppearanceSettings.MAX_TURNTABLE_ARTIST_SCALE,
+                                onValueChange = DesktopAppearanceSettings::setTurntableArtistScale,
+                            )
+                            HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                            DesktopPercentScaleSlider(
+                                title = DesktopStrings["d_turntable_deck_size", "Deck & queue scale"],
+                                subtitle = DesktopStrings["d_turntable_deck_size_hint", "Scales track metadata, tabs, and queue rows"],
+                                value = deckScale,
+                                min = DesktopAppearanceSettings.MIN_TURNTABLE_DECK_SCALE,
+                                max = DesktopAppearanceSettings.MAX_TURNTABLE_DECK_SCALE,
+                                onValueChange = DesktopAppearanceSettings::setTurntableDeckScale,
+                            )
+                            if (!isDefaultScales) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                ) {
+                                    DesktopGlassPillButton(
+                                        text = DesktopStrings["reset_to_default", "Reset to default"],
+                                        onClick = DesktopAppearanceSettings::resetTurntableLayoutScales,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             val miniPlayerStyle by DesktopAppearanceSettings.miniPlayerStyle.collectAsState()
+            val miniStyleValue = when (miniPlayerStyle) {
+                DesktopMiniPlayerStyle.DEFAULT -> DesktopStrings["d_mini_player_style_default", "Default"]
+                DesktopMiniPlayerStyle.STYLE_1 -> DesktopStrings["d_mini_player_style_1", "Style 1"]
+            }
             row(DesktopStrings["d_mini_player_style", "Mini Player style"], "mini player", "compact", "style") {
-                MiniPlayerStyleSelector(
-                    selected = miniPlayerStyle,
-                    onSelect = DesktopAppearanceSettings::setMiniPlayerStyle,
-                )
+                DesktopExpandableSettingsBranch(
+                    icon = Icons.Rounded.Tune,
+                    title = DesktopStrings["d_mini_player_style", "Mini Player style"],
+                    subtitle = DesktopStrings["d_mini_player_style_subtitle", "Choose the layout of the floating Mini Player window"],
+                    value = miniStyleValue,
+                    expanded = miniStyleOpen || searching,
+                    onToggleExpand = { miniStyleOpen = !miniStyleOpen },
+                ) {
+                    MiniPlayerStyleCards(
+                        selected = miniPlayerStyle,
+                        onSelect = DesktopAppearanceSettings::setMiniPlayerStyle,
+                    )
+                }
             }
         }
     }
@@ -712,6 +759,7 @@ internal fun LazyListScope.desktopSettingsPerformanceSection(
         val jvmProfile by DesktopJvmProfile.profile.collectAsState()
         val restartRequired by DesktopJvmProfile.restartRequired.collectAsState()
         var telemetryTick by remember { mutableStateOf(0) }
+        var hpRefreshOpen by remember { mutableStateOf(false) }
         val telemetry = remember(telemetryTick) { DesktopJvmProfile.runtimeTelemetry() }
         DesktopSearchableGroup(
             search = search,
@@ -766,10 +814,13 @@ internal fun LazyListScope.desktopSettingsPerformanceSection(
             }
             if (highPerformanceMode) {
                 val refreshTitle = DesktopStrings["refresh_rate", "Refresh rate"]
-                row(refreshTitle, "hz", "fps", "frame rate") {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = DesktopRowPaddingH, vertical = 12.dp)) {
-                        Text(refreshTitle, style = MaterialTheme.typography.bodyLarge)
-                        Spacer(Modifier.height(10.dp))
+                row(refreshTitle, "hz", "fps", "frame rate", divided = false) {
+                    DesktopExpandableSubBranch(
+                        title = refreshTitle,
+                        value = "$selectedRefreshRate Hz",
+                        expanded = hpRefreshOpen || search.isSearching,
+                        onToggleExpand = { hpRefreshOpen = !hpRefreshOpen },
+                    ) {
                         PillSegmentedControl(
                             options = supportedRefreshRates.map { "$it Hz" },
                             selectedIndex = supportedRefreshRates.indexOf(selectedRefreshRate).coerceAtLeast(0),
@@ -831,6 +882,7 @@ internal fun LazyListScope.desktopSettingsLyricsSection(
     state: DesktopSettingsUiState,
 ) {
     item(key = "cat_lyrics") {
+        var syncedOptionsOpen by remember { mutableStateOf(false) }
         DesktopSearchableGroup(
             search = search,
             header = DesktopStrings["open_lyrics", "Lyrics"],
@@ -847,38 +899,48 @@ internal fun LazyListScope.desktopSettingsLyricsSection(
                 )
             }
             if (state.syncedLyrics) {
-                row(DesktopStrings["d_blur_unfocused_lyrics", "Blur unfocused lyrics"]) {
-                    DesktopSettingsSubRow(
-                        title = DesktopStrings["d_blur_unfocused_lyrics", "Blur unfocused lyrics"],
-                        subtitle = DesktopStrings["d_keeps_the_spotlight_on_the_current_line", "Keeps the spotlight on the current line"],
-                        checked = state.lyricsBlur,
-                        onCheckedChange = state.onLyricsBlurChange,
-                    )
-                }
                 val hideLyricsPreview by DesktopAppearanceSettings.hideLyricsPreview.collectAsState()
                 val autoHideVideoLyrics by DesktopAppearanceSettings.autoHideLyricsInVideo.collectAsState()
                 row(
+                    DesktopStrings["d_synced_lyrics_options", "Synced lyrics options"],
+                    DesktopStrings["d_blur_unfocused_lyrics", "Blur unfocused lyrics"],
                     DesktopStrings["d_hide_player_lyrics", "Hide lyrics preview in player"],
-                    DesktopStrings["d_hide_player_lyrics_subtitle", "Hides the synced lyric line above the scrubber in the main player"],
-                ) {
-                    DesktopSettingsSubRow(
-                        title = DesktopStrings["d_hide_player_lyrics", "Hide lyrics preview in player"],
-                        subtitle = DesktopStrings["d_hide_player_lyrics_subtitle", "Hides the synced lyric line above the scrubber in the main player"],
-                        checked = hideLyricsPreview,
-                        onCheckedChange = DesktopAppearanceSettings::setHideLyricsPreview,
-                    )
-                }
-                row(
                     DesktopStrings["d_auto_hide_video_lyrics", "Auto-hide lyrics in video mode"],
-                    DesktopStrings["d_auto_hide_video_lyrics_subtitle", "Hides the lyric strip above the scrubber while watching a music video; you can still re-enable it from the menu"],
+                    "blur", "preview", "video",
                     divided = false,
                 ) {
-                    DesktopSettingsSubRow(
-                        title = DesktopStrings["d_auto_hide_video_lyrics", "Auto-hide lyrics in video mode"],
-                        subtitle = DesktopStrings["d_auto_hide_video_lyrics_subtitle", "Hides the lyric strip above the scrubber while watching a music video; you can still re-enable it from the menu"],
-                        checked = autoHideVideoLyrics,
-                        onCheckedChange = DesktopAppearanceSettings::setAutoHideLyricsInVideo,
-                    )
+                    DesktopExpandableSubBranch(
+                        title = DesktopStrings["d_synced_lyrics_options", "Synced lyrics options"],
+                        expanded = syncedOptionsOpen || search.isSearching,
+                        onToggleExpand = { syncedOptionsOpen = !syncedOptionsOpen },
+                    ) {
+                        DesktopSettingsSubRow(
+                            title = DesktopStrings["d_blur_unfocused_lyrics", "Blur unfocused lyrics"],
+                            subtitle = DesktopStrings["d_keeps_the_spotlight_on_the_current_line", "Keeps the spotlight on the current line"],
+                            checked = state.lyricsBlur,
+                            onCheckedChange = state.onLyricsBlurChange,
+                            insetStart = 0.dp,
+                            endPadding = 0.dp,
+                        )
+                        HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                        DesktopSettingsSubRow(
+                            title = DesktopStrings["d_hide_player_lyrics", "Hide lyrics preview in player"],
+                            subtitle = DesktopStrings["d_hide_player_lyrics_subtitle", "Hides the synced lyric line above the scrubber in the main player"],
+                            checked = hideLyricsPreview,
+                            onCheckedChange = DesktopAppearanceSettings::setHideLyricsPreview,
+                            insetStart = 0.dp,
+                            endPadding = 0.dp,
+                        )
+                        HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                        DesktopSettingsSubRow(
+                            title = DesktopStrings["d_auto_hide_video_lyrics", "Auto-hide lyrics in video mode"],
+                            subtitle = DesktopStrings["d_auto_hide_video_lyrics_subtitle", "Hides the lyric strip above the scrubber while watching a music video; you can still re-enable it from the menu"],
+                            checked = autoHideVideoLyrics,
+                            onCheckedChange = DesktopAppearanceSettings::setAutoHideLyricsInVideo,
+                            insetStart = 0.dp,
+                            endPadding = 0.dp,
+                        )
+                    }
                 }
                 row(DesktopStrings["lyrics_sources", "Lyrics sources"]) {
                     DesktopSettingsRow(
@@ -1201,60 +1263,90 @@ internal fun LazyListScope.desktopSettingsLanguageSection(
 }
 
 @Composable
-private fun MiniPlayerStyleSelector(
-    selected: DesktopMiniPlayerStyle,
-    onSelect: (DesktopMiniPlayerStyle) -> Unit,
+private fun MainPlayerStyleCards(
+    selected: DesktopMainPlayerStyle,
+    onSelect: (DesktopMainPlayerStyle) -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = DesktopRowPaddingH, vertical = 12.dp),
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            text = DesktopStrings["d_mini_player_style", "Mini Player style"],
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        Text(
-            text = DesktopStrings["d_mini_player_style_subtitle", "Choose the layout of the floating Mini Player window"],
-            color = DesktopSecondary,
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            DesktopMiniPlayerStyle.entries.forEach { option ->
-                val isSelected = option == selected
-                val title = when (option) {
-                    DesktopMiniPlayerStyle.DEFAULT -> DesktopStrings["d_mini_player_style_default", "Default"]
-                    DesktopMiniPlayerStyle.STYLE_1 -> DesktopStrings["d_mini_player_style_1", "Style 1"]
+        DesktopMainPlayerStyle.entries.forEach { option ->
+            val isSelected = option == selected
+            val title = when (option) {
+                DesktopMainPlayerStyle.DEFAULT -> DesktopStrings["d_main_player_style_default", "Default"]
+                DesktopMainPlayerStyle.TURNTABLE -> DesktopStrings["d_main_player_style_turntable", "Turntable"]
+            }
+            val description = when (option) {
+                DesktopMainPlayerStyle.DEFAULT -> DesktopStrings["d_main_player_style_default_desc", "Apple Music layout"]
+                DesktopMainPlayerStyle.TURNTABLE -> DesktopStrings["d_main_player_style_turntable_desc", "Vinyl platter & queue deck"]
+            }
+            StyleSelectorPreviewCard(
+                title = title,
+                description = description,
+                selected = isSelected,
+                onClick = { onSelect(option) },
+                modifier = Modifier.weight(1f),
+            ) { primary, subtle ->
+                when (option) {
+                    DesktopMainPlayerStyle.DEFAULT -> drawMainPlayerDefaultWireframe(primary, subtle)
+                    DesktopMainPlayerStyle.TURNTABLE -> drawMainPlayerTurntableWireframe(primary, subtle)
                 }
-                val description = when (option) {
-                    DesktopMiniPlayerStyle.DEFAULT -> DesktopStrings["d_mini_player_style_default_desc", "Classic compact card"]
-                    DesktopMiniPlayerStyle.STYLE_1 -> DesktopStrings["d_mini_player_style_1_desc", "Capsule & quick drawer"]
-                }
-                MiniPlayerStylePreviewCard(
-                    style = option,
-                    title = title,
-                    description = description,
-                    selected = isSelected,
-                    onClick = { onSelect(option) },
-                    modifier = Modifier.weight(1f),
-                )
             }
         }
     }
 }
 
 @Composable
-private fun MiniPlayerStylePreviewCard(
-    style: DesktopMiniPlayerStyle,
+private fun MiniPlayerStyleCards(
+    selected: DesktopMiniPlayerStyle,
+    onSelect: (DesktopMiniPlayerStyle) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        DesktopMiniPlayerStyle.entries.forEach { option ->
+            val isSelected = option == selected
+            val title = when (option) {
+                DesktopMiniPlayerStyle.DEFAULT -> DesktopStrings["d_mini_player_style_default", "Default"]
+                DesktopMiniPlayerStyle.STYLE_1 -> DesktopStrings["d_mini_player_style_1", "Style 1"]
+            }
+            val description = when (option) {
+                DesktopMiniPlayerStyle.DEFAULT -> DesktopStrings["d_mini_player_style_default_desc", "Classic compact card"]
+                DesktopMiniPlayerStyle.STYLE_1 -> DesktopStrings["d_mini_player_style_1_desc", "Capsule & quick drawer"]
+            }
+            StyleSelectorPreviewCard(
+                title = title,
+                description = description,
+                selected = isSelected,
+                onClick = { onSelect(option) },
+                modifier = Modifier.weight(1f),
+            ) { primary, subtle ->
+                when (option) {
+                    DesktopMiniPlayerStyle.DEFAULT -> drawDefaultStyleWireframe(
+                        primary = primary,
+                        subtle = subtle,
+                    )
+
+                    DesktopMiniPlayerStyle.STYLE_1 -> drawCapsuleStyleWireframe(
+                        primary = primary,
+                        subtle = subtle,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StyleSelectorPreviewCard(
     title: String,
     description: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    drawWireframe: androidx.compose.ui.graphics.drawscope.DrawScope.(primary: Color, subtle: Color) -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
     val inkColor = MaterialTheme.colorScheme.onSurface
@@ -1283,17 +1375,7 @@ private fun MiniPlayerStylePreviewCard(
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                when (style) {
-                    DesktopMiniPlayerStyle.DEFAULT -> drawDefaultStyleWireframe(
-                        primary = lineColor,
-                        subtle = subtleColor,
-                    )
-
-                    DesktopMiniPlayerStyle.STYLE_1 -> drawCapsuleStyleWireframe(
-                        primary = lineColor,
-                        subtle = subtleColor,
-                    )
-                }
+                drawWireframe(lineColor, subtleColor)
             }
         }
 
@@ -1515,4 +1597,98 @@ private fun DrawScope.drawCapsuleStyleWireframe(primary: Color, subtle: Color) {
     drawCircle(color = primary, radius = 4.2.dp.toPx(), center = Offset(ctrlCenterX, ctrlY), style = thinStroke)
     drawCircle(color = subtle, radius = 1.5.dp.toPx(), center = Offset(ctrlCenterX - 9.dp.toPx(), ctrlY))
     drawCircle(color = subtle, radius = 1.5.dp.toPx(), center = Offset(ctrlCenterX + 9.dp.toPx(), ctrlY))
+}
+
+private fun DrawScope.drawMainPlayerDefaultWireframe(primary: Color, subtle: Color) {
+    val frameW = minOf(size.width, size.height * 2.1f)
+    val frameH = size.height
+    val left = (size.width - frameW) / 2f
+    val stroke = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
+    val thinStroke = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
+
+    drawRoundRect(
+        color = primary,
+        topLeft = Offset(left, 0f),
+        size = Size(frameW, frameH),
+        cornerRadius = CornerRadius(6.dp.toPx()),
+        style = stroke,
+    )
+    // Left centered album sleeve
+    val artSize = frameH * 0.54f
+    val artLeft = left + frameW * 0.14f
+    val artTop = (frameH - artSize) / 2f
+    drawRoundRect(
+        color = primary,
+        topLeft = Offset(artLeft, artTop),
+        size = Size(artSize, artSize),
+        cornerRadius = CornerRadius(4.dp.toPx()),
+        style = thinStroke,
+    )
+    // Right controls / lyrics stack
+    val rx = artLeft + artSize + frameW * 0.10f
+    val rw = left + frameW * 0.88f - rx
+    drawLine(primary, Offset(rx, frameH * 0.28f), Offset(rx + rw * 0.72f, frameH * 0.28f), 2.dp.toPx(), StrokeCap.Round)
+    drawLine(subtle, Offset(rx, frameH * 0.44f), Offset(rx + rw * 0.52f, frameH * 0.44f), 1.4.dp.toPx(), StrokeCap.Round)
+    drawLine(primary, Offset(rx, frameH * 0.62f), Offset(rx + rw, frameH * 0.62f), 1.3.dp.toPx(), StrokeCap.Round)
+    val cx = rx + rw * 0.5f
+    drawCircle(primary, 3.6.dp.toPx(), Offset(cx, frameH * 0.80f), style = thinStroke)
+    drawCircle(subtle, 1.4.dp.toPx(), Offset(cx - 8.dp.toPx(), frameH * 0.80f))
+    drawCircle(subtle, 1.4.dp.toPx(), Offset(cx + 8.dp.toPx(), frameH * 0.80f))
+}
+
+private fun DrawScope.drawMainPlayerTurntableWireframe(primary: Color, subtle: Color) {
+    val frameW = minOf(size.width, size.height * 2.1f)
+    val frameH = size.height
+    val left = (size.width - frameW) / 2f
+    val stroke = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
+    val thinStroke = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
+
+    drawRoundRect(
+        color = primary,
+        topLeft = Offset(left, 0f),
+        size = Size(frameW, frameH),
+        cornerRadius = CornerRadius(6.dp.toPx()),
+        style = stroke,
+    )
+
+    val barY = frameH * 0.78f
+    drawLine(subtle, Offset(left + 2.dp.toPx(), barY), Offset(left + frameW - 2.dp.toPx(), barY), 0.9.dp.toPx())
+
+    // Left cropped spinning disc & label inside stage
+    val discCenter = Offset(left + frameW * 0.16f, barY * 0.52f)
+    val discR = barY * 0.42f
+    drawArc(
+        color = primary,
+        startAngle = -85f,
+        sweepAngle = 170f,
+        useCenter = false,
+        topLeft = Offset(discCenter.x - discR, discCenter.y - discR),
+        size = Size(discR * 2f, discR * 2f),
+        style = thinStroke,
+    )
+    drawArc(
+        color = subtle,
+        startAngle = -55f,
+        sweepAngle = 110f,
+        useCenter = false,
+        topLeft = Offset(discCenter.x - discR * 1.24f, discCenter.y - discR * 1.24f),
+        size = Size(discR * 2.48f, discR * 2.48f),
+        style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round),
+    )
+    drawCircle(color = primary, radius = discR * 0.36f, center = discCenter, style = thinStroke)
+
+    // Right artist headline + queue lines
+    val rx = left + frameW * 0.44f
+    val rw = left + frameW * 0.90f - rx
+    drawLine(primary, Offset(rx, frameH * 0.24f), Offset(rx + rw * 0.85f, frameH * 0.24f), 2.5.dp.toPx(), StrokeCap.Round)
+    drawLine(subtle, Offset(rx, frameH * 0.38f), Offset(rx + rw * 0.56f, frameH * 0.38f), 1.3.dp.toPx(), StrokeCap.Round)
+    drawLine(subtle, Offset(rx, frameH * 0.53f), Offset(rx + rw * 0.92f, frameH * 0.53f), 1.3.dp.toPx(), StrokeCap.Round)
+    drawLine(primary, Offset(rx, frameH * 0.65f), Offset(rx + rw * 0.92f, frameH * 0.65f), 1.6.dp.toPx(), StrokeCap.Round)
+
+    // Bottom bar transport dot centered
+    val cx = left + frameW * 0.50f
+    val cy = frameH * 0.89f
+    drawCircle(primary, 3.dp.toPx(), Offset(cx, cy), style = thinStroke)
+    drawCircle(subtle, 1.3.dp.toPx(), Offset(cx - 7.dp.toPx(), cy))
+    drawCircle(subtle, 1.3.dp.toPx(), Offset(cx + 7.dp.toPx(), cy))
 }

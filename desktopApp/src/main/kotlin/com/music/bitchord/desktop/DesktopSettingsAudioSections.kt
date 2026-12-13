@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Favorite
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -53,14 +55,14 @@ internal fun LazyListScope.desktopSettingsSourcesSection(
             footer = DesktopStrings["d_sources_footer", "Lossless add-ons are tried in order above JioSaavn and YouTube Music when quality allows."],
         ) {
             state.sourceConfigs.inSourceOrder().forEach { config ->
-                row(config.displayName, config.kind.detail, "source", "addon", "module") {
+                row(config.displayName, config.kind.detail, "source", "addon", "module", "opensubsonic", "subsonic", "navidrome") {
                     Box(Modifier.padding(horizontal = DesktopRowPaddingH)) {
                         DesktopSourceSettingsRow(
                             position = state.sourceConfigs.inSourceOrder().indexOf(config) + 1,
                             config = config,
                             status = state.sourceStatus[config.id],
                             skippedByQuality = config.enabled && !state.audioQuality.permits(config.kind),
-                            onEdit = if (config.kind.needsServer && !config.isBuiltInAddon) {
+                            onEdit = if (config.kind.needsServer) {
                                 { onEditSource(config) }
                             } else null,
                             onToggle = if (config.kind == DesktopSourceKind.YOUTUBE) {
@@ -88,6 +90,25 @@ internal fun LazyListScope.desktopSettingsSourcesSection(
                             DesktopSourceConfig(
                                 id = UUID.randomUUID().toString(),
                                 kind = DesktopSourceKind.ADDON,
+                            ),
+                        )
+                    },
+                )
+            }
+            val addSubsonicTitle = DesktopStrings["d_add_opensubsonic", "Add OpenSubsonic server"]
+            row(addSubsonicTitle, "opensubsonic", "subsonic", "navidrome", "gonic", "airsonic") {
+                DesktopSettingsRow(
+                    icon = Icons.Rounded.Dns,
+                    title = addSubsonicTitle,
+                    subtitle = DesktopStrings[
+                        "d_add_opensubsonic_subtitle",
+                        "Navidrome, Gonic, Airsonic — full search, artist/album browse, Home shelves, and lossless streaming",
+                    ],
+                    onClick = {
+                        onEditSource(
+                            DesktopSourceConfig(
+                                id = UUID.randomUUID().toString(),
+                                kind = DesktopSourceKind.OPENSUBSONIC,
                             ),
                         )
                     },
@@ -229,6 +250,7 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
     bitPerfectVolumeMode: DesktopBitPerfectVolumeMode,
 ) {
     item(key = "cat_playback_output") {
+        var dacOptionsOpen by remember { mutableStateOf(false) }
         val footer = if (bitPerfectReady) {
             DesktopStrings[
                 "bit_perfect_bypassed_footer",
@@ -255,32 +277,46 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
             }
             if (bitPerfectMode.isEnabled && bitPerfectSupported) {
                 val convTitle = DesktopStrings["convert_for_limited_dac", "Convert for lower-spec DACs"]
-                row(convTitle, "convert", "resample", "dac", "bitperfect") {
-                    DesktopSettingsSubRow(
-                        title = convTitle,
-                        subtitle = DesktopStrings[
-                            "convert_for_limited_dac_subtitle",
-                            "Converts tracks above your DAC's limit to its highest format. Tracks may take longer to start and won't be bit-perfect to the original.",
-                        ],
-                        checked = convertForLimitedDac,
-                        onCheckedChange = DesktopBitPerfect::setConvertForLimitedDac,
-                    )
-                }
                 val fixedVolTitle = DesktopStrings["bit_perfect_fixed_volume", "Fixed 100% volume (0 dB)"]
-                row(fixedVolTitle, "volume", "fixed", "100%", "0 db", "dac", "hardware", "bitperfect", divided = false) {
-                    DesktopSettingsSubRow(
-                        title = fixedVolTitle,
-                        subtitle = DesktopStrings[
-                            "bit_perfect_fixed_volume_subtitle",
-                            "Keeps app and DAC mixer volume locked at 100% (0 dB) for external DACs with a physical knob. Turn off to use the in-app slider for laptop or buttonless DACs.",
-                        ],
-                        checked = bitPerfectVolumeMode == DesktopBitPerfectVolumeMode.FIXED_FULL,
-                        onCheckedChange = { fixed ->
-                            DesktopBitPerfect.setVolumeMode(
-                                if (fixed) DesktopBitPerfectVolumeMode.FIXED_FULL else DesktopBitPerfectVolumeMode.HARDWARE_DAC,
-                            )
-                        },
-                    )
+                row(
+                    DesktopStrings["d_dac_options_title", "DAC & conversion options"],
+                    convTitle, fixedVolTitle,
+                    "convert", "resample", "dac", "volume", "fixed", "100%", "0 db", "hardware", "bitperfect",
+                    divided = false,
+                ) {
+                    DesktopExpandableSubBranch(
+                        title = DesktopStrings["d_dac_options_title", "DAC & conversion options"],
+                        expanded = dacOptionsOpen || search.isSearching,
+                        onToggleExpand = { dacOptionsOpen = !dacOptionsOpen },
+                    ) {
+                        DesktopSettingsSubRow(
+                            title = convTitle,
+                            subtitle = DesktopStrings[
+                                "convert_for_limited_dac_subtitle",
+                                "Converts tracks above your DAC's limit to its highest format. Tracks may take longer to start and won't be bit-perfect to the original.",
+                            ],
+                            checked = convertForLimitedDac,
+                            onCheckedChange = DesktopBitPerfect::setConvertForLimitedDac,
+                            insetStart = 0.dp,
+                            endPadding = 0.dp,
+                        )
+                        HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                        DesktopSettingsSubRow(
+                            title = fixedVolTitle,
+                            subtitle = DesktopStrings[
+                                "bit_perfect_fixed_volume_subtitle",
+                                "Keeps app and DAC mixer volume locked at 100% (0 dB) for external DACs with a physical knob. Turn off to use the in-app slider for laptop or buttonless DACs.",
+                            ],
+                            checked = bitPerfectVolumeMode == DesktopBitPerfectVolumeMode.FIXED_FULL,
+                            onCheckedChange = { fixed ->
+                                DesktopBitPerfect.setVolumeMode(
+                                    if (fixed) DesktopBitPerfectVolumeMode.FIXED_FULL else DesktopBitPerfectVolumeMode.HARDWARE_DAC,
+                                )
+                            },
+                            insetStart = 0.dp,
+                            endPadding = 0.dp,
+                        )
+                    }
                 }
             }
             val deviceTitle = DesktopStrings["pipeline_output_device", "Output device"]

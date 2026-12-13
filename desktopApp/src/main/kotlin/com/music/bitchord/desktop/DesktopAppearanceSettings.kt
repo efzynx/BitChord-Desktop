@@ -136,6 +136,21 @@ internal enum class DesktopMiniPlayerStyle {
 }
 
 /**
+ * Full-screen Main Player layout style:
+ * - [DEFAULT]: Apple Music-inspired layout with cover art, scrubber, and expandable panels.
+ * - [TURNTABLE]: Split desktop stage with left spinning vinyl turntable, tonearm, arc scrubber, and right queue/lyrics deck.
+ */
+internal enum class DesktopMainPlayerStyle {
+    DEFAULT,
+    TURNTABLE;
+
+    companion object {
+        fun stored(raw: String): DesktopMainPlayerStyle =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: DEFAULT
+    }
+}
+
+/**
  * The toggles read far from the Settings sheet that sets them.
  *
  * Mirrors Android's `AppSettings` for these few: a composable deep in the player or the lyrics
@@ -147,6 +162,23 @@ internal object DesktopAppearanceSettings {
     internal const val MAX_LIQUID_GLASS_SCALE = 10
     internal const val DEFAULT_LIQUID_GLASS_RAINBOW_SCALE = 6
     internal const val DEFAULT_LIQUID_GLASS_OUTLINE_REFLECTION_SCALE = 6
+
+    internal const val MIN_GLOW_INTENSITY = 0.0f
+    internal const val MAX_GLOW_INTENSITY = 1.0f
+    internal const val DEFAULT_AMBIENT_WINDOW_GLOW_INTENSITY = 0.70f
+    internal const val DEFAULT_MAIN_PLAYER_GLOW_INTENSITY = 1.0f
+
+    internal const val MIN_TURNTABLE_DISC_SCALE = 0.75f
+    internal const val MAX_TURNTABLE_DISC_SCALE = 1.30f
+    internal const val DEFAULT_TURNTABLE_DISC_SCALE = 1.0f
+
+    internal const val MIN_TURNTABLE_ARTIST_SCALE = 0.80f
+    internal const val MAX_TURNTABLE_ARTIST_SCALE = 1.60f
+    internal const val DEFAULT_TURNTABLE_ARTIST_SCALE = 1.25f
+
+    internal const val MIN_TURNTABLE_DECK_SCALE = 0.85f
+    internal const val MAX_TURNTABLE_DECK_SCALE = 1.25f
+    internal const val DEFAULT_TURNTABLE_DECK_SCALE = 1.0f
 
     private fun flag(key: String, default: Boolean) =
         MutableStateFlow(DesktopPersistence().boolean(key, default))
@@ -190,6 +222,12 @@ internal object DesktopAppearanceSettings {
             DesktopPersistence().string(KEY_AMBIENT_BACKDROP_STYLE, DesktopAmbientBackdropStyle.MESH.name),
         ),
     )
+    private val _ambientWindowGlowIntensity = MutableStateFlow(
+        storedScale(KEY_AMBIENT_WINDOW_GLOW_PCT, DEFAULT_AMBIENT_WINDOW_GLOW_INTENSITY, MIN_GLOW_INTENSITY, MAX_GLOW_INTENSITY),
+    )
+    private val _mainPlayerGlowIntensity = MutableStateFlow(
+        storedScale(KEY_MAIN_PLAYER_GLOW_PCT, DEFAULT_MAIN_PLAYER_GLOW_INTENSITY, MIN_GLOW_INTENSITY, MAX_GLOW_INTENSITY),
+    )
     private val _smoothTransitions = flag(KEY_SMOOTH_TRANSITIONS, true)
     private val _glassClickAnimations = flag(KEY_GLASS_CLICK_ANIMATIONS, true)
     private val _showWelcomeMessage = flag(KEY_SHOW_WELCOME_MESSAGE, true)
@@ -199,6 +237,26 @@ internal object DesktopAppearanceSettings {
             DesktopPersistence().string(KEY_MINI_PLAYER_STYLE, DesktopMiniPlayerStyle.STYLE_1.name),
         ),
     )
+    private val _mainPlayerStyle = MutableStateFlow(
+        DesktopMainPlayerStyle.stored(
+            DesktopPersistence().string(KEY_MAIN_PLAYER_STYLE, DesktopMainPlayerStyle.DEFAULT.name),
+        ),
+    )
+    private val _turntableDiscScale = MutableStateFlow(
+        storedScale(KEY_TURNTABLE_DISC_SCALE_PCT, DEFAULT_TURNTABLE_DISC_SCALE, MIN_TURNTABLE_DISC_SCALE, MAX_TURNTABLE_DISC_SCALE),
+    )
+    private val _turntableArtistScale = MutableStateFlow(
+        storedScale(KEY_TURNTABLE_ARTIST_SCALE_PCT, DEFAULT_TURNTABLE_ARTIST_SCALE, MIN_TURNTABLE_ARTIST_SCALE, MAX_TURNTABLE_ARTIST_SCALE),
+    )
+    private val _turntableDeckScale = MutableStateFlow(
+        storedScale(KEY_TURNTABLE_DECK_SCALE_PCT, DEFAULT_TURNTABLE_DECK_SCALE, MIN_TURNTABLE_DECK_SCALE, MAX_TURNTABLE_DECK_SCALE),
+    )
+
+    private fun storedScale(key: String, default: Float, min: Float, max: Float): Float {
+        val defaultPct = kotlin.math.round(default * 100f).toInt()
+        val pct = DesktopPersistence().int(key, defaultPct)
+        return (pct / 100f).coerceIn(min, max)
+    }
 
     /** App-wide appearance mode (`System`, `Light`, `Dark`). */
     val themeMode: StateFlow<DesktopThemeMode> = _themeMode
@@ -254,6 +312,12 @@ internal object DesktopAppearanceSettings {
     /** Active ambient glow rendering style (`MESH` or `FLAT_DOMINANT`). */
     val ambientBackdropStyle: StateFlow<DesktopAmbientBackdropStyle> = _ambientBackdropStyle
 
+    /** Intensity (0f..1f) of the ambient artwork glow behind regular desktop pages. */
+    val ambientWindowGlowIntensity: StateFlow<Float> = _ambientWindowGlowIntensity
+
+    /** Intensity (0f..1f) of the ambient artwork mesh backdrop inside the full-screen Main Player. */
+    val mainPlayerGlowIntensity: StateFlow<Float> = _mainPlayerGlowIntensity
+
     /** Smooth crossfade and directional slide transitions across desktop pages and segmented tabs. */
     val smoothTransitions: StateFlow<Boolean> = _smoothTransitions
 
@@ -268,6 +332,18 @@ internal object DesktopAppearanceSettings {
 
     /** Selected layout style for the floating Mini Compact Player window. */
     val miniPlayerStyle: StateFlow<DesktopMiniPlayerStyle> = _miniPlayerStyle
+
+    /** Selected layout style for the full-screen Main Player sheet. */
+    val mainPlayerStyle: StateFlow<DesktopMainPlayerStyle> = _mainPlayerStyle
+
+    /** Scale multiplier for the spinning vinyl disc & stage in Turntable mode. */
+    val turntableDiscScale: StateFlow<Float> = _turntableDiscScale
+
+    /** Scale multiplier for the hero artist headline in Turntable mode. */
+    val turntableArtistScale: StateFlow<Float> = _turntableArtistScale
+
+    /** Scale multiplier for metadata, tabs, and queue rows in Turntable mode. */
+    val turntableDeckScale: StateFlow<Float> = _turntableDeckScale
 
     init {
         if (_highPerformanceMode.value) {
@@ -387,6 +463,12 @@ internal object DesktopAppearanceSettings {
         _ambientBackdropStyle.value = style
     }
 
+    fun setAmbientWindowGlowIntensity(intensity: Float) =
+        writeScale(KEY_AMBIENT_WINDOW_GLOW_PCT, intensity, MIN_GLOW_INTENSITY, MAX_GLOW_INTENSITY, _ambientWindowGlowIntensity)
+
+    fun setMainPlayerGlowIntensity(intensity: Float) =
+        writeScale(KEY_MAIN_PLAYER_GLOW_PCT, intensity, MIN_GLOW_INTENSITY, MAX_GLOW_INTENSITY, _mainPlayerGlowIntensity)
+
     fun setSmoothTransitions(value: Boolean) = write(KEY_SMOOTH_TRANSITIONS, value, _smoothTransitions)
 
     fun setGlassClickAnimations(value: Boolean) = write(KEY_GLASS_CLICK_ANIMATIONS, value, _glassClickAnimations)
@@ -398,6 +480,39 @@ internal object DesktopAppearanceSettings {
     fun setMiniPlayerStyle(style: DesktopMiniPlayerStyle) {
         DesktopPersistence().saveString(KEY_MINI_PLAYER_STYLE, style.name)
         _miniPlayerStyle.value = style
+    }
+
+    fun setMainPlayerStyle(style: DesktopMainPlayerStyle) {
+        DesktopPersistence().saveString(KEY_MAIN_PLAYER_STYLE, style.name)
+        _mainPlayerStyle.value = style
+    }
+
+    fun setTurntableDiscScale(scale: Float) =
+        writeScale(KEY_TURNTABLE_DISC_SCALE_PCT, scale, MIN_TURNTABLE_DISC_SCALE, MAX_TURNTABLE_DISC_SCALE, _turntableDiscScale)
+
+    fun setTurntableArtistScale(scale: Float) =
+        writeScale(KEY_TURNTABLE_ARTIST_SCALE_PCT, scale, MIN_TURNTABLE_ARTIST_SCALE, MAX_TURNTABLE_ARTIST_SCALE, _turntableArtistScale)
+
+    fun setTurntableDeckScale(scale: Float) =
+        writeScale(KEY_TURNTABLE_DECK_SCALE_PCT, scale, MIN_TURNTABLE_DECK_SCALE, MAX_TURNTABLE_DECK_SCALE, _turntableDeckScale)
+
+    fun resetTurntableLayoutScales() {
+        setTurntableDiscScale(DEFAULT_TURNTABLE_DISC_SCALE)
+        setTurntableArtistScale(DEFAULT_TURNTABLE_ARTIST_SCALE)
+        setTurntableDeckScale(DEFAULT_TURNTABLE_DECK_SCALE)
+    }
+
+    private fun writeScale(
+        key: String,
+        value: Float,
+        min: Float,
+        max: Float,
+        into: MutableStateFlow<Float>,
+    ) {
+        val clamped = value.coerceIn(min, max)
+        val pct = kotlin.math.round(clamped * 100f).toInt()
+        DesktopPersistence().saveInt(key, pct)
+        into.value = pct / 100f
     }
 
     private fun write(key: String, value: Boolean, into: MutableStateFlow<Boolean>) {
@@ -422,9 +537,15 @@ internal object DesktopAppearanceSettings {
     internal const val KEY_SWIPE_BACK_GESTURE = "swipe_back_gesture"
     internal const val KEY_AMBIENT_BACKDROP = "ambient_backdrop"
     internal const val KEY_AMBIENT_BACKDROP_STYLE = "ambient_backdrop_style"
+    internal const val KEY_AMBIENT_WINDOW_GLOW_PCT = "ambient_window_glow_pct"
+    internal const val KEY_MAIN_PLAYER_GLOW_PCT = "main_player_glow_pct"
     internal const val KEY_SMOOTH_TRANSITIONS = "smooth_transitions"
     internal const val KEY_GLASS_CLICK_ANIMATIONS = "glass_click_animations"
     internal const val KEY_SHOW_WELCOME_MESSAGE = "show_welcome_message"
     internal const val KEY_AUTO_MUSIC_VIDEO = "auto_music_video"
     internal const val KEY_MINI_PLAYER_STYLE = "mini_player_style"
+    internal const val KEY_MAIN_PLAYER_STYLE = "main_player_style"
+    internal const val KEY_TURNTABLE_DISC_SCALE_PCT = "turntable_disc_scale_pct"
+    internal const val KEY_TURNTABLE_ARTIST_SCALE_PCT = "turntable_artist_scale_pct"
+    internal const val KEY_TURNTABLE_DECK_SCALE_PCT = "turntable_deck_scale_pct"
 }

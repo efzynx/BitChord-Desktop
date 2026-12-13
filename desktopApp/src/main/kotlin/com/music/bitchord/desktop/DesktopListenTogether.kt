@@ -135,7 +135,7 @@ internal object DesktopListenTogether {
     /** Where the party server lives, injected at build time like the other endpoints. */
     private val DEFAULT_SERVER: String by lazy {
         val configured = System.getProperty("bitchord.listentogether.server").orEmpty()
-        normalizeServerUrl(configured.ifBlank { "https://bitchord-desktop-party.efzyn.my.id" })
+        normalizeServerUrl(configured.ifBlank { "https://party.bitchord-desktop.my.id" })
             .getOrNull()
             .orEmpty()
     }

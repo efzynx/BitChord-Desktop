@@ -198,7 +198,11 @@ internal object DesktopDiscordRpc {
      * wall-clock time left is not the media time left, and a presence that
      * ignored that would finish its countdown mid-song.
      */
-    fun onPlaybackStateChanged(state: DesktopPlaybackState, speed: Float) {
+    fun onPlaybackStateChanged(
+        state: DesktopPlaybackState,
+        speed: Float,
+        bitPerfect: DesktopBitPerfectStatus = DesktopBitPerfect.status.value,
+    ) {
         if (!_enabled.value) return
         val song = state.song
         if (song == null || !state.isPlaying) {
@@ -208,7 +212,7 @@ internal object DesktopDiscordRpc {
         // Read off the state handed in rather than NerdStats.current: the effect
         // that fills that in runs after this one in the same frame, so it would
         // still hold the previous track's format.
-        val quality = qualityLine(state)
+        val quality = qualityLine(state, bitPerfect)
         val settings = DesktopDiscordSettings
         val resolvedWatchUrl = resolveWatchUrl(song)
         val key = buildString {
@@ -359,10 +363,16 @@ internal object DesktopDiscordRpc {
         }
     }
 
-    /** Measured premium line, or null when the toggle is off or the stream is lossy. */
-    private fun qualityLine(state: DesktopPlaybackState): String? {
+    /** Formatted audio quality, sample rate, bitrate, and Bit-Perfect status line, or null when hidden. */
+    private fun qualityLine(
+        state: DesktopPlaybackState,
+        bitPerfect: DesktopBitPerfectStatus,
+    ): String? {
         if (!DesktopDiscordSettings.showAudioQuality.value) return null
-        return desktopAudioQualityLine(state.streamFormat?.nerdSnapshot(state.streamSourceId))
+        return desktopAudioQualityLine(
+            stats = state.streamFormat?.nerdSnapshot(state.streamSourceId),
+            bitPerfect = bitPerfect,
+        )
     }
 
     /** The buttons as configured: text with its variables filled in, and hidden ones dropped. */
@@ -427,7 +437,9 @@ internal object DesktopDiscordRpc {
         val isLocalTrack = song.localPath != null ||
             song.localUri != null ||
             song.videoId.startsWith("local:") ||
-            song.videoId.startsWith("ext:")
+            song.videoId.startsWith("ext:") ||
+            song.videoId.startsWith("subsonic:") ||
+            song.videoId.startsWith("addon:")
         if (isLocalTrack) {
             return null
         }

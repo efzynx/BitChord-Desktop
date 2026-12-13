@@ -2786,9 +2786,11 @@ fun NowPlayingScreen(
                 // clip: the banner dissolves into this towards its bottom edge,
                 // and glass over that stretch (the Best Part button, a menu)
                 // found nothing behind it but the frost's flat charcoal.
+                val backdropIntensity = LocalPlayerBackdropIntensity.current.coerceIn(0f, 1f)
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .background(if (LocalPlayerLightTheme.current) Color.White else Color(0xFF0D0D0F))
                         .recordBackdrop(backdropLayer)
                         .hazeSource(playerHaze, zIndex = -1f),
                 ) {
@@ -2806,7 +2808,7 @@ fun NowPlayingScreen(
                             trackKey = song.videoId,
                             modifier = Modifier
                                 .then(if (!frostOff) Modifier.hazeSource(queueHaze, zIndex = -1f) else Modifier)
-                                .graphicsLayer { alpha = 1f - fullArtworkBackdropAlpha },
+                                .graphicsLayer { alpha = (1f - fullArtworkBackdropAlpha) * backdropIntensity },
                         )
                     }
                     if (artworkMeshBackdrop) {
@@ -2840,7 +2842,7 @@ fun NowPlayingScreen(
                             // the two fading through each other and dipping toward the
                             // black beneath, and out of the frame altogether after that.
                             alpha = {
-                                if (spotifyCanvasPresentation || fullArtworkBackdropAlpha >= 1f) 0f else 1f
+                                if (spotifyCanvasPresentation || fullArtworkBackdropAlpha >= 1f) 0f else backdropIntensity
                             },
                         )
                     }
