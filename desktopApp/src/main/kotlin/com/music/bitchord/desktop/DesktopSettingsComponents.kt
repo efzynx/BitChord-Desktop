@@ -19,12 +19,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -605,6 +608,7 @@ internal fun DesktopSourceSettingsRow(
         Text("$position", color = DesktopSecondary, modifier = Modifier.width(20.dp).alpha(enabledAlpha))
         Icon(
             when (config.kind) {
+                DesktopSourceKind.OPENSUBSONIC -> Icons.Rounded.Dns
                 DesktopSourceKind.ADDON, DesktopSourceKind.CUSTOM_MODULE, DesktopSourceKind.MODULE -> Icons.Rounded.Extension
                 DesktopSourceKind.JIOSAAVN -> Icons.Rounded.GraphicEq
                 DesktopSourceKind.YOUTUBE -> Icons.Rounded.PlayCircle
@@ -791,6 +795,237 @@ internal fun DesktopSourceEditorDialog(
                         accent = true,
                         enabled = candidate.baseUrl.isNotBlank() && !checking,
                         onClick = { identify(thenSave = true) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DesktopOpenSubsonicEditorDialog(
+    config: DesktopSourceConfig,
+    configuredSources: List<DesktopSourceConfig>,
+    isNew: Boolean,
+    status: String?,
+    onDismiss: () -> Unit,
+    onSave: (DesktopSourceConfig) -> Unit,
+    onRemove: () -> Unit,
+    onTest: (DesktopSourceConfig) -> Unit,
+) {
+    var baseUrl by remember(config.id) { mutableStateOf(config.baseUrl) }
+    var username by remember(config.id) { mutableStateOf(config.username) }
+    var password by remember(config.id) { mutableStateOf(config.password) }
+    var label by remember(config.id) { mutableStateOf(config.label) }
+    var useLegacyAuth by remember(config.id) { mutableStateOf(config.useLegacyAuth) }
+    var showPassword by remember(config.id) { mutableStateOf(false) }
+    var checking by remember(config.id) { mutableStateOf(false) }
+    var message by remember(config.id) { mutableStateOf<String?>(null) }
+    var isError by remember(config.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    fun currentCandidate(): DesktopSourceConfig = config.copy(
+        kind = DesktopSourceKind.OPENSUBSONIC,
+        baseUrl = DesktopOpenSubsonic.normalizeBaseUrl(baseUrl),
+        username = username.trim(),
+        password = password,
+        label = label.trim(),
+        useLegacyAuth = useLegacyAuth,
+    )
+
+    fun testAndOptionallySave(thenSave: Boolean) {
+        val candidate = currentCandidate()
+        if (candidate.baseUrl.isBlank() || (candidate.username.isBlank() && candidate.password.isBlank()) || checking) {
+            return
+        }
+        val duplicate = configuredSources.duplicateOf(
+            url = candidate.baseUrl,
+            exceptId = candidate.id,
+            kind = DesktopSourceKind.OPENSUBSONIC,
+            username = candidate.username,
+        )
+        if (thenSave && duplicate != null) {
+            isError = true
+            message = "Already added as ${duplicate.displayName}"
+            return
+        }
+        checking = true
+        isError = false
+        message = null
+        scope.launch {
+            val outcome = DesktopOpenSubsonic.health(candidate)
+            checking = false
+            outcome.fold(
+                onSuccess = { info ->
+                    isError = false
+                    message = info.summary
+                    if (thenSave) {
+                        val finalLabel = candidate.label.ifBlank { info.serverName }
+                        onSave(
+                            candidate.copy(
+                                label = finalLabel,
+                                allowDownloads = info.downloadAllowed,
+                            ),
+                        )
+                    } else {
+                        onTest(candidate.copy(allowDownloads = info.downloadAllowed))
+                    }
+                },
+                onFailure = { failure ->
+                    isError = true
+                    message = DesktopAddonClient.redactUrlsInText(
+                        failure.message ?: "Could not reach OpenSubsonic server",
+                    )
+                },
+            )
+        }
+    }
+
+    val canSubmit = baseUrl.isNotBlank() && (username.isNotBlank() || password.isNotBlank()) && !checking
+
+    DesktopDialogPanel(
+        onDismiss = onDismiss,
+        maxWidth = 480,
+        popup = true,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = if (isNew) {
+                    DesktopStrings["d_add_opensubsonic", "Add OpenSubsonic server"]
+                } else {
+                    config.displayName
+                },
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = DesktopInk,
+            )
+            Text(
+                text = DesktopStrings[
+                    "d_opensubsonic_desc",
+                    "Connect Navidrome, Gonic, Airsonic, or any OpenSubsonic server to search and browse artists, albums, playlists, Home shelves, and stream.",
+                ],
+                color = DesktopSecondary,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            DesktopGlassTextField(
+                value = baseUrl,
+                onValueChange = {
+                    baseUrl = it
+                    message = null
+                    isError = false
+                },
+                label = DesktopStrings["d_opensubsonic_url", "Server URL"],
+                placeholder = "https://music.example.com",
+            )
+            DesktopGlassTextField(
+                value = username,
+                onValueChange = {
+                    username = it
+                    message = null
+                    isError = false
+                },
+                label = DesktopStrings["d_opensubsonic_username", "Username (optional if using API key)"],
+                placeholder = "username",
+            )
+            Box(Modifier.fillMaxWidth()) {
+                DesktopGlassTextField(
+                    value = password,
+                    onValueChange = {
+                        password = it
+                        message = null
+                        isError = false
+                    },
+                    label = DesktopStrings["d_opensubsonic_password", "Password or API key"],
+                    placeholder = "••••••••",
+                    isPassword = !showPassword,
+                    onSubmit = { testAndOptionallySave(thenSave = true) },
+                )
+                IconButton(
+                    onClick = { showPassword = !showPassword },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 5.dp).size(32.dp),
+                ) {
+                    Icon(
+                        if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        contentDescription = null,
+                        tint = DesktopSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            DesktopGlassTextField(
+                value = label,
+                onValueChange = { label = it },
+                label = DesktopStrings["d_name_optional", "Name (optional)"],
+                placeholder = "Navidrome",
+                onSubmit = { testAndOptionallySave(thenSave = true) },
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = DesktopStrings["d_opensubsonic_legacy_auth", "Legacy password auth"],
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = DesktopInk,
+                    )
+                    Text(
+                        text = DesktopStrings[
+                            "d_opensubsonic_legacy_auth_subtitle",
+                            "Use enc:password instead of salted MD5 token for older servers",
+                        ],
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopSecondary,
+                    )
+                }
+                Switch(
+                    checked = useLegacyAuth,
+                    onCheckedChange = { useLegacyAuth = it },
+                    colors = desktopSwitchColors(),
+                )
+            }
+            (message ?: status)?.let { feedback ->
+                Text(
+                    text = feedback,
+                    color = if (isError) DesktopAccent else DesktopSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!isNew) {
+                        DesktopGlassPillButton(
+                            text = DesktopStrings["remove", "Remove"],
+                            destructive = true,
+                            enabled = !checking,
+                            onClick = onRemove,
+                        )
+                    }
+                    DesktopGlassPillButton(
+                        text = DesktopStrings["cancel", "Cancel"],
+                        onClick = onDismiss,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DesktopGlassPillButton(
+                        text = if (checking) DesktopStrings["d_checking", "Checking…"] else DesktopStrings["test", "Test"],
+                        enabled = canSubmit,
+                        onClick = { testAndOptionallySave(thenSave = false) },
+                    )
+                    DesktopGlassPillButton(
+                        text = DesktopStrings["save", "Save"],
+                        accent = true,
+                        enabled = canSubmit,
+                        onClick = { testAndOptionallySave(thenSave = true) },
                     )
                 }
             }

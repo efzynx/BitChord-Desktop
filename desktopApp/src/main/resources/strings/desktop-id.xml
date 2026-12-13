@@ -826,4 +826,21 @@
     <string name="d_offline_mode">Mode offline</string>
     <string name="d_offline_mode_subtitle">Hanya menu offline</string>
     <string name="d_offline_mode_retry">Mode offline · Klik untuk coba lagi</string>
+    <string name="d_add_opensubsonic">Tambah server OpenSubsonic</string>
+    <string name="d_add_opensubsonic_subtitle">Navidrome, Gonic, Airsonic — pencarian lengkap, jelajah artis/album, rak Beranda, dan streaming lossless</string>
+    <string name="d_opensubsonic_desc">Hubungkan Navidrome, Gonic, Airsonic, atau server OpenSubsonic lain untuk mencari dan menjelajahi artis, album, playlist, rak Beranda, serta memutar lagu.</string>
+    <string name="d_opensubsonic_url">URL Server</string>
+    <string name="d_opensubsonic_username">Nama pengguna (opsional jika memakai API key)</string>
+    <string name="d_opensubsonic_password">Kata sandi atau API key</string>
+    <string name="d_opensubsonic_legacy_auth">Autentikasi sandi lama</string>
+    <string name="d_opensubsonic_legacy_auth_subtitle">Gunakan enc:password alih-alih token MD5+salt untuk server versi lama</string>
+    <string name="d_search_opensubsonic">OpenSubsonic</string>
+    <string name="d_search_opensubsonic_none_enabled">Belum ada server OpenSubsonic yang aktif. Tambahkan atau aktifkan di Pengaturan → Sumber dan ekstensi.</string>
+    <string name="d_opensubsonic_source_subtitle">Server OpenSubsonic</string>
+    <string name="d_subsonic_favorites">Favorit</string>
+    <string name="d_subsonic_all_folders">Semua folder</string>
+    <string name="d_subsonic_filter_placeholder">Saring pustaka…</string>
+    <string name="d_subsonic_loading">Memuat %1$s…</string>
+    <string name="d_subsonic_empty_library">Tidak ada data di server ini</string>
+    <string name="d_subsonic_show_more">Tampilkan lebih banyak</string>
 </resources>

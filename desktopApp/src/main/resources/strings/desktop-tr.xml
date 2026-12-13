@@ -826,4 +826,21 @@
     <string name="d_offline_mode">Çevrimdışı mod</string>
     <string name="d_offline_mode_subtitle">Yalnızca çevrimdışı menüler</string>
     <string name="d_offline_mode_retry">Çevrimdışı mod · Yeniden denemek için tıklayın</string>
+    <string name="d_add_opensubsonic">OpenSubsonic sunucusu ekle</string>
+    <string name="d_add_opensubsonic_subtitle">Navidrome, Gonic, Airsonic — tam arama, sanatçı/albüm gezintisi, Ana Sayfa rafları ve kayıpsız akış</string>
+    <string name="d_opensubsonic_desc">Sanatçıları, albümleri, çalma listelerini ve Ana Sayfa raflarını aramak, göz atmak ve akış oynatmak için Navidrome, Gonic, Airsonic veya herhangi bir OpenSubsonic sunucusuna bağlanın.</string>
+    <string name="d_opensubsonic_url">Sunucu URL’si</string>
+    <string name="d_opensubsonic_username">Kullanıcı adı (API anahtarı kullanıyorsanız isteğe bağlı)</string>
+    <string name="d_opensubsonic_password">Parola veya API anahtarı</string>
+    <string name="d_opensubsonic_legacy_auth">Eski parola doğrulaması</string>
+    <string name="d_opensubsonic_legacy_auth_subtitle">Eski sunucular için tuzlu MD5 belirteci yerine enc:password kullan</string>
+    <string name="d_search_opensubsonic">OpenSubsonic</string>
+    <string name="d_search_opensubsonic_none_enabled">Etkinleştirilmiş OpenSubsonic sunucusu yok. Ayarlar → Kaynaklar ve uzantılar bölümünden bir tane ekleyin veya etkinleştirin.</string>
+    <string name="d_opensubsonic_source_subtitle">OpenSubsonic sunucusu</string>
+    <string name="d_subsonic_favorites">Favoriler</string>
+    <string name="d_subsonic_all_folders">Tüm klasörler</string>
+    <string name="d_subsonic_filter_placeholder">Kitaplığı filtrele…</string>
+    <string name="d_subsonic_loading">%1$s yükleniyor…</string>
+    <string name="d_subsonic_empty_library">Bu sunucuda hiçbir şey bulunamadı</string>
+    <string name="d_subsonic_show_more">Daha fazla göster</string>
 </resources>

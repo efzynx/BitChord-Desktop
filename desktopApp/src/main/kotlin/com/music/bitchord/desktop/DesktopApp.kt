@@ -199,6 +199,7 @@ import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Fullscreen
@@ -258,6 +259,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -486,6 +488,11 @@ fun BitChordDesktopApp() {
     /** What the Spotify grid is waiting on, or why it is empty; null once its playlists are in. */
     var spotifyLibraryStatus by remember { mutableStateOf<String?>(null) }
     var spotifyImportOpen by remember { mutableStateOf(false) }
+    var openedSubsonicLibrary by remember { mutableStateOf<DesktopSubsonicLibraryTarget?>(null) }
+    var subsonicLibraryState by remember { mutableStateOf<UiState<OpenSubsonicServerLibrary>>(UiState.Loading) }
+    var subsonicLibraryFolderId by remember { mutableStateOf<String?>(null) }
+    var subsonicLibraryReloads by remember { mutableStateOf(0) }
+    val subsonicLibraryCache = remember { mutableStateMapOf<String, OpenSubsonicServerLibrary>() }
     /** Where the one back button in the top bar goes: every place visited, oldest first. */
     val navHistory = remember { mutableStateListOf<DesktopNavEntry>() }
     /** Set while [goBack] puts a place back, so that move is not itself recorded as a visit. */
@@ -1186,6 +1193,7 @@ fun BitChordDesktopApp() {
      */
     fun showCollection(collection: DesktopCollection) {
         openedArtist = null
+        openedSubsonicLibrary = null
         homeMoodsAllOpen = false
         overlays.replay = false
         overlays.settingsPage = null
@@ -1236,6 +1244,20 @@ fun BitChordDesktopApp() {
                 },
                 onFailure = {
                     collectionError = it.message ?: "Could not open ${pending.title.ifBlank { "this page" }}"
+                },
+            )
+            return@LaunchedEffect
+        }
+        val subsonicRef = DesktopOpenSubsonic.parseBrowseId(pending.browseId)
+        if (subsonicRef != null) {
+            DesktopOpenSubsonic.loadCollection(subsonicRef).fold(
+                onSuccess = { loaded ->
+                    if (openedCollection?.browseId == pending.browseId) openedCollection = loaded
+                },
+                onFailure = {
+                    collectionError = DesktopAddonClient.redactUrlsInText(
+                        it.message ?: "Could not open ${pending.title.ifBlank { "this page" }}",
+                    )
                 },
             )
             return@LaunchedEffect
@@ -2318,6 +2340,13 @@ fun BitChordDesktopApp() {
     LaunchedEffect(selectedSong?.videoId) {
         trackLinks = null
         val current = selectedSong ?: return@LaunchedEffect
+        val isNonYouTube = DesktopOpenSubsonic.parseTrack(current.videoId) != null ||
+            DesktopExtensionSource.parseTrack(current.videoId) != null ||
+            DesktopAddonSource.parseTrack(current.videoId) != null ||
+            DesktopModuleSource.parseTrack(current.videoId) != null ||
+            current.videoId.startsWith("jiosaavn:") ||
+            current.videoId.startsWith("local:")
+        if (isNonYouTube) return@LaunchedEffect
         if (current.artistId != null && current.albumId != null && current.artists.isNotEmpty() && !current.albumName.isNullOrBlank()) {
             return@LaunchedEffect
         }
@@ -2434,12 +2463,62 @@ fun BitChordDesktopApp() {
         val target = DesktopArtistTarget(browseId, name)
         if (openedArtist == target && artistState is UiState.Success) return
         openedCollection = null
+        openedSubsonicLibrary = null
         homeMoodsAllOpen = false
         overlays.replay = false
         overlays.settingsPage = null
         openedArtist = target
         artistState = UiState.Loading
         artistReloads++
+    }
+
+    fun openSubsonicLibrary(sourceId: String, title: String) {
+        val target = DesktopSubsonicLibraryTarget(sourceId, title)
+        if (openedSubsonicLibrary?.sourceId != sourceId) subsonicLibraryFolderId = null
+        val cacheKey = "$sourceId::${subsonicLibraryFolderId.orEmpty()}"
+        val cached = subsonicLibraryCache[cacheKey]
+        openedArtist = null
+        openedCollection = null
+        homeMoodsAllOpen = false
+        overlays.replay = false
+        overlays.settingsPage = null
+        openedSubsonicLibrary = target
+        subsonicLibraryState = if (cached != null) UiState.Success(cached) else UiState.Loading
+        if (cached == null) subsonicLibraryReloads++
+    }
+
+    LaunchedEffect(openedSubsonicLibrary, subsonicLibraryFolderId, subsonicLibraryReloads) {
+        val target = openedSubsonicLibrary ?: return@LaunchedEffect
+        val cacheKey = "${target.sourceId}::${subsonicLibraryFolderId.orEmpty()}"
+        subsonicLibraryCache[cacheKey]?.let { cached ->
+            subsonicLibraryState = UiState.Success(cached)
+            return@LaunchedEffect
+        }
+        val config = sourceConfigs.firstOrNull {
+            it.id == target.sourceId && it.kind == DesktopSourceKind.OPENSUBSONIC
+        }
+        if (config == null || !config.isComplete) {
+            subsonicLibraryState = UiState.Error("OpenSubsonic server not available: ${target.title}")
+            return@LaunchedEffect
+        }
+        subsonicLibraryState = UiState.Loading
+        DesktopOpenSubsonic.fetchServerLibrary(config, musicFolderId = subsonicLibraryFolderId).fold(
+            onSuccess = { loaded ->
+                subsonicLibraryCache[cacheKey] = loaded
+                if (openedSubsonicLibrary == target) {
+                    subsonicLibraryState = UiState.Success(loaded)
+                }
+            },
+            onFailure = { err ->
+                if (openedSubsonicLibrary == target) {
+                    subsonicLibraryState = UiState.Error(
+                        DesktopAddonClient.redactUrlsInText(
+                            err.message ?: "Could not load ${target.title}",
+                        ),
+                    )
+                }
+            },
+        )
     }
 
     /**
@@ -2511,6 +2590,18 @@ fun BitChordDesktopApp() {
             DesktopExtensionSource.loadArtistPage(extRef).fold(
                 onSuccess = { artistState = UiState.Success(it) },
                 onFailure = { artistState = UiState.Error(it.message ?: "Could not open ${target.name}") },
+            )
+            return@LaunchedEffect
+        }
+        val subsonicRef = DesktopOpenSubsonic.parseBrowseId(target.browseId)
+        if (subsonicRef != null) {
+            DesktopOpenSubsonic.loadArtistPage(subsonicRef).fold(
+                onSuccess = { artistState = UiState.Success(it) },
+                onFailure = {
+                    artistState = UiState.Error(
+                        DesktopAddonClient.redactUrlsInText(it.message ?: "Could not open ${target.name}"),
+                    )
+                },
             )
             return@LaunchedEffect
         }
@@ -2660,7 +2751,12 @@ fun BitChordDesktopApp() {
                 val outcome = when {
                     searchProviderId == "addons" -> {
                         val enabledAddons = sourceConfigs.inSourceOrder()
-                            .filter { it.enabled && it.kind.needsServer && it.isComplete }
+                            .filter {
+                                it.enabled &&
+                                    it.kind.needsServer &&
+                                    it.kind != DesktopSourceKind.OPENSUBSONIC &&
+                                    it.isComplete
+                            }
                         if (enabledAddons.isEmpty()) {
                             Result.failure(
                                 IllegalStateException(
@@ -2691,14 +2787,74 @@ fun BitChordDesktopApp() {
                             }
                         }
                     }
+                    searchProviderId == "opensubsonic" -> {
+                        val enabledServers = sourceConfigs.inSourceOrder()
+                            .filter { it.enabled && it.kind == DesktopSourceKind.OPENSUBSONIC && it.isComplete }
+                        if (enabledServers.isEmpty()) {
+                            Result.failure(
+                                IllegalStateException(
+                                    DesktopStrings[
+                                        "d_search_opensubsonic_none_enabled",
+                                        "No OpenSubsonic servers enabled. Add or enable one in Settings → Sources and extensions.",
+                                    ],
+                                ),
+                            )
+                        } else {
+                            runCatching {
+                                val combined = coroutineScope {
+                                    enabledServers.map { cfg ->
+                                        async {
+                                            DesktopOpenSubsonic.searchCatalog(cfg, query, searchFilter, limit = 25)
+                                        }
+                                    }.awaitAll()
+                                }
+                                val okRows = combined.mapNotNull { it.getOrNull() }.flatten()
+                                if (okRows.isEmpty()) {
+                                    combined.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { throw it }
+                                }
+                                okRows.distinctBy { row ->
+                                    when (row) {
+                                        is SearchResult.TopTrack -> "top:${row.song.videoId}"
+                                        is SearchResult.Track -> row.song.videoId
+                                        is SearchResult.Browse -> row.item.browseId
+                                    }
+                                }
+                            }
+                        }
+                    }
                     else -> {
                         val activeProvider = if (searchProviderId != "youtube") {
-                            val activeAddon = sourceConfigs.inSourceOrder()
-                                .firstOrNull { it.enabled && it.kind.needsServer && it.isComplete && "addon:${it.id}" == searchProviderId }
-                            if (activeAddon != null) {
-                                DesktopSearchProviderOption(id = "addon:${activeAddon.id}", displayName = activeAddon.displayName, addon = activeAddon)
+                            val activeSubsonic = sourceConfigs.inSourceOrder()
+                                .firstOrNull {
+                                    it.enabled &&
+                                        it.kind == DesktopSourceKind.OPENSUBSONIC &&
+                                        it.isComplete &&
+                                        "opensubsonic:${it.id}" == searchProviderId
+                                }
+                            val activeAddon = if (activeSubsonic == null) {
+                                sourceConfigs.inSourceOrder()
+                                    .firstOrNull {
+                                        it.enabled &&
+                                            it.kind.needsServer &&
+                                            it.kind != DesktopSourceKind.OPENSUBSONIC &&
+                                            it.isComplete &&
+                                            "addon:${it.id}" == searchProviderId
+                                    }
                             } else {
-                                DesktopExtensionSource.enabledSearchExtensions()
+                                null
+                            }
+                            when {
+                                activeSubsonic != null -> DesktopSearchProviderOption(
+                                    id = "opensubsonic:${activeSubsonic.id}",
+                                    displayName = activeSubsonic.displayName,
+                                    openSubsonic = activeSubsonic,
+                                )
+                                activeAddon != null -> DesktopSearchProviderOption(
+                                    id = "addon:${activeAddon.id}",
+                                    displayName = activeAddon.displayName,
+                                    addon = activeAddon,
+                                )
+                                else -> DesktopExtensionSource.enabledSearchExtensions()
                                     .firstOrNull { it.id == searchProviderId }
                                     ?.let { DesktopSearchProviderOption(id = it.id, displayName = it.displayName, extension = it) }
                             }
@@ -2706,6 +2862,8 @@ fun BitChordDesktopApp() {
                             null
                         }
                         when {
+                            activeProvider?.openSubsonic != null ->
+                                DesktopOpenSubsonic.searchCatalog(activeProvider.openSubsonic, query, searchFilter, limit = 25)
                             activeProvider?.addon != null -> when (activeProvider.addon.kind) {
                                 DesktopSourceKind.ADDON -> DesktopAddonSource.search(activeProvider.addon, query, limit = 25)
                                 else -> DesktopModuleSource.search(activeProvider.addon, query, limit = 25)
@@ -2790,6 +2948,7 @@ fun BitChordDesktopApp() {
         }
         openedArtist = null
         openedCollection = null
+        openedSubsonicLibrary = null
         homeMoodsAllOpen = false
         overlays.replay = false
         overlays.settingsPage = null
@@ -2819,6 +2978,7 @@ fun BitChordDesktopApp() {
             }
             val onOnlineRoute = !destination.offlineAvailable ||
                 openedArtist != null ||
+                openedSubsonicLibrary != null ||
                 (openedCollection != null && !isOfflineCollection(openedCollection)) ||
                 homeMoodsAllOpen ||
                 selectedMoodGenre != null ||
@@ -2829,6 +2989,7 @@ fun BitChordDesktopApp() {
             } else if (onOnlineRoute) {
                 openedArtist = null
                 openedCollection = null
+                openedSubsonicLibrary = null
                 homeMoodsAllOpen = false
                 selectedMoodGenre = null
                 libraryShowAll = null
@@ -2839,6 +3000,7 @@ fun BitChordDesktopApp() {
             navHistory.removeAll { entry ->
                 !entry.destination.offlineAvailable ||
                     entry.artist != null ||
+                    entry.subsonicLibrary != null ||
                     (entry.collection != null && !isOfflineCollection(entry.collection)) ||
                     entry.mood != null ||
                     entry.homeMoodsAll ||
@@ -2897,7 +3059,12 @@ fun BitChordDesktopApp() {
             isAllAddons = true,
         )
         val addonProviders = sourceConfigs.inSourceOrder()
-            .filter { it.enabled && it.kind.needsServer && it.isComplete }
+            .filter {
+                it.enabled &&
+                    it.kind.needsServer &&
+                    it.kind != DesktopSourceKind.OPENSUBSONIC &&
+                    it.isComplete
+            }
             .map { config ->
                 DesktopSearchProviderOption(
                     id = "addon:${config.id}",
@@ -2905,6 +3072,28 @@ fun BitChordDesktopApp() {
                     addon = config,
                 )
             }
+        val allOpenSubsonicLabel = DesktopStrings["d_search_opensubsonic", "OpenSubsonic"]
+        val allOpenSubsonicOption = DesktopSearchProviderOption(
+            id = "opensubsonic",
+            displayName = allOpenSubsonicLabel,
+            isAllOpenSubsonic = true,
+        )
+        val activeOpenSubsonic = sourceConfigs.inSourceOrder()
+            .filter { it.enabled && it.kind == DesktopSourceKind.OPENSUBSONIC && it.isComplete }
+        val openSubsonicProviders = if (
+            activeOpenSubsonic.size == 1 &&
+            activeOpenSubsonic.first().displayName.equals(allOpenSubsonicLabel, ignoreCase = true)
+        ) {
+            emptyList()
+        } else {
+            activeOpenSubsonic.map { config ->
+                DesktopSearchProviderOption(
+                    id = "opensubsonic:${config.id}",
+                    displayName = config.displayName,
+                    openSubsonic = config,
+                )
+            }
+        }
         val extProviders = searchExts.map { ext ->
             DesktopSearchProviderOption(
                 id = ext.id,
@@ -2912,7 +3101,7 @@ fun BitChordDesktopApp() {
                 extension = ext,
             )
         }
-        listOf(allAddonsOption) + addonProviders + extProviders
+        listOf(allAddonsOption) + addonProviders + listOf(allOpenSubsonicOption) + openSubsonicProviders + extProviders
     }
     LaunchedEffect(searchProviders) {
         if (searchProviderId != "youtube" && searchProviders.none { it.id == searchProviderId }) {
@@ -2946,8 +3135,30 @@ fun BitChordDesktopApp() {
         overlays.settingsPage = DesktopSettingsPage.MAIN
     }
 
-    /** The Library's folder rows: Liked Songs, the two folders this computer has, and Spotify once connected. */
-    val libraryLinks = remember(spotifyCanvasCookie.isNotBlank()) {
+    /** The Library's folder rows: Liked Songs, the two folders this computer has, Spotify, and OpenSubsonic servers. */
+    val libraryLinks = remember(spotifyCanvasCookie.isNotBlank(), sourceConfigs) {
+        val subsonicLinks = sourceConfigs
+            .filter { it.kind == DesktopSourceKind.OPENSUBSONIC && it.enabled && it.isComplete }
+            .map { server ->
+                val name = server.displayName
+                val title = if (name.startsWith("Subsonic", ignoreCase = true) ||
+                    name.startsWith("OpenSubsonic", ignoreCase = true)
+                ) {
+                    name
+                } else {
+                    "Subsonic · $name"
+                }
+                LibraryLink(
+                    item = ShelfItem(
+                        title = title,
+                        subtitle = DesktopStrings["d_opensubsonic_source_subtitle", "OpenSubsonic server"],
+                        thumbnailUrl = null,
+                        videoId = null,
+                        browseId = SUBSONIC_LIBRARY_PREFIX + server.id,
+                    ),
+                    icon = Icons.Rounded.Dns,
+                )
+            }
         listOfNotNull(
             LibraryLink(
                 item = ShelfItem(
@@ -2991,7 +3202,7 @@ fun BitChordDesktopApp() {
                 icon = Icons.Rounded.Cloud,
                 logo = SharedRes.drawable.spotify_logo,
             ).takeIf { spotifyCanvasCookie.isNotBlank() },
-        )
+        ) + subsonicLinks
     }
 
     /** The Spotify account's playlists, as a Library grid; Liked Songs first, as on the phone. */
@@ -3038,6 +3249,8 @@ fun BitChordDesktopApp() {
             browseId == LOCAL_DOWNLOADS_ID -> selectDestination(DesktopDestination.DOWNLOADS)
             browseId == LOCAL_MUSIC_ID -> selectDestination(DesktopDestination.LOCAL_MUSIC)
             browseId == SPOTIFY_LIBRARY_ID -> openSpotifyLibrary()
+            browseId.startsWith(SUBSONIC_LIBRARY_PREFIX) ->
+                openSubsonicLibrary(browseId.removePrefix(SUBSONIC_LIBRARY_PREFIX), item.title)
             // Spotify's tracks fill in below, as they are read and matched.
             browseId.startsWith(SPOTIFY_PAGE_PREFIX) -> showCollection(
                 DesktopCollection(
@@ -3080,10 +3293,6 @@ fun BitChordDesktopApp() {
      * there is no Recently Played to ask for, which is also how the phone has it.
      */
     fun loadHome() {
-        if (!youtubeSourceEnabled) {
-            homeState = UiState.Error("YouTube Music is disabled")
-            return
-        }
         val generation = ++homeGeneration
         val signedIn = DesktopYouTubeAuth.isSignedIn
         homeIdentity = "$signedIn/${DesktopAccounts.activeAccountId()}"
@@ -3091,44 +3300,51 @@ fun BitChordDesktopApp() {
         homeContinuation = null
         homeSeenTitles.clear()
         homeLoadingMore = false
-        homeRecentsLoading = signedIn
+        homeRecentsLoading = youtubeSourceEnabled && signedIn
         scope.launch {
-            launch {
-                DesktopSearchClient.home().fold(
-                    onSuccess = { feed ->
-                        if (generation != homeGeneration) return@fold
-                        homeContinuation = feed.continuation
-                        publishHomeShelves(feed.shelves)
-                    },
-                    onFailure = {
-                        if (generation == homeGeneration && homeState !is UiState.Success) {
-                            homeState = UiState.Error(it.message ?: "Could not load Home")
-                        }
-                    },
-                )
-            }
-            if (signedIn) {
+            if (youtubeSourceEnabled) {
                 launch {
-                    YtMusicRepository.homeRecentlyPlayed()
-                        .onSuccess { shelf ->
-                            if (generation != homeGeneration) return@onSuccess
-                            homeRecentsLoading = false
-                            shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
-                        }
-                        .onFailure { if (generation == homeGeneration) homeRecentsLoading = false }
+                    DesktopSearchClient.home().fold(
+                        onSuccess = { feed ->
+                            if (generation != homeGeneration) return@fold
+                            homeContinuation = feed.continuation
+                            publishHomeShelves(feed.shelves)
+                        },
+                        onFailure = {
+                            if (generation == homeGeneration && homeState !is UiState.Success) {
+                                homeState = UiState.Error(it.message ?: "Could not load Home")
+                            }
+                        },
+                    )
                 }
-            }
-            DesktopSearchClient.HOME_SUPPLEMENT_BROWSE_IDS.forEach { browseId ->
-                launch {
-                    DesktopSearchClient.homeSupplement(browseId).onSuccess { shelves ->
-                        if (generation == homeGeneration) publishHomeShelves(shelves)
+                if (signedIn) {
+                    launch {
+                        YtMusicRepository.homeRecentlyPlayed()
+                            .onSuccess { shelf ->
+                                if (generation != homeGeneration) return@onSuccess
+                                homeRecentsLoading = false
+                                shelf?.let { publishHomeShelves(listOf(it), prepend = true) }
+                            }
+                            .onFailure { if (generation == homeGeneration) homeRecentsLoading = false }
+                    }
+                }
+                DesktopSearchClient.HOME_SUPPLEMENT_BROWSE_IDS.forEach { browseId ->
+                    launch {
+                        DesktopSearchClient.homeSupplement(browseId).onSuccess { shelves ->
+                            if (generation == homeGeneration) publishHomeShelves(shelves)
+                        }
                     }
                 }
             }
             launch {
-                val extShelves = DesktopExtensionSource.fetchHomeShelves()
-                if (generation == homeGeneration && extShelves.isNotEmpty()) {
-                    publishHomeShelves(extShelves)
+                val extShelves = async { DesktopExtensionSource.fetchHomeShelves() }
+                val subsonicShelves = async { DesktopOpenSubsonic.fetchHomeShelves() }
+                val combined = subsonicShelves.await() + extShelves.await()
+                if (generation != homeGeneration) return@launch
+                if (combined.isNotEmpty()) {
+                    publishHomeShelves(combined)
+                } else if (!youtubeSourceEnabled && homeState !is UiState.Success) {
+                    homeState = UiState.Error("YouTube Music is disabled")
                 }
             }
         }
@@ -3600,6 +3816,32 @@ fun BitChordDesktopApp() {
         val identity = "${DesktopYouTubeAuth.isSignedIn}/${DesktopAccounts.activeAccountId()}"
         if (homeIdentity != null && identity != homeIdentity) loadHome()
     }
+    val openSubsonicHomeKey = remember(sourceConfigs) {
+        sourceConfigs.filter { it.kind == DesktopSourceKind.OPENSUBSONIC }
+            .joinToString("|") { "${it.id}:${it.enabled}:${it.baseUrl}:${it.username}:${it.useLegacyAuth}:${it.label}" }
+    }
+    var lastOpenSubsonicHomeKey by remember { mutableStateOf(openSubsonicHomeKey) }
+    LaunchedEffect(openSubsonicHomeKey) {
+        if (openSubsonicHomeKey != lastOpenSubsonicHomeKey) {
+            lastOpenSubsonicHomeKey = openSubsonicHomeKey
+            subsonicLibraryCache.clear()
+            openedSubsonicLibrary?.let { open ->
+                val stillActive = sourceConfigs.any {
+                    it.id == open.sourceId &&
+                        it.kind == DesktopSourceKind.OPENSUBSONIC &&
+                        it.enabled &&
+                        it.isComplete
+                }
+                if (stillActive) {
+                    subsonicLibraryState = UiState.Loading
+                    subsonicLibraryReloads++
+                } else {
+                    openedSubsonicLibrary = null
+                }
+            }
+            loadHome()
+        }
+    }
 
     // The mark on a downloaded row, for the shared pages.
     LaunchedEffect(downloads) {
@@ -3943,6 +4185,7 @@ fun BitChordDesktopApp() {
         destination = destination,
         artist = openedArtist,
         collection = openedCollection,
+        subsonicLibrary = openedSubsonicLibrary,
         mood = selectedMoodGenre,
         homeMoodsAll = homeMoodsAllOpen,
         showAll = libraryShowAll,
@@ -3976,6 +4219,7 @@ fun BitChordDesktopApp() {
         while (offlineMode && (
                 !entry.destination.offlineAvailable ||
                     entry.artist != null ||
+                    entry.subsonicLibrary != null ||
                     (entry.collection != null && !isOfflineCollection(entry.collection)) ||
                     entry.mood != null ||
                     entry.homeMoodsAll ||
@@ -3994,6 +4238,20 @@ fun BitChordDesktopApp() {
         collectionError = null
         openedCollection = entry.collection
         libraryShowAll = entry.showAll
+        if (entry.subsonicLibrary != openedSubsonicLibrary) {
+            openedSubsonicLibrary = entry.subsonicLibrary
+            val restored = entry.subsonicLibrary
+            if (restored != null) {
+                val cacheKey = "${restored.sourceId}::${subsonicLibraryFolderId.orEmpty()}"
+                val cached = subsonicLibraryCache[cacheKey]
+                if (cached != null) {
+                    subsonicLibraryState = UiState.Success(cached)
+                } else {
+                    subsonicLibraryState = UiState.Loading
+                    subsonicLibraryReloads++
+                }
+            }
+        }
         if (entry.mood != selectedMoodGenre) {
             selectedMoodGenre = entry.mood
             moodGenreShelves = UiState.Loading
@@ -4008,6 +4266,7 @@ fun BitChordDesktopApp() {
         if (entry.destination == DesktopDestination.LISTEN_NOW &&
             entry.artist == null &&
             entry.collection == null &&
+            entry.subsonicLibrary == null &&
             entry.mood == null &&
             !entry.homeMoodsAll &&
             entry.showAll == null &&
@@ -4742,6 +5001,7 @@ fun BitChordDesktopApp() {
                             !(destination == DesktopDestination.LISTEN_NOW &&
                                 openedArtist == null &&
                                 openedCollection == null &&
+                                openedSubsonicLibrary == null &&
                                 selectedMoodGenre == null &&
                                 !homeMoodsAllOpen &&
                                 libraryShowAll == null &&
@@ -5653,6 +5913,7 @@ fun BitChordDesktopApp() {
                             title = openedCollection!!.title,
                         )
                         openedCollection != null -> DesktopPageRoute.Collection(openedCollection!!)
+                        openedSubsonicLibrary != null -> DesktopPageRoute.SubsonicLibrary(openedSubsonicLibrary!!)
                         destination == DesktopDestination.LISTEN_NOW && homeMoodsAllOpen -> DesktopPageRoute.HomeMoodsAll
                         destination == DesktopDestination.EXPLORE && selectedMoodGenre != null -> DesktopPageRoute.ExploreMood(selectedMoodGenre!!)
                         destination == DesktopDestination.LIBRARY && libraryShowAll != null -> DesktopPageRoute.LibraryShowAll(libraryShowAll!!)
@@ -6076,10 +6337,13 @@ fun BitChordDesktopApp() {
                                             onTestSource = { candidate ->
                                                 sourceStatus = sourceStatus + (candidate.id to "Checking source…")
                                                 scope.launch {
-                                                    val health = if (candidate.kind == DesktopSourceKind.ADDON) {
-                                                        DesktopAddonSource.health(candidate)
-                                                    } else {
-                                                        DesktopModuleSource.health(candidate)
+                                                    val health = when (candidate.kind) {
+                                                        DesktopSourceKind.OPENSUBSONIC ->
+                                                            DesktopOpenSubsonic.healthSummary(candidate)
+                                                        DesktopSourceKind.ADDON ->
+                                                            DesktopAddonSource.health(candidate)
+                                                        else ->
+                                                            DesktopModuleSource.health(candidate)
                                                     }
                                                     health.fold(
                                                         onSuccess = { sourceStatus = sourceStatus + (candidate.id to it) },
@@ -6135,6 +6399,55 @@ fun BitChordDesktopApp() {
                             // A channel subscription is the account's, so a guest is never shown
                             // the button.
                             onToggleSubscription = if (youtubeSignedIn) ::toggleSubscription else null,
+                            contentPadding = contentPadding,
+                        )
+                        is DesktopPageRoute.SubsonicLibrary -> DesktopSubsonicLibraryPage(
+                            target = route.target,
+                            state = subsonicLibraryState,
+                            selectedFolderId = subsonicLibraryFolderId,
+                            onSelectFolder = { folderId ->
+                                subsonicLibraryFolderId = folderId
+                                val cacheKey = "${route.target.sourceId}::${folderId.orEmpty()}"
+                                val cached = subsonicLibraryCache[cacheKey]
+                                if (cached != null) {
+                                    subsonicLibraryState = UiState.Success(cached)
+                                } else {
+                                    subsonicLibraryState = UiState.Loading
+                                    subsonicLibraryReloads++
+                                }
+                            },
+                            onRefresh = {
+                                subsonicLibraryCache.keys
+                                    .filter { it.startsWith("${route.target.sourceId}::") }
+                                    .forEach { subsonicLibraryCache.remove(it) }
+                                subsonicLibraryState = UiState.Loading
+                                subsonicLibraryReloads++
+                            },
+                            onRetry = {
+                                val cacheKey = "${route.target.sourceId}::${subsonicLibraryFolderId.orEmpty()}"
+                                subsonicLibraryCache.remove(cacheKey)
+                                subsonicLibraryState = UiState.Loading
+                                subsonicLibraryReloads++
+                            },
+                            onBrowseClick = ::openBrowseItem,
+                            onPlaySongs = { list, index, source -> playSongs(list, index, source) },
+                            onShuffleAll = { list, source -> playSongs(list.shuffled(), 0, source) },
+                            onSongsAppended = { newSongs, reachedEnd ->
+                                val current = (subsonicLibraryState as? UiState.Success)?.data
+                                    ?: return@DesktopSubsonicLibraryPage
+                                val merged = (current.songs + newSongs).distinctBy { it.videoId }
+                                val updated = current.copy(songs = merged, hasMoreSongs = !reachedEnd)
+                                val cacheKey = "${route.target.sourceId}::${subsonicLibraryFolderId.orEmpty()}"
+                                subsonicLibraryCache[cacheKey] = updated
+                                subsonicLibraryState = UiState.Success(updated)
+                            },
+                            likedIds = likedIds,
+                            onToggleLike = ::toggleLike,
+                            onDownload = ::downloadSong,
+                            onAddToPlaylist = { playlistTarget = it },
+                            downloadedIds = downloads.map(Song::videoId).toSet(),
+                            downloadInProgress = downloadInProgress,
+                            menu = { song -> songMenu(song) },
                             contentPadding = contentPadding,
                         )
                         is DesktopPageRoute.CollectionLoading -> DesktopPageScaffold(contentPadding) {

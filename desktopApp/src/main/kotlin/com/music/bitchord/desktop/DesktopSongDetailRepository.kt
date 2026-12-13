@@ -98,6 +98,7 @@ internal object DesktopSongDetailRepository {
                     ?.takeIf { Files.isRegularFile(it) }
             val localFile: File? = savedPath?.toFile()
             val extRef = DesktopExtensionSource.parseTrack(song.videoId)
+            val subsonicRef = DesktopOpenSubsonic.parseTrack(song.videoId)
             val isYt = DesktopSearchClient.isVideoId(song.videoId)
 
             val localTagFuture = async {
@@ -134,6 +135,15 @@ internal object DesktopSongDetailRepository {
                     null
                 }
             }
+            val subsonicFuture = async {
+                if (subsonicRef != null) {
+                    withTimeoutOrNull(8_000L) {
+                        DesktopOpenSubsonic.songMetadata(song)
+                    }
+                } else {
+                    null
+                }
+            }
             val lyricsFuture = async {
                 if (!activeLyricsText.isNullOrBlank()) {
                     null
@@ -148,6 +158,9 @@ internal object DesktopSongDetailRepository {
             val localProbe = localProbeFuture.await()
             val ytInfo: SongInfo? = ytFuture.await()
             val fetchedExtMeta = extFetchFuture.await() ?: initialCached
+            val subsonicData = subsonicFuture.await()
+            val subsonicConfig = subsonicData?.first
+            val subsonicMeta = subsonicData?.second
             val lookedUpLyrics = lyricsFuture.await()
 
             val effectiveExtId = extRef?.extId
@@ -155,21 +168,25 @@ internal object DesktopSongDetailRepository {
                 ?: localTag?.providerId.clean()
             val effectiveExtName = effectiveExtId?.let { id ->
                 DesktopExtensionSource.installedExtension(id)?.displayName
-            }
+            } ?: subsonicConfig?.displayName
             val effectiveProviderTrackId = extRef?.trackId
+                ?: subsonicRef?.songId
                 ?: fetchedExtMeta?.providerTrackId.clean()
                 ?: song.videoId.takeIf { isYt }
 
             val title = localTag?.title.clean()
                 ?: localProbe?.title.clean()
+                ?: subsonicMeta?.title.clean()
                 ?: song.title.clean()
                 ?: song.title
             val artist = localTag?.artist.clean()
                 ?: localProbe?.artist.clean()
+                ?: subsonicMeta?.artist.clean()
                 ?: song.artist.clean()
                 ?: song.artist
             val album = localTag?.album.clean()
                 ?: localProbe?.album.clean()
+                ?: subsonicMeta?.album.clean()
                 ?: song.albumName.clean()
                 ?: ytInfo?.album.clean()
             val albumArtist = localTag?.albumArtist.clean()
@@ -177,19 +194,22 @@ internal object DesktopSongDetailRepository {
                 ?: fetchedExtMeta?.albumArtist.clean()
             val trackNumber = localTag?.trackNumber?.takeIf { it > 0 }
                 ?: localProbe?.trackNumber?.takeIf { it > 0 }
+                ?: subsonicMeta?.track?.takeIf { it > 0 }
                 ?: song.trackNumber?.takeIf { it > 0 }
             val totalTracks = localTag?.totalTracks?.takeIf { it > 0 }
                 ?: fetchedExtMeta?.totalTracks?.takeIf { it > 0 }
             val discNumber = localTag?.discNumber?.takeIf { it > 0 }
+                ?: subsonicMeta?.discNumber?.takeIf { it > 0 }
                 ?: fetchedExtMeta?.discNumber?.takeIf { it > 0 }
             val totalDiscs = localTag?.totalDiscs?.takeIf { it > 0 }
                 ?: fetchedExtMeta?.totalDiscs?.takeIf { it > 0 }
 
             val releaseDate = localTag?.releaseDate.clean()
                 ?: fetchedExtMeta?.releaseDate.clean()
+                ?: subsonicMeta?.year?.takeIf { it > 0 }?.toString()
                 ?: ytInfo?.releaseDate.clean()
                 ?: ytInfo?.releaseYear.clean()
-            val genre = localTag?.genre.clean() ?: fetchedExtMeta?.genre.clean()
+            val genre = localTag?.genre.clean() ?: subsonicMeta?.genre.clean() ?: fetchedExtMeta?.genre.clean()
             val composer = localTag?.composer.clean()
                 ?: fetchedExtMeta?.composer.clean()
                 ?: ytInfo?.credits
@@ -209,17 +229,22 @@ internal object DesktopSongDetailRepository {
             val sampleRateHz = localTag?.sampleRateHz?.takeIf { it > 0 }
                 ?: localProbe?.sampleRateHz?.takeIf { it > 0 }
                 ?: activeFormat?.sampleRateHz?.takeIf { it > 0 }
+                ?: subsonicMeta?.samplingRate?.takeIf { it > 0 }
                 ?: fetchedExtMeta?.maxSamplingRate?.takeIf { it > 0.0 }?.let { (it * 1000.0).toInt() }
             val bitDepth = localTag?.bitDepth?.takeIf { it > 0 }
                 ?: localProbe?.bitDepth?.takeIf { it > 0 }
                 ?: activeFormat?.bitDepth?.takeIf { it > 0 }
+                ?: subsonicMeta?.bitDepth?.takeIf { it > 0 }
                 ?: fetchedExtMeta?.maxBitDepth?.takeIf { it > 0 }
             val bitrateKbps = localTag?.bitrateKbps?.takeIf { it > 0 }
                 ?: activeFormat?.kbps?.takeIf { it > 0 }
+                ?: subsonicMeta?.bitRate?.takeIf { it > 0 }
             val channels = localTag?.channels?.takeIf { it > 0 }
                 ?: activeFormat?.channels?.takeIf { it > 0 }
+                ?: subsonicMeta?.channelCount?.takeIf { it > 0 }
             val container = localTag?.fileType.clean()
                 ?: activeFormat?.container.clean()
+                ?: subsonicMeta?.suffix.clean()?.uppercase(Locale.ROOT)
                 ?: localProbe?.codec.clean()?.uppercase(Locale.ROOT)
                 ?: localFile?.extension?.takeIf(String::isNotBlank)?.uppercase(Locale.ROOT)
 

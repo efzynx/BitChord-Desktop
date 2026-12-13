@@ -826,4 +826,21 @@
     <string name="d_offline_mode">ऑफ़लाइन मोड</string>
     <string name="d_offline_mode_subtitle">केवल ऑफ़लाइन मेनू</string>
     <string name="d_offline_mode_retry">ऑफ़लाइन मोड · पुनः प्रयास करने के लिए क्लिक करें</string>
+    <string name="d_add_opensubsonic">OpenSubsonic सर्वर जोड़ें</string>
+    <string name="d_add_opensubsonic_subtitle">Navidrome, Gonic, Airsonic — पूर्ण खोज, कलाकार/एल्बम ब्राउज़, होम शेल्फ़ और लॉसलेस स्ट्रीमिंग</string>
+    <string name="d_opensubsonic_desc">कलाकारों, एल्बमों, प्लेलिस्ट, होम शेल्फ़ को खोजने, ब्राउज़ करने और स्ट्रीम करने के लिए Navidrome, Gonic, Airsonic या कोई OpenSubsonic सर्वर कनेक्ट करें।</string>
+    <string name="d_opensubsonic_url">सर्वर URL</string>
+    <string name="d_opensubsonic_username">उपयोगकर्ता नाम (API कुंजी उपयोग करने पर वैकल्पिक)</string>
+    <string name="d_opensubsonic_password">पासवर्ड या API कुंजी</string>
+    <string name="d_opensubsonic_legacy_auth">लेगेसी पासवर्ड प्रमाणीकरण</string>
+    <string name="d_opensubsonic_legacy_auth_subtitle">पुराने सर्वरों के लिए salted MD5 टोकन के बजाय enc:password का उपयोग करें</string>
+    <string name="d_search_opensubsonic">OpenSubsonic</string>
+    <string name="d_search_opensubsonic_none_enabled">कोई OpenSubsonic सर्वर सक्षम नहीं है। सेटिंग्स → स्रोत और एक्सटेंशन में जोड़ें या सक्षम करें।</string>
+    <string name="d_opensubsonic_source_subtitle">OpenSubsonic सर्वर</string>
+    <string name="d_subsonic_favorites">पसंदीदा</string>
+    <string name="d_subsonic_all_folders">सभी फ़ोल्डर</string>
+    <string name="d_subsonic_filter_placeholder">लाइब्रेरी फ़िल्टर करें…</string>
+    <string name="d_subsonic_loading">%1$s लोड हो रहा है…</string>
+    <string name="d_subsonic_empty_library">इस सर्वर पर कुछ नहीं मिला</string>
+    <string name="d_subsonic_show_more">और दिखाएं</string>
 </resources>

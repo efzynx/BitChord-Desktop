@@ -211,10 +211,15 @@ class DesktopPersistence(
         val normalized = configs
             .filterNot { it.id == LEGACY_SEEDED_ADDON_ID }
             .map { config ->
-                if (config.kind == DesktopSourceKind.ADDON) {
-                    config.copy(baseUrl = DesktopAddonClient.normalizeBase(config.baseUrl))
-                } else {
-                    config
+                when (config.kind) {
+                    DesktopSourceKind.ADDON ->
+                        config.copy(baseUrl = DesktopAddonClient.normalizeBase(config.baseUrl))
+                    DesktopSourceKind.OPENSUBSONIC ->
+                        config.copy(
+                            baseUrl = DesktopOpenSubsonic.normalizeBaseUrl(config.baseUrl),
+                            username = config.username.trim(),
+                        )
+                    else -> config
                 }
             }
         val raw = sourceJson.encodeToString(normalized)
