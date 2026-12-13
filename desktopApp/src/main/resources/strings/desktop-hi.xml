@@ -321,7 +321,7 @@
     <string name="quality_standard">मानक</string>
     <string name="refresh">रीफ़्रेश करें</string>
     <string name="show_audio_quality">ऑडियो गुणवत्ता दिखाएँ</string>
-    <string name="show_audio_quality_subtitle">उपस्थिति कार्ड पर Hi-Res, लॉसलेस और डॉल्बी विवरण</string>
+    <string name="show_audio_quality_subtitle">उपस्थिति कार्ड पर ऑडियो गुणवत्ता, सैंपल दर, बिटरेट और Bit-Perfect स्थिति</string>
     <string name="source_none">कोई नहीं</string>
     <string name="yes">हाँ</string>
     <string name="pipeline_pcm_data_rate">PCM डेटा दर</string>

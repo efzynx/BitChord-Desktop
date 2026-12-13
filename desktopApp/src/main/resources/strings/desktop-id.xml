@@ -321,7 +321,7 @@
     <string name="quality_standard">Standar</string>
     <string name="refresh">Muat ulang</string>
     <string name="show_audio_quality">Tampilkan kualitas audio</string>
-    <string name="show_audio_quality_subtitle">Spesifikasi Hi-Res, lossless, dan Dolby di kartu status</string>
+    <string name="show_audio_quality_subtitle">Kualitas audio, sample rate, bitrate, dan status Bit-Perfect di kartu status</string>
     <string name="source_none">Tidak ada</string>
     <string name="yes">Ya</string>
     <string name="pipeline_pcm_data_rate">Laju Data PCM</string>

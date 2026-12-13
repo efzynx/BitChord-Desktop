@@ -577,6 +577,7 @@ private fun DiscordSection(
     val showAudioQuality by DesktopDiscordSettings.showAudioQuality.collectAsState()
     val infoDismissed by DesktopDiscordSettings.infoDismissed.collectAsState()
     val nerdStats by NerdStats.current.collectAsState()
+    val bitPerfectStatus by DesktopBitPerfect.status.collectAsState()
     LaunchedEffect(Unit) {
         DesktopDiscordRpc.refreshLocalClient()
         DesktopDiscordRpc.refreshAccountInfo()
@@ -640,8 +641,8 @@ private fun DiscordSection(
         PanelSwitchRow(
             title = DesktopStrings["show_audio_quality", "Show audio quality"],
             subtitle = DesktopStrings[
-                "discord_show_audio_quality_subtitle",
-                "Hi-Res, lossless and Dolby specs on the presence card",
+                "show_audio_quality_subtitle",
+                "Audio quality, sample rate, bitrate and Bit-Perfect status on the presence card",
             ],
             checked = showAudioQuality,
             icon = Icons.Rounded.GraphicEq,
@@ -777,7 +778,7 @@ private fun DiscordSection(
             heading = activityName.ifEmpty { DesktopDiscordSettings.APP_NAME },
             verb = DesktopDiscordSettings.activityVerb(activityType),
             useDetails = useDetails,
-            audioQuality = desktopAudioQualityLine(nerdStats).takeIf { showAudioQuality },
+            audioQuality = desktopAudioQualityLine(nerdStats, bitPerfectStatus).takeIf { showAudioQuality },
             button1Text = button1Text,
             button1Visible = button1Visible,
             button2Text = button2Text,

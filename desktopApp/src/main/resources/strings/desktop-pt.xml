@@ -321,7 +321,7 @@
     <string name="quality_standard">Padrão</string>
     <string name="refresh">Atualizar</string>
     <string name="show_audio_quality">Mostrar qualidade de áudio</string>
-    <string name="show_audio_quality_subtitle">Especificações Hi-Res, lossless e Dolby no cartão de presença</string>
+    <string name="show_audio_quality_subtitle">Qualidade de áudio, taxa de amostragem, taxa de bits e status Bit-Perfect no cartão de presença</string>
     <string name="source_none">Nenhuma</string>
     <string name="yes">Sim</string>
     <string name="pipeline_pcm_data_rate">Taxa de dados PCM</string>

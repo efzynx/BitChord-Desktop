@@ -321,7 +321,7 @@
     <string name="quality_standard">Standart</string>
     <string name="refresh">Yenile</string>
     <string name="show_audio_quality">Ses kalitesini göster</string>
-    <string name="show_audio_quality_subtitle">Durum kartında Hi-Res, kayıpsız ve Dolby bilgilerini göster</string>
+    <string name="show_audio_quality_subtitle">Durum kartında ses kalitesi, örnekleme hızı, bit hızı ve Bit-Perfect durumu</string>
     <string name="source_none">Yok</string>
     <string name="yes">Evet</string>
     <string name="pipeline_pcm_data_rate">PCM Veri Hızı</string>

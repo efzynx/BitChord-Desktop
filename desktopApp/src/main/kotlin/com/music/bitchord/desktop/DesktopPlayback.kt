@@ -144,15 +144,29 @@ data class DesktopStreamFormat(
     val isHiQuality: Boolean
         get() = !isLossless && (kbps ?: 0) >= HI_QUALITY_KBPS
 
+    /** Combines authoritative decoded measurements with any declared stream metadata it omitted. */
+    fun mergedWith(fallback: DesktopStreamFormat?): DesktopStreamFormat {
+        if (fallback == null) return this
+        return DesktopStreamFormat(
+            codec = codec ?: fallback.codec,
+            kbps = kbps ?: fallback.kbps,
+            sampleRateHz = sampleRateHz ?: fallback.sampleRateHz,
+            bitDepth = if (codec == null || isLossless) (bitDepth ?: fallback.bitDepth) else null,
+            channels = channels ?: fallback.channels,
+            container = container ?: fallback.container,
+        )
+    }
+
     /** This format in the shape the shared stats line and the Discord quality line read. */
     fun nerdSnapshot(sourceId: String?): NerdStats.Snapshot =
         NerdStats.Snapshot(
             mimeType = codecName?.let { "audio/$it" },
-            bitrateKbps = kbps,
+            bitrateKbps = kbps ?: statedKbps,
             sampleRateHz = sampleRateHz,
             channels = channels,
             bitDepth = bitDepth,
             sourceName = sourceId,
+            pcmDataRateKbps = statedKbps.takeIf { isLossless },
         )
 
     /** The rate to state on screen. */
