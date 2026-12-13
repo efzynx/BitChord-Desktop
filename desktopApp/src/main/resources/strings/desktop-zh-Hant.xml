@@ -321,7 +321,7 @@
     <string name="quality_standard">標準</string>
     <string name="refresh">重新整理</string>
     <string name="show_audio_quality">顯示音質資訊</string>
-    <string name="show_audio_quality_subtitle">在狀態卡片上顯示 Hi-Res、無損與杜比規格</string>
+    <string name="show_audio_quality_subtitle">在狀態卡片上顯示音質、取樣率、位元率與 Bit-Perfect 狀態</string>
     <string name="source_none">無</string>
     <string name="yes">是</string>
     <string name="pipeline_pcm_data_rate">PCM 資料速率</string>

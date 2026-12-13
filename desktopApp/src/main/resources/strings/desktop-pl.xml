@@ -321,7 +321,7 @@
     <string name="quality_standard">Standardowa</string>
     <string name="refresh">Odśwież</string>
     <string name="show_audio_quality">Pokaż jakość dźwięku</string>
-    <string name="show_audio_quality_subtitle">Informacje Hi-Res, lossless i Dolby na karcie aktywności</string>
+    <string name="show_audio_quality_subtitle">Jakość dźwięku, częstotliwość próbkowania, bitrate i status Bit-Perfect na karcie aktywności</string>
     <string name="source_none">Brak</string>
     <string name="yes">Tak</string>
     <string name="pipeline_pcm_data_rate">Szybkość danych PCM</string>

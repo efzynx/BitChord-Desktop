@@ -321,7 +321,7 @@
     <string name="quality_standard">Standard</string>
     <string name="refresh">Actualiser</string>
     <string name="show_audio_quality">Afficher la qualité audio</string>
-    <string name="show_audio_quality_subtitle">Détails Hi-Res, sans perte et Dolby sur la carte de statut</string>
+    <string name="show_audio_quality_subtitle">Qualité audio, fréquence d’échantillonnage, débit et état Bit-Perfect sur la carte de statut</string>
     <string name="source_none">Aucune</string>
     <string name="yes">Oui</string>
     <string name="pipeline_pcm_data_rate">Débit de données PCM</string>

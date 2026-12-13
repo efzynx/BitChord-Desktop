@@ -321,7 +321,7 @@
     <string name="quality_standard">Standard</string>
     <string name="refresh">Refresh</string>
     <string name="show_audio_quality">Show audio quality</string>
-    <string name="show_audio_quality_subtitle">Hi-Res, lossless and Dolby specs on the presence card</string>
+    <string name="show_audio_quality_subtitle">Audio quality, sample rate, bitrate, and Bit-Perfect status on the presence card</string>
     <string name="source_none">None</string>
     <string name="yes">Yes</string>
     <string name="pipeline_pcm_data_rate">PCM Data Rate</string>

@@ -2346,6 +2346,7 @@ fun BitChordDesktopApp() {
     val discordButton2Text by DesktopDiscordSettings.button2Text.collectAsState()
     val discordButton2Visible by DesktopDiscordSettings.button2Visible.collectAsState()
     val discordShowQuality by DesktopDiscordSettings.showAudioQuality.collectAsState()
+    val bitPerfectStatus by DesktopBitPerfect.status.collectAsState()
     LaunchedEffect(Unit) {
         DesktopDiscordRpc.refreshLocalClient()
         DesktopDiscordRpc.refreshAccountInfo()
@@ -2359,6 +2360,7 @@ fun BitChordDesktopApp() {
         playbackSpeed,
         playback.streamFormat,
         playback.streamSourceId,
+        bitPerfectStatus,
         discordEnabled,
         discordLocal,
         discordToken,
@@ -2372,7 +2374,7 @@ fun BitChordDesktopApp() {
         discordButton2Visible,
         discordShowQuality,
     ) {
-        DesktopDiscordRpc.onPlaybackStateChanged(playbackEngine.state.value, playbackSpeed)
+        DesktopDiscordRpc.onPlaybackStateChanged(playbackEngine.state.value, playbackSpeed, bitPerfectStatus)
     }
     // The account's own history on YouTube Music, which is what the home feed is built out of.
     DisposableEffect(playback.song?.videoId) {
@@ -4216,7 +4218,6 @@ fun BitChordDesktopApp() {
             ?.let(::setOf)
             .orEmpty()
     }
-    val bitPerfectStatus by DesktopBitPerfect.status.collectAsState()
     LaunchedEffect(playback.streamFormat, playback.isPlaying, bitPerfectStatus) {
         DesktopPlayerHost.pipeline.value = playbackEngine.pipeline()
     }

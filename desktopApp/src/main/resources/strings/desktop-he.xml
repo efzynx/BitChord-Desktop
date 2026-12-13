@@ -321,7 +321,7 @@
     <string name="quality_standard">רגילה</string>
     <string name="refresh">רענן</string>
     <string name="show_audio_quality">הצג איכות שמע</string>
-    <string name="show_audio_quality_subtitle">נתוני Hi-Res, ללא אובדן ודולבי בכרטיס הפעילות</string>
+    <string name="show_audio_quality_subtitle">איכות שמע, קצב דגימה, קצב סיביות ומצב Bit-Perfect בכרטיס הפעילות</string>
     <string name="source_none">ללא</string>
     <string name="yes">כן</string>
     <string name="pipeline_pcm_data_rate">קצב נתוני PCM</string>

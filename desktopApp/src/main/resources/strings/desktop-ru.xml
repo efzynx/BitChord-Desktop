@@ -321,7 +321,7 @@
     <string name="quality_standard">Стандартное</string>
     <string name="refresh">Обновить</string>
     <string name="show_audio_quality">Показывать качество звука</string>
-    <string name="show_audio_quality_subtitle">Сведения Hi-Res, Lossless и Dolby на карточке статуса</string>
+    <string name="show_audio_quality_subtitle">Качество звука, частота дискретизации, битрейт и статус Bit-Perfect на карточке статуса</string>
     <string name="source_none">Нет</string>
     <string name="yes">Да</string>
     <string name="pipeline_pcm_data_rate">Битрейт данных PCM</string>

@@ -321,7 +321,7 @@
     <string name="quality_standard">標準</string>
     <string name="refresh">更新</string>
     <string name="show_audio_quality">音質を表示</string>
-    <string name="show_audio_quality_subtitle">プレゼンスカードにハイレゾ・ロスレス・Dolby の詳細を表示します</string>
+    <string name="show_audio_quality_subtitle">プレゼンスカードに音質・サンプルレート・ビットレート・Bit-Perfect の状態を表示します</string>
     <string name="source_none">なし</string>
     <string name="yes">はい</string>
     <string name="pipeline_pcm_data_rate">PCM データレート</string>

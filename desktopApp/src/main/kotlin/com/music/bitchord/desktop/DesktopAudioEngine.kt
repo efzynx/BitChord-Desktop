@@ -559,18 +559,7 @@ class DesktopPlaybackEngine(
         val track = current
         val measured = track?.decoder?.measuredFormat
         val declared = track?.stream?.format
-        val sourceFormat = if (measured != null || declared != null) {
-            DesktopStreamFormat(
-                codec = measured?.codec ?: declared?.codec,
-                kbps = measured?.kbps ?: declared?.kbps,
-                sampleRateHz = measured?.sampleRateHz ?: declared?.sampleRateHz,
-                bitDepth = measured?.bitDepth ?: declared?.bitDepth,
-                channels = measured?.channels ?: declared?.channels,
-                container = measured?.container ?: declared?.container,
-            )
-        } else {
-            null
-        }
+        val sourceFormat = measured?.mergedWith(declared) ?: declared
         val decoded = track?.decoder?.outputFormat
         val out = sink.format
         return DesktopAudioPipeline(
