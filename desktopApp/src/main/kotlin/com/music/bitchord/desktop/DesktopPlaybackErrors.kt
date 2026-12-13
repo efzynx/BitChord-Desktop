@@ -22,7 +22,6 @@ internal class DesktopStrictQualityException(
         SOURCE_NOT_FOUND,
         SOURCE_DISABLED,
         NETWORK_UNSTABLE,
-        BUILTIN_KEY_EXPIRED,
         QUOTA_EXCEEDED,
     }
 }
@@ -58,8 +57,6 @@ internal object DesktopPlaybackErrorFormatter {
     ): String = when (reason) {
         DesktopStrictQualityException.Reason.NETWORK_UNSTABLE ->
             DesktopStrings["d_error_network_unstable", "Your network connection is unstable"]
-        DesktopStrictQualityException.Reason.BUILTIN_KEY_EXPIRED ->
-            DesktopSeededAddon.expiredNotice()
         DesktopStrictQualityException.Reason.QUOTA_EXCEEDED ->
             DesktopStrings[
                 "d_error_quota_tracks",

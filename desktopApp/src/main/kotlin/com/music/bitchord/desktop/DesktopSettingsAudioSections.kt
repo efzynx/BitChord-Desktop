@@ -60,7 +60,7 @@ internal fun LazyListScope.desktopSettingsSourcesSection(
                             config = config,
                             status = state.sourceStatus[config.id],
                             skippedByQuality = config.enabled && !state.audioQuality.permits(config.kind),
-                            onEdit = if (config.kind.needsServer && !config.isBuiltInAddon) {
+                            onEdit = if (config.kind.needsServer) {
                                 { onEditSource(config) }
                             } else null,
                             onToggle = if (config.kind == DesktopSourceKind.YOUTUBE) {

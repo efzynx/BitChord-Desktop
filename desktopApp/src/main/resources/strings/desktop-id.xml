@@ -796,8 +796,6 @@
     <string name="d_upstream_creator">BitChord Asli</string>
     <string name="d_search_addons">Addon</string>
     <string name="d_search_addons_none_enabled">Belum ada addon aktif. Tambahkan atau aktifkan addon di Pengaturan → Sumber dan ekstensi.</string>
-    <string name="d_builtin_badge">Bawaan</string>
-    <string name="d_builtin_addon_detail">Bawaan · FLAC · Lossless · Hi-Res</string>
     <string name="d_quality_lossless">Lossless</string>
     <string name="d_quality_high">Tinggi</string>
     <string name="d_quality_medium">Sedang</string>
@@ -814,7 +812,6 @@
     <string name="d_error_lossless_source_disabled">Belum ada sumber lossless aktif. Aktifkan addon atau ubah ke Auto.</string>
     <string name="d_error_high_source_disabled">Belum ada sumber kualitas tinggi aktif. Aktifkan JioSaavn atau ubah ke Auto.</string>
     <string name="d_error_local_file_missing">File audio tidak ditemukan di penyimpanan</string>
-    <string name="d_builtin_addon_key_expired">Kunci addon bawaan sudah kedaluwarsa. Silakan perbarui BitChord Desktop.</string>
     <string name="d_error_quota_tracks">Kuota harian untuk sumber ini sudah habis. Reset pukul 00.00 WIB, atau gunakan key dengan batas lebih tinggi.</string>
     <string name="d_error_quota_budget">Sumber ini sudah mencapai batas transfer hari ini. Coba lagi besok.</string>
     <string name="d_dl_err_disk_full">Ruang penyimpanan tidak cukup untuk menyimpan lagu ini.</string>

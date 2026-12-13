@@ -616,29 +616,15 @@ internal fun DesktopSourceSettingsRow(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).alpha(enabledAlpha)) {
             Text(config.displayName, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val builtInExpired = config.isBuiltInAddon && config.enabled && DesktopSeededAddon.isKeyExpired()
             Text(
                 when {
-                    builtInExpired -> "${DesktopStrings["d_builtin_badge", "Built-in"]} · ${DesktopSeededAddon.expiredNotice()}"
                     skippedByQuality -> "Skipped at this audio quality"
-                    config.isBuiltInAddon && !config.enabled -> DesktopStrings[
-                        "d_builtin_addon_detail",
-                        "Built-in · FLAC · Lossless · Hi-Res",
-                    ]
-                    status != null -> if (config.isBuiltInAddon) {
-                        "${DesktopStrings["d_builtin_badge", "Built-in"]} · $status"
-                    } else {
-                        status
-                    }
-                    config.isBuiltInAddon -> DesktopStrings[
-                        "d_builtin_addon_detail",
-                        "Built-in · FLAC · Lossless · Hi-Res",
-                    ]
+                    status != null -> status
                     !config.isComplete -> "Setup required"
                     config.kind.needsServer -> "Checking…"
                     else -> config.kind.detail
                 } + if (!config.allowDownloads) " · " + DesktopStrings["source_downloads_off", "Streaming only"] else "",
-                color = if (skippedByQuality || builtInExpired) DesktopAccent else DesktopSecondary,
+                color = if (skippedByQuality) DesktopAccent else DesktopSecondary,
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

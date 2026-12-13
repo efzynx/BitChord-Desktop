@@ -796,8 +796,6 @@
     <string name="d_upstream_creator">原版 BitChord</string>
     <string name="d_search_addons">外掛</string>
     <string name="d_search_addons_none_enabled">未啟用任何外掛。請在 設定 → 來源與擴充功能 中新增或啟用外掛。</string>
-    <string name="d_builtin_badge">內建</string>
-    <string name="d_builtin_addon_detail">內建 · FLAC · 無損 · Hi-Res</string>
     <string name="d_quality_lossless">無損</string>
     <string name="d_quality_high">高音質</string>
     <string name="d_quality_medium">中等</string>
@@ -814,7 +812,6 @@
     <string name="d_error_lossless_source_disabled">尚未啟用無損音源。請啟用外掛或切換為自動。</string>
     <string name="d_error_high_source_disabled">尚未啟用高音質音源。請啟用 JioSaavn 或切換為自動。</string>
     <string name="d_error_local_file_missing">磁碟上找不到音訊檔案</string>
-    <string name="d_builtin_addon_key_expired">內建外掛金鑰已過期，請更新 BitChord Desktop。</string>
     <string name="d_error_quota_tracks">此音源的每日額度已用完。將於 00:00 WIB 重置，或使用更高額度的金鑰。</string>
     <string name="d_error_quota_budget">此音源今日的傳輸配額已用完，請明天再試。</string>
     <string name="d_dl_err_disk_full">儲存空間不足，無法儲存此曲目。</string>

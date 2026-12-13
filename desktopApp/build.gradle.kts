@@ -73,22 +73,6 @@ private fun localProperty(name: String): String =
         .ifBlank { System.getenv(name).orEmpty().trim() }
 
 val desktopModuleIndexUrl = localProperty("MODULE_INDEX_URL")
-val defaultAddonBaseUrl = (
-    providers.gradleProperty("defaultAddonUrl").orNull
-        ?: localProperty("DEFAULT_ADDON_URL").takeIf { it.isNotBlank() }
-        ?: "https://bitchorddesk-addon-efzyn-monochrome.today.ai.id"
-).trim().trimEnd('/').removeSuffix("/manifest.json").trimEnd('/')
-val defaultAddonKeysRaw = (
-    providers.gradleProperty("defaultAddonKey").orNull
-        ?: localProperty("DEFAULT_ADDON_KEY").takeIf { it.isNotBlank() }
-        ?: localProperty("ADDON_KEYS").takeIf { it.isNotBlank() }
-        ?: localProperty("ADDON_PATH")
-)
-    .split(',')
-    .map { it.trim().trim('/') }
-    .filter { it.isNotBlank() }
-    .joinToString(",")
-val defaultAddonUrl = defaultAddonBaseUrl
 
 // Last.fm signs every request with these, so signing in from inside the app
 // needs them at hand. Supplied locally and never committed, as on Android.
@@ -730,8 +714,6 @@ val windowsPortableAssemble by tasks.registering {
     val runtime = configurations.named("runtimeClasspath")
     val version = appVersion
     val moduleIndex = desktopModuleIndexUrl
-    val seededAddonUrl = defaultAddonUrl
-    val seededAddonKeys = defaultAddonKeysRaw
     val lastfmKey = lastfmApiKey
     val lastfmSharedSecret = lastfmSecret
     val listenTogether = listenTogetherServer
@@ -743,7 +725,6 @@ val windowsPortableAssemble by tasks.registering {
     inputs.files(runtime)
     inputs.property("version", version)
     inputs.property("moduleIndex", moduleIndex)
-    inputs.property("defaultAddonHash", "$seededAddonUrl|$seededAddonKeys".hashCode())
     inputs.property("lastfm", lastfmKey.isNotBlank())
     inputs.property("listenTogether", listenTogether.isNotBlank())
     inputs.property("gdrive", driveClientId.isNotBlank())
@@ -782,8 +763,6 @@ val windowsPortableAssemble by tasks.registering {
                 appendLine(")")
                 append("\"%RUNNER%\" %JVM_PROFILE_FLAGS% -Dbitchord.version=$version")
                 if (moduleIndex.isNotBlank()) append(" -Dbitchord.module.index=$moduleIndex")
-                if (seededAddonUrl.isNotBlank()) append(" -Dbitchord.addon.url=$seededAddonUrl")
-                if (seededAddonKeys.isNotBlank()) append(" \"-Dbitchord.addon.keys=$seededAddonKeys\"")
                 if (lastfmKey.isNotBlank() && lastfmSharedSecret.isNotBlank()) {
                     append(" -Dbitchord.lastfm.key=$lastfmKey -Dbitchord.lastfm.secret=$lastfmSharedSecret")
                 }
@@ -1034,12 +1013,6 @@ compose.desktop {
         jvmArgs("-Dbitchord.version=$appVersion")
         if (desktopModuleIndexUrl.isNotBlank()) {
             jvmArgs("-Dbitchord.module.index=$desktopModuleIndexUrl")
-        }
-        if (defaultAddonUrl.isNotBlank()) {
-            jvmArgs("-Dbitchord.addon.url=$defaultAddonUrl")
-        }
-        if (defaultAddonKeysRaw.isNotBlank()) {
-            jvmArgs("-Dbitchord.addon.keys=$defaultAddonKeysRaw")
         }
         if (lastfmApiKey.isNotBlank() && lastfmSecret.isNotBlank()) {
             jvmArgs("-Dbitchord.lastfm.key=$lastfmApiKey", "-Dbitchord.lastfm.secret=$lastfmSecret")

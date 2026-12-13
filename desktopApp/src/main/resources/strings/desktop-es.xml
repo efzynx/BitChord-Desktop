@@ -796,8 +796,6 @@
     <string name="d_upstream_creator">BitChord original</string>
     <string name="d_search_addons">Complementos</string>
     <string name="d_search_addons_none_enabled">No hay complementos habilitados. Añade o habilita uno en Ajustes → Fuentes y extensiones.</string>
-    <string name="d_builtin_badge">Integrado</string>
-    <string name="d_builtin_addon_detail">Integrado · FLAC · Sin pérdida · Hi-Res</string>
     <string name="d_quality_lossless">Sin pérdida</string>
     <string name="d_quality_high">Alta</string>
     <string name="d_quality_medium">Media</string>
@@ -814,7 +812,6 @@
     <string name="d_error_lossless_source_disabled">No hay fuentes sin pérdida activas. Activa un complemento o cambia a Auto.</string>
     <string name="d_error_high_source_disabled">No hay fuentes de alta calidad activas. Activa JioSaavn o cambia a Auto.</string>
     <string name="d_error_local_file_missing">Archivo de audio no encontrado en el disco</string>
-    <string name="d_builtin_addon_key_expired">La clave del complemento integrado ha caducado. Actualiza BitChord Desktop.</string>
     <string name="d_error_quota_tracks">Tu límite diario para esta fuente se ha agotado. Se reinicia a las 00:00 WIB, o usa una clave con un límite mayor.</string>
     <string name="d_error_quota_budget">Esta fuente alcanzó su presupuesto diario de transferencia. Inténtalo de nuevo mañana.</string>
     <string name="d_dl_err_disk_full">No hay suficiente espacio de almacenamiento para guardar esta pista.</string>

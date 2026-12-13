@@ -796,8 +796,6 @@
     <string name="d_upstream_creator">Orijinal BitChord</string>
     <string name="d_search_addons">Eklentiler</string>
     <string name="d_search_addons_none_enabled">Etkin eklenti yok. Ayarlar → Kaynaklar ve uzantılar bölümünden bir eklenti ekleyin veya etkinleştirin.</string>
-    <string name="d_builtin_badge">Dahili</string>
-    <string name="d_builtin_addon_detail">Dahili · FLAC · Kayıpsız · Hi-Res</string>
     <string name="d_quality_lossless">Kayıpsız</string>
     <string name="d_quality_high">Yüksek</string>
     <string name="d_quality_medium">Orta</string>
@@ -814,7 +812,6 @@
     <string name="d_error_lossless_source_disabled">Etkin kayıpsız kaynak yok. Bir eklenti etkinleştirin veya Otomatik’e geçin.</string>
     <string name="d_error_high_source_disabled">Etkin yüksek kaliteli kaynak yok. JioSaavn’ı etkinleştirin veya Otomatik’e geçin.</string>
     <string name="d_error_local_file_missing">Ses dosyası diskte bulunamadı</string>
-    <string name="d_builtin_addon_key_expired">Dahili eklenti anahtarının süresi doldu. Lütfen BitChord Desktop’ı güncelleyin.</string>
     <string name="d_error_quota_tracks">Bu kaynak için günlük limitiniz doldu. 00:00 WIB’de sıfırlanır veya daha yüksek limitli bir anahtar kullanın.</string>
     <string name="d_error_quota_budget">Bu kaynak günlük aktarım bütçesine ulaştı. Yarın tekrar deneyin.</string>
     <string name="d_dl_err_disk_full">Bu parçayı kaydetmek için yeterli depolama alanı yok.</string>

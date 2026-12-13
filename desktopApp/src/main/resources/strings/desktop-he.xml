@@ -796,8 +796,6 @@
     <string name="d_upstream_creator">BitChord המקורי</string>
     <string name="d_search_addons">תוספים</string>
     <string name="d_search_addons_none_enabled">אין תוספים מופעלים. הוסף או הפעל תוסף בהגדרות ← מקורות והרחבות.</string>
-    <string name="d_builtin_badge">מובנה</string>
-    <string name="d_builtin_addon_detail">מובנה · FLAC · Lossless · Hi-Res</string>
     <string name="d_quality_lossless">Lossless</string>
     <string name="d_quality_high">גבוהה</string>
     <string name="d_quality_medium">בינונית</string>
@@ -814,7 +812,6 @@
     <string name="d_error_lossless_source_disabled">אין מקור Lossless פעיל. הפעל תוסף או עבור לאוטומטי.</string>
     <string name="d_error_high_source_disabled">אין מקור באיכות גבוהה פעיל. הפעל את JioSaavn או עבור לאוטומטי.</string>
     <string name="d_error_local_file_missing">קובץ השמע לא נמצא בדיסק</string>
-    <string name="d_builtin_addon_key_expired">מפתח התוסף המובנה פג תוקף. אנא עדכן את BitChord Desktop.</string>
     <string name="d_error_quota_tracks">המכסה היומית שלך למקור זה הסתיימה. היא מתאפסת ב-00:00 WIB, או השתמש במפתח עם מכסה גבוהה יותר.</string>
     <string name="d_error_quota_budget">מקור זה ניצל את תקציב התעבורה היומי שלו. נסה שוב מחר.</string>
     <string name="d_dl_err_disk_full">אין מספיק שטח אחסון כדי לשמור את הרצועה הזו.</string>

@@ -796,8 +796,6 @@
     <string name="d_upstream_creator">Original-BitChord</string>
     <string name="d_search_addons">Addons</string>
     <string name="d_search_addons_none_enabled">Keine Addons aktiviert. Füge unter Einstellungen → Quellen &amp; Erweiterungen ein Addon hinzu oder aktiviere es.</string>
-    <string name="d_builtin_badge">Integriert</string>
-    <string name="d_builtin_addon_detail">Integriert · FLAC · Lossless · Hi-Res</string>
     <string name="d_quality_lossless">Lossless</string>
     <string name="d_quality_high">Hoch</string>
     <string name="d_quality_medium">Mittel</string>
@@ -814,7 +812,6 @@
     <string name="d_error_lossless_source_disabled">Keine Lossless-Quelle aktiv. Aktiviere ein Addon oder wechsle zu Auto.</string>
     <string name="d_error_high_source_disabled">Keine Quelle mit hoher Qualität aktiv. Aktiviere JioSaavn oder wechsle zu Auto.</string>
     <string name="d_error_local_file_missing">Audiodatei auf dem Datenträger nicht gefunden</string>
-    <string name="d_builtin_addon_key_expired">Der Schlüssel des integrierten Addons ist abgelaufen. Bitte aktualisiere BitChord Desktop.</string>
     <string name="d_error_quota_tracks">Dein Tageslimit für diese Quelle ist aufgebraucht. Es wird um 00:00 WIB zurückgesetzt, oder nutze einen Schlüssel mit höherem Limit.</string>
     <string name="d_error_quota_budget">Diese Quelle hat ihr tägliches Transferbudget erreicht. Versuch es morgen erneut.</string>
     <string name="d_dl_err_disk_full">Nicht genügend Speicherplatz, um diesen Titel zu speichern.</string>

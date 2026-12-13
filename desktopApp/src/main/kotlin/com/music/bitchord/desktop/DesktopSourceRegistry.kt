@@ -426,9 +426,6 @@ internal object DesktopSourceRegistry {
                 rememberFailure(DesktopAddonSource.recentNetworkFailure(fallback.config.id, startedAt))
             }
             if (mode.isStrict) {
-                if (owned.config.isBuiltInAddon && DesktopSeededAddon.isKeyExpired()) {
-                    throw DesktopStrictQualityException(mode, DesktopStrictQualityException.Reason.BUILTIN_KEY_EXPIRED)
-                }
                 throw DesktopPlaybackErrorFormatter.strictFailure(mode, lastFailure)
             }
             throw IllegalStateException("${owned.descriptor.name} did not return an audio stream", lastFailure)
@@ -453,12 +450,6 @@ internal object DesktopSourceRegistry {
         }
         if (youtube == null) {
             if (mode.isStrict) {
-                val onlyBuiltInExpired = available.isNotEmpty() &&
-                    available.all { it.config.isBuiltInAddon } &&
-                    DesktopSeededAddon.isKeyExpired()
-                if (onlyBuiltInExpired) {
-                    throw DesktopStrictQualityException(mode, DesktopStrictQualityException.Reason.BUILTIN_KEY_EXPIRED)
-                }
                 throw DesktopPlaybackErrorFormatter.strictFailure(mode, lastFailure)
             }
             error(

@@ -796,8 +796,6 @@
     <string name="d_upstream_creator">मूल BitChord</string>
     <string name="d_search_addons">ऐड-ऑन</string>
     <string name="d_search_addons_none_enabled">कोई ऐड-ऑन सक्षम नहीं है। सेटिंग्स → स्रोत और एक्सटेंशन में ऐड-ऑन जोड़ें या सक्षम करें।</string>
-    <string name="d_builtin_badge">बिल्ट-इन</string>
-    <string name="d_builtin_addon_detail">बिल्ट-इन · FLAC · Lossless · Hi-Res</string>
     <string name="d_quality_lossless">लॉसलेस</string>
     <string name="d_quality_high">उच्च</string>
     <string name="d_quality_medium">मध्यम</string>
@@ -814,7 +812,6 @@
     <string name="d_error_lossless_source_disabled">कोई लॉसलेस स्रोत सक्षम नहीं है। ऐड-ऑन सक्षम करें या ऑटो चुनें।</string>
     <string name="d_error_high_source_disabled">कोई उच्च गुणवत्ता स्रोत सक्षम नहीं है। JioSaavn सक्षम करें या ऑटो चुनें।</string>
     <string name="d_error_local_file_missing">डिस्क पर ऑडियो फ़ाइल नहीं मिली</string>
-    <string name="d_builtin_addon_key_expired">बिल्ट-इन ऐड-ऑन की समाप्त हो गई है। कृपया BitChord Desktop अपडेट करें।</string>
     <string name="d_error_quota_tracks">इस स्रोत के लिए आपकी दैनिक सीमा समाप्त हो गई है। यह 00:00 WIB पर रीसेट होगी, या अधिक सीमा वाली कुंजी का उपयोग करें।</string>
     <string name="d_error_quota_budget">इस स्रोत का दैनिक ट्रांसफर बजट पूरा हो गया है। कल पुनः प्रयास करें।</string>
     <string name="d_dl_err_disk_full">इस ट्रैक को सहेजने के लिए पर्याप्त स्टोरेज स्थान नहीं है।</string>

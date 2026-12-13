@@ -167,12 +167,9 @@ internal data class DesktopSourceConfig(
     val isComplete: Boolean
         get() = !kind.needsServer || baseUrl.isNotBlank()
 
-    val isBuiltInAddon: Boolean
-        get() = DesktopSeededAddon.isBuiltIn(this)
-
     /** Whether this entry exists because the user added it, and so can be edited or removed. */
     val isUserAdded: Boolean
-        get() = (kind == DesktopSourceKind.ADDON || kind == DesktopSourceKind.CUSTOM_MODULE) && !isBuiltInAddon
+        get() = kind == DesktopSourceKind.ADDON || kind == DesktopSourceKind.CUSTOM_MODULE
 }
 
 /**
@@ -180,7 +177,7 @@ internal data class DesktopSourceConfig(
  * order the user added or arranged them in.
  */
 internal fun List<DesktopSourceConfig>.inSourceOrder(): List<DesktopSourceConfig> =
-    sortedWith(compareBy<DesktopSourceConfig>({ it.kind.rank }, { if (it.isBuiltInAddon) 1 else 0 }))
+    sortedBy { it.kind.rank }
 
 /** URL identity used to reject a second config for the same addon. */
 internal fun canonicalSourceUrl(raw: String): String {

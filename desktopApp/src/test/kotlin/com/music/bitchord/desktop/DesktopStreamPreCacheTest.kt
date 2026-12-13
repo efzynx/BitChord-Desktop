@@ -74,7 +74,7 @@ class DesktopStreamPreCacheTest {
                     channels = 2,
                     container = "FLAC",
                 ),
-                sourceId = DesktopSeededAddon.SEEDED_ID,
+                sourceId = "test-addon",
             )
 
             val cached = store.downloadIntoCache(song, DesktopAudioQuality.LOSSLESS, remote)
@@ -82,7 +82,7 @@ class DesktopStreamPreCacheTest {
             assertTrue("Expected multiple 64 KiB Range requests", rangeRequests.get() >= 3)
             assertEquals("flac", cached!!.format.codec)
             assertEquals(960, cached.format.kbps)
-            assertEquals(DesktopSeededAddon.SEEDED_ID, cached.sourceId)
+            assertEquals("test-addon", cached.sourceId)
             assertFalse(cached.windowedReads)
             assertArrayEquals(payload, Files.readAllBytes(Path.of(cached.url)))
 
@@ -128,7 +128,7 @@ class DesktopStreamPreCacheTest {
                 DesktopStream(
                     url = "$baseUrl/a",
                     format = DesktopStreamFormat(codec = "aac", kbps = 256),
-                    sourceId = DesktopSeededAddon.SEEDED_ID,
+                    sourceId = "test-addon",
                 ),
             )
             assertNull(rejected)
@@ -182,7 +182,7 @@ class DesktopStreamPreCacheTest {
             val remote = DesktopStream(
                 url = "http://127.0.0.1:${server.address.port}/media/flaky",
                 format = DesktopStreamFormat(codec = "flac", kbps = 1200, sampleRateHz = 96_000, bitDepth = 24),
-                sourceId = DesktopSeededAddon.SEEDED_ID,
+                sourceId = "test-addon",
             )
 
             val cached = store.downloadIntoCache(song, DesktopAudioQuality.LOSSLESS, remote)

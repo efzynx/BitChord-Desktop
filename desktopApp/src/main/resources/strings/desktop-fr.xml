@@ -796,8 +796,6 @@
     <string name="d_upstream_creator">BitChord original</string>
     <string name="d_search_addons">Modules</string>
     <string name="d_search_addons_none_enabled">Aucun module activé. Ajoutez ou activez un module dans Paramètres → Sources et extensions.</string>
-    <string name="d_builtin_badge">Intégré</string>
-    <string name="d_builtin_addon_detail">Intégré · FLAC · Sans perte · Hi-Res</string>
     <string name="d_quality_lossless">Sans perte</string>
     <string name="d_quality_high">Élevée</string>
     <string name="d_quality_medium">Moyenne</string>
@@ -814,7 +812,6 @@
     <string name="d_error_lossless_source_disabled">Aucune source sans perte active. Activez un module ou passez en Auto.</string>
     <string name="d_error_high_source_disabled">Aucune source haute qualité active. Activez JioSaavn ou passez en Auto.</string>
     <string name="d_error_local_file_missing">Fichier audio introuvable sur le disque</string>
-    <string name="d_builtin_addon_key_expired">La clé du module intégré a expiré. Veuillez mettre à jour BitChord Desktop.</string>
     <string name="d_error_quota_tracks">Votre limite quotidienne pour cette source est épuisée. Elle se réinitialise à 00:00 WIB, ou utilisez une clé avec une limite supérieure.</string>
     <string name="d_error_quota_budget">Cette source a atteint son budget de transfert quotidien. Réessayez demain.</string>
     <string name="d_dl_err_disk_full">Espace de stockage insuffisant pour enregistrer ce titre.</string>

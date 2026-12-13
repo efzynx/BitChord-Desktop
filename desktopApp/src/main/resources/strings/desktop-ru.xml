@@ -796,8 +796,6 @@
     <string name="d_upstream_creator">Оригинальный BitChord</string>
     <string name="d_search_addons">Аддоны</string>
     <string name="d_search_addons_none_enabled">Нет включённых аддонов. Добавьте или включите аддон в Настройки → Источники и расширения.</string>
-    <string name="d_builtin_badge">Встроенный</string>
-    <string name="d_builtin_addon_detail">Встроенный · FLAC · Lossless · Hi-Res</string>
     <string name="d_quality_lossless">Lossless</string>
     <string name="d_quality_high">Высокое</string>
     <string name="d_quality_medium">Среднее</string>
@@ -814,7 +812,6 @@
     <string name="d_error_lossless_source_disabled">Нет включённых источников Lossless. Включите аддон или переключитесь на Авто.</string>
     <string name="d_error_high_source_disabled">Нет включённых источников высокого качества. Включите JioSaavn или переключитесь на Авто.</string>
     <string name="d_error_local_file_missing">Аудиофайл не найден на диске</string>
-    <string name="d_builtin_addon_key_expired">Срок действия ключа встроенного аддона истёк. Пожалуйста, обновите BitChord Desktop.</string>
     <string name="d_error_quota_tracks">Ваш дневной лимит для этого источника исчерпан. Он сбросится в 00:00 WIB, либо используйте ключ с более высоким лимитом.</string>
     <string name="d_error_quota_budget">Этот источник исчерпал дневной лимит трафика. Попробуйте снова завтра.</string>
     <string name="d_dl_err_disk_full">Недостаточно места на диске для сохранения этого трека.</string>

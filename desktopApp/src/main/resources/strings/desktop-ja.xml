@@ -796,8 +796,6 @@
     <string name="d_upstream_creator">オリジナル BitChord</string>
     <string name="d_search_addons">アドオン</string>
     <string name="d_search_addons_none_enabled">有効なアドオンがありません。設定 → ソースと拡張機能 でアドオンを追加または有効にしてください。</string>
-    <string name="d_builtin_badge">内蔵</string>
-    <string name="d_builtin_addon_detail">内蔵 · FLAC · ロスレス · ハイレゾ</string>
     <string name="d_quality_lossless">ロスレス</string>
     <string name="d_quality_high">高音質</string>
     <string name="d_quality_medium">標準</string>
@@ -814,7 +812,6 @@
     <string name="d_error_lossless_source_disabled">有効なロスレス音源がありません。アドオンを有効にするか自動に切り替えてください。</string>
     <string name="d_error_high_source_disabled">有効な高音質音源がありません。JioSaavn を有効にするか自動に切り替えてください。</string>
     <string name="d_error_local_file_missing">ディスク上に音声ファイルが見つかりません</string>
-    <string name="d_builtin_addon_key_expired">内蔵アドオンのキーの有効期限が切れました。BitChord Desktop をアップデートしてください。</string>
     <string name="d_error_quota_tracks">このソースの本日の上限に達しました。00:00 WIB にリセットされます。より高い上限のキーを使うこともできます。</string>
     <string name="d_error_quota_budget">このソースの本日の転送上限に達しました。明日もう一度お試しください。</string>
     <string name="d_dl_err_disk_full">このトラックを保存するためのストレージ容量が不足しています。</string>

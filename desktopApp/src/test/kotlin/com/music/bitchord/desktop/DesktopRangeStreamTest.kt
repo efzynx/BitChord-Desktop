@@ -250,7 +250,7 @@ class DesktopRangeStreamTest {
                 bitDepth = 24,
                 channels = 2,
                 container = "FLAC",
-                sourceId = DesktopSeededAddon.SEEDED_ID,
+                sourceId = "test-addon",
                 createdAtMs = System.currentTimeMillis(),
             )
             val store = DesktopStreamPreCacheStore(cacheDir = tempDir, maxBytes = 4L * 1024L * 1024L)

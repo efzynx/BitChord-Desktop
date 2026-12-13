@@ -169,17 +169,15 @@ class DesktopPersistence(
         // Something is stored and could not be read.
         if ((raw != null || protected != null) && stored == null) {
             DesktopTrackLog.log("stored sources could not be read; leaving them untouched")
-            return DesktopSeededAddon.ensureBuiltIn(
-                listOf(
-                    DesktopSourceConfig("jiosaavn", DesktopSourceKind.JIOSAAVN, enabled = sourceEnabled("jiosaavn")),
-                    DesktopSourceConfig("youtube", DesktopSourceKind.YOUTUBE),
-                ),
+            return listOf(
+                DesktopSourceConfig("jiosaavn", DesktopSourceKind.JIOSAAVN, enabled = sourceEnabled("jiosaavn")),
+                DesktopSourceConfig("youtube", DesktopSourceKind.YOUTUBE),
             ).inSourceOrder()
         }
-        // A build-seeded module index is no longer carried, and the one this app used to ship has
-        // been withdrawn — it answers HTTP 404 now.
+        // A build-seeded module index and previously seeded built-in addon are no longer carried;
+        // drop any persisted legacy entries so only JioSaavn, YouTube, and user-added sources remain.
         val initial = (stored ?: migrateLegacySources())
-            .filterNot { it.kind == DesktopSourceKind.MODULE }
+            .filterNot { it.kind == DesktopSourceKind.MODULE || it.id == LEGACY_SEEDED_ADDON_ID }
         val withBuiltIns = initial.toMutableList().apply {
             if (none { it.kind == DesktopSourceKind.JIOSAAVN }) {
                 add(
@@ -194,15 +192,13 @@ class DesktopPersistence(
                 add(DesktopSourceConfig("youtube", DesktopSourceKind.YOUTUBE))
             }
         }
-        val withSeeded = DesktopSeededAddon.ensureBuiltIn(withBuiltIns)
 
         // YouTube remains the non-removable catalogue fallback, matching the Android source
         // registry.
-        val normalized = withSeeded.map {
+        val normalized = withBuiltIns.map {
             if (it.kind == DesktopSourceKind.YOUTUBE && !it.enabled) it.copy(enabled = true) else it
         }.inSourceOrder()
-        val persistable = normalized.map(DesktopSeededAddon::stripUrlForStorage)
-        if (stored == null || persistable != stored || (DesktopPlatform.isWindows && protected == null)) {
+        if (stored == null || normalized != stored || (DesktopPlatform.isWindows && protected == null)) {
             saveSourceConfigs(normalized)
             if (DesktopPlatform.isWindows && stored == null) {
                 DesktopPreferenceChunks.remove(preferences, KEY_MODULE_INDEX_URL)
@@ -212,14 +208,15 @@ class DesktopPersistence(
     }
 
     internal fun saveSourceConfigs(configs: List<DesktopSourceConfig>) {
-        val normalized = configs.map { config ->
-            when {
-                config.isBuiltInAddon -> DesktopSeededAddon.stripUrlForStorage(config)
-                config.kind == DesktopSourceKind.ADDON ->
+        val normalized = configs
+            .filterNot { it.id == LEGACY_SEEDED_ADDON_ID }
+            .map { config ->
+                if (config.kind == DesktopSourceKind.ADDON) {
                     config.copy(baseUrl = DesktopAddonClient.normalizeBase(config.baseUrl))
-                else -> config
+                } else {
+                    config
+                }
             }
-        }
         val raw = sourceJson.encodeToString(normalized)
         if (DesktopPlatform.isWindows) {
             val sealed = DesktopWindowsCrypto.protect(raw.toByteArray(StandardCharsets.UTF_8))
@@ -520,6 +517,7 @@ class DesktopPersistence(
         private const val KEY_AUDIO_QUALITY_RUNGS = "audio_quality_rungs"
         const val KEY_SOURCE_CONFIGS = "source_configs"
         const val KEY_SOURCE_CONFIGS_PROTECTED = "source_configs_dpapi_v1"
+        private const val LEGACY_SEEDED_ADDON_ID = "bitchord-desktop-addon"
         const val KEY_EXTENSION_REPOS = "byo_extension_repos"
         const val KEY_STREAM_PRIMARY_YOUTUBE = "stream_primary_youtube"
         const val MAX_HISTORY = 100
