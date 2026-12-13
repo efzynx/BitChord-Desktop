@@ -679,21 +679,29 @@ internal fun DesktopLocalMusicPage(
                 DesktopStrings["d_try_different_search", "Try a different search."]
             }
             val openContextMenu = LocalDesktopContextMenu.current
+            val drillGridState = rememberLazyGridState()
+            val drillPadding = pagePadding(
+                start = DesktopPageGutter,
+                end = DesktopPageGutter,
+                top = drillHeaderDp + 16.dp,
+                bottom = 32.dp,
+            )
+            val drillTitles = remember(tracks) { tracks.map(Song::title) }
+            val drillDesc = sort == DesktopLibrarySort.TITLE_DESC
+            val drillAlphabetical = !activeDrill.showTrackNumbers &&
+                (sort == DesktopLibrarySort.TITLE_ASC || sort == DesktopLibrarySort.TITLE_DESC) &&
+                DesktopAlphabetIndex.isAlphabeticallyOrdered(drillTitles, descending = drillDesc)
 
             Box(Modifier.fillMaxSize()) {
                 LazyVerticalGrid(
+                    state = drillGridState,
                     columns = GridCells.Adaptive(minSize = 164.dp),
                     modifier = Modifier
                         .fillMaxSize()
                         .hazeSource(drillHaze)
                         .desktopLayerBackdrop(drillBackdrop, enabled = drillGlassActive)
                         .desktopStickyTopMask(strength = 1f),
-                    contentPadding = pagePadding(
-                        start = DesktopPageGutter,
-                        end = DesktopPageGutter,
-                        top = drillHeaderDp + 16.dp,
-                        bottom = 32.dp,
-                    ),
+                    contentPadding = drillPadding,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -714,6 +722,18 @@ internal fun DesktopLocalMusicPage(
                         emptySubtitle = emptyDrillSubtitle,
                         openContextMenu = openContextMenu,
                         menu = menu,
+                    )
+                }
+                DesktopVerticalScrollbar(
+                    state = drillGridState,
+                    contentPadding = drillPadding,
+                )
+                if (drillAlphabetical) {
+                    DesktopGridAlphabetScrubber(
+                        state = drillGridState,
+                        titles = drillTitles,
+                        descending = drillDesc,
+                        contentPadding = drillPadding,
                     )
                 }
                 val drillShape = RoundedCornerShape(20.dp)
@@ -1076,6 +1096,31 @@ internal fun DesktopLocalMusicPage(
                             )
                         }
                     }
+                }
+                val mainScrollPadding = PaddingValues(top = controlsHeightDp, bottom = 32.dp)
+                DesktopVerticalScrollbar(
+                    state = gridState,
+                    contentPadding = mainScrollPadding,
+                )
+                val scrubberSpec = when (selectedTab) {
+                    0 -> if (sort == DesktopLibrarySort.TITLE_ASC || sort == DesktopLibrarySort.TITLE_DESC) {
+                        val quickOffset = if (searchQuery.isBlank() && codecFilter == LocalCodecFilter.ALL && quickPicks.size >= 4) 1 else 0
+                        val codecOffset = if (losslessCount > 0) 1 else 0
+                        Triple(displayedSongs.map(Song::title), 2 + quickOffset + codecOffset, sort == DesktopLibrarySort.TITLE_DESC)
+                    } else null
+                    1 -> Triple(artists.map(DesktopLocalGroup::title), 2, false)
+                    2 -> Triple(albums.map(DesktopLocalGroup::title), 2, false)
+                    4 -> if (showPlaylistsAndFolders) Triple(folders.map(DesktopLocalGroup::title), 2, false) else null
+                    else -> null
+                }
+                if (scrubberSpec != null) {
+                    DesktopGridAlphabetScrubber(
+                        state = gridState,
+                        titles = scrubberSpec.first,
+                        indexOffset = scrubberSpec.second,
+                        descending = scrubberSpec.third,
+                        contentPadding = mainScrollPadding,
+                    )
                 }
                 val stickyShape = RoundedCornerShape(20.dp)
                 val restingFill = if (DesktopIsDark) Color.White.copy(alpha = 0.06f * (1f - glassAlpha)) else Color.White.copy(alpha = 0.72f * (1f - glassAlpha))

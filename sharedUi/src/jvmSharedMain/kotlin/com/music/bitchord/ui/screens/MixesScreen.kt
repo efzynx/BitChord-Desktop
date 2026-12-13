@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.music.bitchord.ui.components.LocalVerticalScrollChrome
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.HEADER_ART_PX
 import com.music.bitchord.data.model.HomeShelf
@@ -99,6 +100,11 @@ fun MixesScreen(
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val paneWidth = maxWidth
+            LocalVerticalScrollChrome.current.WrapList(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = contentPadding,
+            ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -213,6 +219,7 @@ fun MixesScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

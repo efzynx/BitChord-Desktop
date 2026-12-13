@@ -672,9 +672,13 @@ internal fun DesktopArtistPage(
                 // Android caps the top-songs block and pages it sideways so the release shelves are
                 // not buried under a hundred rows.
                 val top = artist.songs.take(MAX_ARTIST_SONGS)
+                val artistListState = rememberLazyListState()
+                val artistPadding = pagePadding(bottom = 32.dp)
                 Box(Modifier.fillMaxSize()) {
                     LazyColumn(
-                        contentPadding = pagePadding(bottom = 32.dp),
+                        state = artistListState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = artistPadding,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         item(key = "artist-header") {
@@ -802,6 +806,10 @@ internal fun DesktopArtistPage(
                             }
                         }
                     }
+                    DesktopVerticalScrollbar(
+                        state = artistListState,
+                        contentPadding = artistPadding,
+                    )
                 }
             }
         }

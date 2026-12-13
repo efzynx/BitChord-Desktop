@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import com.music.bitchord.ui.components.LocalVerticalScrollChrome
 import com.music.bitchord.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -127,6 +128,11 @@ fun LibraryScreen(
         state = pullState,
         modifier = modifier,
     ) {
+        LocalVerticalScrollChrome.current.WrapList(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+        ) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -227,6 +233,7 @@ fun LibraryScreen(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -439,15 +446,25 @@ fun LibraryGridPage(
     // more deliberate signal than a pin and is left to reorder the whole grid,
     // pinned cards included.
     val sortedShelf = shelf.pinnedFirst(pinnedPlaylists).sortedForLibrary(librarySort)
+    val sortedTitles = remember(sortedShelf) { sortedShelf.items.map(ShelfItem::title) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val grid = libraryGrid(maxWidth - PAGE_GUTTER * 2)
+        LocalVerticalScrollChrome.current.WrapAlphabetGrid(
+            state = gridState,
+            titles = sortedTitles,
+            modifier = Modifier.fillMaxSize(),
+            indexOffset = if (onNewPlaylist != null) 1 else 0,
+            descending = librarySort == LibrarySort.TITLE_DESC,
+            enabled = true,
+            contentPadding = contentPadding,
+        ) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(grid.columns),
             state = gridState,
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
             verticalArrangement = Arrangement.spacedBy(20.dp),
-            modifier = Modifier.padding(horizontal = PAGE_GUTTER),
+            modifier = Modifier.fillMaxSize().padding(horizontal = PAGE_GUTTER),
         ) {
             if (onNewPlaylist != null) {
                 item(key = "leading") {
@@ -469,6 +486,7 @@ fun LibraryGridPage(
                     isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
                 )
             }
+        }
         }
     }
 }
