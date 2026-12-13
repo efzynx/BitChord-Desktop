@@ -192,4 +192,48 @@ class DesktopPhase2FeaturesTest {
             )
         }
     }
+
+    @Test
+    fun `MainPlayer style parses stored keys and updates settings state`() {
+        assertEquals(DesktopMainPlayerStyle.DEFAULT, DesktopMainPlayerStyle.stored("default"))
+        assertEquals(DesktopMainPlayerStyle.TURNTABLE, DesktopMainPlayerStyle.stored("turntable"))
+        assertEquals(DesktopMainPlayerStyle.DEFAULT, DesktopMainPlayerStyle.stored("unknown"))
+
+        val previousStyle = DesktopAppearanceSettings.mainPlayerStyle.value
+        val previousDisc = DesktopAppearanceSettings.turntableDiscScale.value
+        val previousArtist = DesktopAppearanceSettings.turntableArtistScale.value
+        val previousDeck = DesktopAppearanceSettings.turntableDeckScale.value
+        val previousWindowGlow = DesktopAppearanceSettings.ambientWindowGlowIntensity.value
+        val previousPlayerGlow = DesktopAppearanceSettings.mainPlayerGlowIntensity.value
+        try {
+            DesktopAppearanceSettings.setMainPlayerStyle(DesktopMainPlayerStyle.TURNTABLE)
+            assertEquals(DesktopMainPlayerStyle.TURNTABLE, DesktopAppearanceSettings.mainPlayerStyle.value)
+            DesktopAppearanceSettings.setMainPlayerStyle(DesktopMainPlayerStyle.DEFAULT)
+            assertEquals(DesktopMainPlayerStyle.DEFAULT, DesktopAppearanceSettings.mainPlayerStyle.value)
+
+            DesktopAppearanceSettings.setTurntableDiscScale(1.20f)
+            DesktopAppearanceSettings.setTurntableArtistScale(1.50f)
+            DesktopAppearanceSettings.setTurntableDeckScale(1.15f)
+            assertEquals(1.20f, DesktopAppearanceSettings.turntableDiscScale.value)
+            assertEquals(1.50f, DesktopAppearanceSettings.turntableArtistScale.value)
+            assertEquals(1.15f, DesktopAppearanceSettings.turntableDeckScale.value)
+
+            DesktopAppearanceSettings.setAmbientWindowGlowIntensity(0.45f)
+            DesktopAppearanceSettings.setMainPlayerGlowIntensity(0.80f)
+            assertEquals(0.45f, DesktopAppearanceSettings.ambientWindowGlowIntensity.value)
+            assertEquals(0.80f, DesktopAppearanceSettings.mainPlayerGlowIntensity.value)
+
+            DesktopAppearanceSettings.resetTurntableLayoutScales()
+            assertEquals(DesktopAppearanceSettings.DEFAULT_TURNTABLE_DISC_SCALE, DesktopAppearanceSettings.turntableDiscScale.value)
+            assertEquals(DesktopAppearanceSettings.DEFAULT_TURNTABLE_ARTIST_SCALE, DesktopAppearanceSettings.turntableArtistScale.value)
+            assertEquals(DesktopAppearanceSettings.DEFAULT_TURNTABLE_DECK_SCALE, DesktopAppearanceSettings.turntableDeckScale.value)
+        } finally {
+            DesktopAppearanceSettings.setMainPlayerStyle(previousStyle)
+            DesktopAppearanceSettings.setTurntableDiscScale(previousDisc)
+            DesktopAppearanceSettings.setTurntableArtistScale(previousArtist)
+            DesktopAppearanceSettings.setTurntableDeckScale(previousDeck)
+            DesktopAppearanceSettings.setAmbientWindowGlowIntensity(previousWindowGlow)
+            DesktopAppearanceSettings.setMainPlayerGlowIntensity(previousPlayerGlow)
+        }
+    }
 }

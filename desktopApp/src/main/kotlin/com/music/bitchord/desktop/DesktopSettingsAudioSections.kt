@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -249,6 +250,7 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
     bitPerfectVolumeMode: DesktopBitPerfectVolumeMode,
 ) {
     item(key = "cat_playback_output") {
+        var dacOptionsOpen by remember { mutableStateOf(false) }
         val footer = if (bitPerfectReady) {
             DesktopStrings[
                 "bit_perfect_bypassed_footer",
@@ -275,32 +277,46 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
             }
             if (bitPerfectMode.isEnabled && bitPerfectSupported) {
                 val convTitle = DesktopStrings["convert_for_limited_dac", "Convert for lower-spec DACs"]
-                row(convTitle, "convert", "resample", "dac", "bitperfect") {
-                    DesktopSettingsSubRow(
-                        title = convTitle,
-                        subtitle = DesktopStrings[
-                            "convert_for_limited_dac_subtitle",
-                            "Converts tracks above your DAC's limit to its highest format. Tracks may take longer to start and won't be bit-perfect to the original.",
-                        ],
-                        checked = convertForLimitedDac,
-                        onCheckedChange = DesktopBitPerfect::setConvertForLimitedDac,
-                    )
-                }
                 val fixedVolTitle = DesktopStrings["bit_perfect_fixed_volume", "Fixed 100% volume (0 dB)"]
-                row(fixedVolTitle, "volume", "fixed", "100%", "0 db", "dac", "hardware", "bitperfect", divided = false) {
-                    DesktopSettingsSubRow(
-                        title = fixedVolTitle,
-                        subtitle = DesktopStrings[
-                            "bit_perfect_fixed_volume_subtitle",
-                            "Keeps app and DAC mixer volume locked at 100% (0 dB) for external DACs with a physical knob. Turn off to use the in-app slider for laptop or buttonless DACs.",
-                        ],
-                        checked = bitPerfectVolumeMode == DesktopBitPerfectVolumeMode.FIXED_FULL,
-                        onCheckedChange = { fixed ->
-                            DesktopBitPerfect.setVolumeMode(
-                                if (fixed) DesktopBitPerfectVolumeMode.FIXED_FULL else DesktopBitPerfectVolumeMode.HARDWARE_DAC,
-                            )
-                        },
-                    )
+                row(
+                    DesktopStrings["d_dac_options_title", "DAC & conversion options"],
+                    convTitle, fixedVolTitle,
+                    "convert", "resample", "dac", "volume", "fixed", "100%", "0 db", "hardware", "bitperfect",
+                    divided = false,
+                ) {
+                    DesktopExpandableSubBranch(
+                        title = DesktopStrings["d_dac_options_title", "DAC & conversion options"],
+                        expanded = dacOptionsOpen || search.isSearching,
+                        onToggleExpand = { dacOptionsOpen = !dacOptionsOpen },
+                    ) {
+                        DesktopSettingsSubRow(
+                            title = convTitle,
+                            subtitle = DesktopStrings[
+                                "convert_for_limited_dac_subtitle",
+                                "Converts tracks above your DAC's limit to its highest format. Tracks may take longer to start and won't be bit-perfect to the original.",
+                            ],
+                            checked = convertForLimitedDac,
+                            onCheckedChange = DesktopBitPerfect::setConvertForLimitedDac,
+                            insetStart = 0.dp,
+                            endPadding = 0.dp,
+                        )
+                        HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                        DesktopSettingsSubRow(
+                            title = fixedVolTitle,
+                            subtitle = DesktopStrings[
+                                "bit_perfect_fixed_volume_subtitle",
+                                "Keeps app and DAC mixer volume locked at 100% (0 dB) for external DACs with a physical knob. Turn off to use the in-app slider for laptop or buttonless DACs.",
+                            ],
+                            checked = bitPerfectVolumeMode == DesktopBitPerfectVolumeMode.FIXED_FULL,
+                            onCheckedChange = { fixed ->
+                                DesktopBitPerfect.setVolumeMode(
+                                    if (fixed) DesktopBitPerfectVolumeMode.FIXED_FULL else DesktopBitPerfectVolumeMode.HARDWARE_DAC,
+                                )
+                            },
+                            insetStart = 0.dp,
+                            endPadding = 0.dp,
+                        )
+                    }
                 }
             }
             val deviceTitle = DesktopStrings["pipeline_output_device", "Output device"]

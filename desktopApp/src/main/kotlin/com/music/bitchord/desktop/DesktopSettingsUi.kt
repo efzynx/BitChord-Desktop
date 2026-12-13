@@ -167,6 +167,7 @@ internal class SettingsSearchFilter(
     val pageTitle: String? = null,
 ) {
     private val needle = query.trim()
+    val isSearching: Boolean get() = needle.isNotEmpty()
     var anyMatch = false
         private set
 

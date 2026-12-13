@@ -1,6 +1,11 @@
 package com.music.bitchord.desktop
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -8,6 +13,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
@@ -267,6 +274,193 @@ internal fun DesktopSettingsRow(
     }
 }
 
+/**
+ * A top-level settings row that stays collapsed by default and reveals nested controls
+ * underneath when clicked (or automatically while searching).
+ */
+@Composable
+internal fun DesktopExpandableSettingsBranch(
+    icon: ImageVector? = null,
+    title: String,
+    subtitle: String? = null,
+    value: String? = null,
+    badge: String? = null,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    enabled: Boolean = true,
+    insetStart: Dp = 0.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val chevronAngle by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "expandBranchChevron",
+    )
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .desktopRowClickable(enabled = enabled) { onToggleExpand() }
+                .alpha(if (enabled) 1f else 0.45f)
+                .heightIn(min = 52.dp)
+                .padding(start = DesktopRowPaddingH + insetStart, end = DesktopRowPaddingH, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(icon, null, tint = DesktopInk, modifier = Modifier.size(DesktopIconSize))
+                Spacer(Modifier.width(DesktopIconGap))
+            }
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = DesktopInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (badge != null) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = badge.uppercase(Locale.ROOT),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = DesktopAccent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(DesktopInk.copy(alpha = 0.12f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopSecondary,
+                        maxLines = 5,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            if (!value.isNullOrBlank()) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DesktopSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = DesktopSecondary.copy(alpha = 0.78f),
+                modifier = Modifier.size(20.dp).rotate(chevronAngle),
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded && enabled,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = DesktopDividerInset, end = DesktopRowPaddingH, bottom = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(DesktopInk.copy(alpha = if (DesktopIsDark) 0.045f else 0.04f))
+                    .border(0.5.dp, DesktopCardEdge, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content,
+            )
+        }
+    }
+}
+
+/**
+ * Compact indented sub-branch tucked underneath an enabled toggle setting (such as Liquid Glass
+ * or Ambient artwork glow). Collapsed by default so nested options stay out of the way until clicked.
+ */
+@Composable
+internal fun DesktopExpandableSubBranch(
+    title: String,
+    subtitle: String? = null,
+    value: String? = null,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    insetStart: Dp = DesktopDividerInset,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val chevronAngle by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "expandSubBranchChevron",
+    )
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .desktopRowClickable { onToggleExpand() }
+                .padding(start = insetStart, end = DesktopRowPaddingH, top = 8.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = DesktopInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopSecondary,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            if (!value.isNullOrBlank()) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DesktopSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = DesktopSecondary,
+                modifier = Modifier.size(20.dp).rotate(chevronAngle),
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = insetStart, end = DesktopRowPaddingH, bottom = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(DesktopInk.copy(alpha = if (DesktopIsDark) 0.045f else 0.04f))
+                    .border(0.5.dp, DesktopCardEdge, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content,
+            )
+        }
+    }
+}
+
 @Composable
 internal fun DesktopSettingsEffectNote(
     text: String,
@@ -341,6 +535,66 @@ internal fun DesktopLiquidGlassScaleSlider(
         DesktopAppearanceSettings.MIN_LIQUID_GLASS_SCALE,
         DesktopAppearanceSettings.MAX_LIQUID_GLASS_SCALE,
     )
+    DesktopLabeledScaleSlider(
+        title = title,
+        subtitle = subtitle,
+        badgeText = "$clamped / 10",
+        value = clamped.toFloat(),
+        valueRange = DesktopAppearanceSettings.MIN_LIQUID_GLASS_SCALE.toFloat()..
+            DesktopAppearanceSettings.MAX_LIQUID_GLASS_SCALE.toFloat(),
+        steps = 8,
+        minLabel = "1",
+        midLabel = "5",
+        maxLabel = "10",
+        onValueChange = { raw -> onValueChange(raw.roundToInt()) },
+    )
+}
+
+@Composable
+internal fun DesktopPercentScaleSlider(
+    title: String,
+    subtitle: String,
+    value: Float,
+    min: Float,
+    max: Float,
+    onValueChange: (Float) -> Unit,
+) {
+    val clamped = value.coerceIn(min, max)
+    val pct = (clamped * 100f).roundToInt()
+    val minPct = (min * 100f).roundToInt()
+    val maxPct = (max * 100f).roundToInt()
+    val midPct = ((minPct + maxPct) / 2f).roundToInt()
+    val steps = (((maxPct - minPct) / 5) - 1).coerceAtLeast(0)
+    DesktopLabeledScaleSlider(
+        title = title,
+        subtitle = subtitle,
+        badgeText = "$pct%",
+        value = clamped,
+        valueRange = min..max,
+        steps = steps,
+        minLabel = "$minPct%",
+        midLabel = "$midPct%",
+        maxLabel = "$maxPct%",
+        onValueChange = { raw ->
+            val stepped = ((raw * 100f).roundToInt() / 5) * 5 / 100f
+            onValueChange(stepped.coerceIn(min, max))
+        },
+    )
+}
+
+@Composable
+private fun DesktopLabeledScaleSlider(
+    title: String,
+    subtitle: String,
+    badgeText: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    minLabel: String,
+    midLabel: String,
+    maxLabel: String,
+    onValueChange: (Float) -> Unit,
+) {
     Column(Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -368,7 +622,7 @@ internal fun DesktopLiquidGlassScaleSlider(
                     .padding(horizontal = 9.dp, vertical = 4.dp),
             ) {
                 Text(
-                    text = "$clamped / 10",
+                    text = badgeText,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = DesktopInk,
@@ -377,20 +631,19 @@ internal fun DesktopLiquidGlassScaleSlider(
         }
         Spacer(Modifier.height(4.dp))
         DesktopBareSlider(
-            value = clamped.toFloat(),
-            onValueChange = { raw -> onValueChange(raw.roundToInt()) },
-            valueRange = DesktopAppearanceSettings.MIN_LIQUID_GLASS_SCALE.toFloat()..
-                DesktopAppearanceSettings.MAX_LIQUID_GLASS_SCALE.toFloat(),
-            steps = 8,
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            steps = steps,
             modifier = Modifier.fillMaxWidth().height(28.dp),
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("1", style = MaterialTheme.typography.labelSmall, color = DesktopSecondary)
-            Text("5", style = MaterialTheme.typography.labelSmall, color = DesktopSecondary)
-            Text("10", style = MaterialTheme.typography.labelSmall, color = DesktopSecondary)
+            Text(minLabel, style = MaterialTheme.typography.labelSmall, color = DesktopSecondary)
+            Text(midLabel, style = MaterialTheme.typography.labelSmall, color = DesktopSecondary)
+            Text(maxLabel, style = MaterialTheme.typography.labelSmall, color = DesktopSecondary)
         }
     }
 }
@@ -402,6 +655,8 @@ internal fun DesktopSettingsSubRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
+    insetStart: Dp = DesktopDividerInset,
+    endPadding: Dp = DesktopRowPaddingH,
 ) {
     Row(
         modifier = Modifier
@@ -409,10 +664,10 @@ internal fun DesktopSettingsSubRow(
             .desktopRowClickable(enabled = enabled) { onCheckedChange(!checked) }
             .alpha(if (enabled) 1f else 0.45f)
             .padding(
-                start = DesktopDividerInset,
-                end = DesktopRowPaddingH,
-                top = if (LocalDesktopSubRowStandalone.current) 10.dp else 2.dp,
-                bottom = 12.dp,
+                start = insetStart,
+                end = endPadding,
+                top = if (insetStart == 0.dp) 4.dp else if (LocalDesktopSubRowStandalone.current) 10.dp else 2.dp,
+                bottom = if (insetStart == 0.dp) 4.dp else 12.dp,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {

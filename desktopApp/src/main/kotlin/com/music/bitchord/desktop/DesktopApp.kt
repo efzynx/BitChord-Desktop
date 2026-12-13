@@ -5153,12 +5153,14 @@ fun BitChordDesktopApp() {
                             },
                         )
                     }
+                    val mainPlayerStyle by DesktopAppearanceSettings.mainPlayerStyle.collectAsState()
                     DesktopPlayerSheet(
                         visible = playerSheetVisible,
                         onDismiss = {
                             DesktopWindowMode.exit()
                             overlays.nowPlaying = false
                         },
+                        showCloseButton = mainPlayerStyle != DesktopMainPlayerStyle.TURNTABLE,
                         playerHaze = playerHaze,
                         playerBackdrop = playerBackdrop,
                     ) { windowWidth, windowHeight ->
@@ -5179,11 +5181,122 @@ fun BitChordDesktopApp() {
                             ?: current
                         val playerLightTheme = !LocalDesktopPalette.current.isDark
                         val playerInk = if (playerLightTheme) Color(0xFF0A0A0C) else Color.White
+                        val mainPlayerGlowIntensity by DesktopAppearanceSettings.mainPlayerGlowIntensity.collectAsState()
                         CompositionLocalProvider(
                             LocalContentColor provides playerInk,
                             com.music.bitchord.ui.player.LocalPlayerSurfaceInk provides playerInk,
                             com.music.bitchord.ui.player.LocalPlayerLightTheme provides playerLightTheme,
+                            com.music.bitchord.ui.player.LocalPlayerBackdropIntensity provides mainPlayerGlowIntensity,
                         ) {
+                        if (mainPlayerStyle == DesktopMainPlayerStyle.TURNTABLE) {
+                            val selectedAudioId by DesktopAudioDevices.selected.collectAsState()
+                            val audioChanges by DesktopAudioDevices.changes.collectAsState()
+                            val audioDeviceLabel = remember(selectedAudioId, audioChanges, bitPerfectStatus) {
+                                when {
+                                    bitPerfectStatus.active && !bitPerfectStatus.deviceName.isNullOrBlank() ->
+                                        buildString {
+                                            append(bitPerfectStatus.deviceName)
+                                            if (bitPerfectStatus.sampleRateHz > 0) {
+                                                append(" · ")
+                                                append(formatRateKhz(bitPerfectStatus.sampleRateHz))
+                                            }
+                                        }
+                                    selectedAudioId != DesktopAudioDevices.SYSTEM_DEFAULT ->
+                                        DesktopAudioDevices.available().firstOrNull { it.id == selectedAudioId }?.name
+                                            ?: DesktopStrings["d_system_default", "System default"]
+                                    else -> DesktopStrings["d_system_default", "System default"]
+                                }
+                            }
+                            val originLabel = openedCollection?.title
+                                ?: openedArtist?.name
+                                ?: openedSubsonicLibrary?.title
+                                ?: destination.label
+                            val audioSpecLine = remember(playback.streamFormat, playback.streamSourceId, bitPerfectStatus) {
+                                desktopAudioQualityLine(
+                                    stats = playback.streamFormat?.nerdSnapshot(playback.streamSourceId),
+                                    bitPerfect = bitPerfectStatus,
+                                )
+                            }
+                            DesktopTurntablePlayerScreen(
+                                song = playerSong,
+                                playedBy = partyState.playback.startedByName?.takeIf { partyState.inParty },
+                                isPlaying = playback.isPlaying,
+                                isLoading = playback.isLoading,
+                                position = playerPosition,
+                                durationMs = playback.durationMs,
+                                queue = liveQueue.songs,
+                                queueIndex = liveQueue.index,
+                                hasPrevious = liveQueue.hasPrevious,
+                                hasNext = liveQueue.hasNext,
+                                repeatMode = repeatMode,
+                                shuffleEnabled = shuffle,
+                                likeStatus = when (current.videoId) {
+                                    in likedIds -> LikeStatus.LIKE
+                                    in dislikedIds -> LikeStatus.DISLIKE
+                                    else -> LikeStatus.INDIFFERENT
+                                },
+                                volume = playback.volume,
+                                originLabel = originLabel,
+                                streamFormat = playback.streamFormat,
+                                streamSourceId = playback.streamSourceId,
+                                audioSpecLine = audioSpecLine,
+                                audioDeviceLabel = audioDeviceLabel,
+                                miniPlayerOpen = miniPlayerOpen,
+                                lyrics = sharedLyrics,
+                                lyricsSource = sharedLyricsSource,
+                                lyricsProviderStates = providerStates,
+                                onSelectLyricsProvider = { source -> lyricsOnly = source.label },
+                                lyricsUnavailable = sharedLyricsUnavailable,
+                                onBack = {
+                                    DesktopWindowMode.exit()
+                                    overlays.nowPlaying = false
+                                },
+                                onToggleMiniPlayer = DesktopMiniPlayer::toggle,
+                                onOpenAudioOutput = { overlays.audioOutput = true },
+                                onOpenMenu = {
+                                    playerMenuAnchor.value = com.music.bitchord.ui.components.MenuAnchor.consume()
+                                    playerMenuOpen = true
+                                },
+                                onToggleLike = { toggleLike(current) },
+                                onPlayPause = ::togglePlayPauseFromUser,
+                                onNext = ::playNext,
+                                onPrevious = ::playPrevious,
+                                onSeek = ::seekPlayer,
+                                onSeekFraction = { fraction ->
+                                    val duration = playbackEngine.state.value.durationMs
+                                    if (duration > 0) seekPlayer((fraction * duration).toLong())
+                                },
+                                onVolumeChange = { nextVol ->
+                                    volume = nextVol
+                                    persistence.saveString("volume", nextVol.toString())
+                                    playbackEngine.setVolume(nextVol)
+                                },
+                                onToggleMute = ::toggleMuteAudio,
+                                onToggleShuffle = { setShuffle(!shuffle) },
+                                onCycleRepeat = ::cycleRepeatMode,
+                                onJumpTo = ::playQueueIndex,
+                                onRemoveFromQueue = ::removeFromQueue,
+                                onOpenAlbum = { id ->
+                                    overlays.nowPlaying = false
+                                    openAlbum(id)
+                                },
+                                onOpenArtist = { id, name ->
+                                    overlays.nowPlaying = false
+                                    if (id != null) {
+                                        openArtist(id, name)
+                                    } else {
+                                        scope.launch {
+                                            YtMusicRepository.findArtistPageId(name).getOrNull()
+                                                ?.let { found -> openArtist(found, name) }
+                                        }
+                                    }
+                                },
+                                onOpenListenTogether = {
+                                    overlays.nowPlaying = false
+                                    overlays.listenTogether = true
+                                },
+                            )
+                        } else {
                         NowPlayingScreen(
                             song = playerSong,
                             isPlaying = playback.isPlaying,
@@ -5311,6 +5424,7 @@ fun BitChordDesktopApp() {
                             menuOpen = { playerMenuOpen },
                         )
                         }
+                        }
                         Spacer(
                             Modifier
                                 .matchParentSize()
@@ -5356,7 +5470,8 @@ fun BitChordDesktopApp() {
                                         )
                                     }
                                     ?: current
-                                Box(Modifier.fillMaxSize()) {
+                                var sheetSize by remember { mutableStateOf(IntSize.Zero) }
+                                Box(Modifier.fillMaxSize().onSizeChanged { sheetSize = it }) {
                                     Box(
                                         Modifier
                                             .fillMaxSize()
@@ -5379,10 +5494,18 @@ fun BitChordDesktopApp() {
                                                 if (anchor == null) return@offset IntOffset(0, 0)
                                                 val margin = 12
                                                 val menuW = if (menuSize.width > 0) menuSize.width else with(density) { 260.dp.roundToPx() }
+                                                val menuH = if (menuSize.height > 0) menuSize.height else with(density) { 360.dp.roundToPx() }
                                                 val relRight = (anchor.right - sheetOrigin.value.x).roundToInt()
                                                 val relBottom = (anchor.bottom - sheetOrigin.value.y).roundToInt()
-                                                val targetX = (relRight - menuW).coerceAtLeast(margin)
-                                                val targetY = (relBottom + 6).coerceAtLeast(margin)
+                                                val relTop = (anchor.top - sheetOrigin.value.y).roundToInt()
+                                                val maxX = if (sheetSize.width > 0) (sheetSize.width - menuW - margin).coerceAtLeast(margin) else Int.MAX_VALUE
+                                                val targetX = (relRight - menuW).coerceIn(margin, maxX)
+                                                val downY = relBottom + 6
+                                                val targetY = if (sheetSize.height > 0 && downY + menuH > sheetSize.height - margin) {
+                                                    (relTop - menuH - 6).coerceAtLeast(margin)
+                                                } else {
+                                                    downY.coerceAtLeast(margin)
+                                                }
                                                 IntOffset(targetX, targetY)
                                             },
                                     ) {
@@ -5667,7 +5790,10 @@ fun BitChordDesktopApp() {
                         )
                     }
                     if (overlays.audioOutput) {
-                        DesktopAudioOutputDialog(onDismiss = { overlays.audioOutput = false })
+                        DesktopAudioOutputDialog(
+                            onDismiss = { overlays.audioOutput = false },
+                            onOpenPipeline = { overlays.pipeline = true },
+                        )
                     }
                     if (overlays.pipeline) {
                         DesktopAudioPipelineDialog(
