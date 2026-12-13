@@ -29,7 +29,8 @@ internal object DesktopArtworkMesh {
 
     private const val MESH_VIBRANCE = 1.12f
     private const val MESH_FLOOR = 0.045f
-    private const val MESH_DARK_CEIL = 0.36f
+    private const val MESH_DARK_NEUTRAL_CEIL = 0.30f
+    private const val MESH_DARK_COLOR_CEIL = 0.56f
 
     /** Averages [source] into the mesh texture, flipped top to bottom and then rotated sideways. */
     fun of(source: ImageBitmap, seed: Int, lightTheme: Boolean = false): ImageBitmap? {
@@ -239,10 +240,18 @@ internal object DesktopArtworkMesh {
             else -> 60f * (((r - g) / delta) + 4f)
         }
         saturation = (saturation * MESH_VIBRANCE).coerceAtMost(1f)
+        // Neutral/white areas stay capped darker so white covers never wash out light text,
+        // while saturated cover colors retain their vivid ambient glow across pages.
+        val ceil = if (saturation < 0.18f) {
+            MESH_DARK_NEUTRAL_CEIL
+        } else {
+            val t = ((saturation - 0.18f) / 0.32f).coerceIn(0f, 1f)
+            MESH_DARK_NEUTRAL_CEIL + (MESH_DARK_COLOR_CEIL - MESH_DARK_NEUTRAL_CEIL) * t
+        }
         return hslToArgb(
             if (hue < 0f) hue + 360f else hue,
             saturation,
-            lightness.coerceIn(MESH_FLOOR, MESH_DARK_CEIL),
+            lightness.coerceIn(MESH_FLOOR, ceil),
         )
     }
 

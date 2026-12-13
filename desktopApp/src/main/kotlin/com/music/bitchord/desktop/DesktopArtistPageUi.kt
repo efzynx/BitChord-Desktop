@@ -557,6 +557,7 @@ internal fun DesktopPageBackdrop(
     flatDominant: Boolean = false,
 ) {
     val disableBlendEffects by DesktopAppearanceSettings.disableBlendEffects.collectAsState()
+    val glowIntensity by DesktopAppearanceSettings.ambientWindowGlowIntensity.collectAsState()
     val isDark = DesktopIsDark
     val bg = DesktopBackground
     Box(
@@ -564,31 +565,37 @@ internal fun DesktopPageBackdrop(
             .fillMaxSize()
             .then(if (transparentBase) Modifier else Modifier.background(bg)),
     ) {
-        if (artworkUrl == null || disableBlendEffects) return@Box
-        if (flatDominant) {
-            DesktopFlatDominantBackdrop(artworkUrl, lightTheme = !isDark)
-            return@Box
-        }
-        DesktopMesh(artworkUrl, lightTheme = !isDark)
+        if (artworkUrl == null || disableBlendEffects || glowIntensity <= 0.001f) return@Box
         Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    if (isDark) {
-                        listOf(
-                            Color.Black.copy(alpha = 0.50f),
-                            Color.Black.copy(alpha = 0.68f),
-                            Color.Black.copy(alpha = 0.82f),
-                        )
-                    } else {
-                        listOf(
-                            Color.Transparent,
-                            bg.copy(alpha = 0.28f),
-                            bg.copy(alpha = 0.54f),
-                        )
-                    },
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = glowIntensity.coerceIn(0f, 1f) },
+        ) {
+            if (flatDominant) {
+                DesktopFlatDominantBackdrop(artworkUrl, lightTheme = !isDark)
+                return@Box
+            }
+            DesktopMesh(artworkUrl, lightTheme = !isDark)
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        if (isDark) {
+                            listOf(
+                                Color.Black.copy(alpha = 0.14f),
+                                Color.Black.copy(alpha = 0.22f),
+                                Color.Black.copy(alpha = 0.34f),
+                            )
+                        } else {
+                            listOf(
+                                Color.Transparent,
+                                bg.copy(alpha = 0.22f),
+                                bg.copy(alpha = 0.44f),
+                            )
+                        },
+                    ),
                 ),
-            ),
-        )
+            )
+        }
     }
 }
 

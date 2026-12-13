@@ -59,6 +59,7 @@ import kotlinx.coroutines.launch
 internal fun DesktopPlayerSheet(
     visible: Boolean,
     onDismiss: () -> Unit,
+    showCloseButton: Boolean = true,
     playerHaze: HazeState = remember { HazeState() },
     playerBackdrop: DesktopLayerBackdrop = rememberDesktopLayerBackdrop(),
     content: @Composable BoxScope.(windowWidth: Dp, windowHeight: Dp) -> Unit,
@@ -120,7 +121,7 @@ internal fun DesktopPlayerSheet(
                 ) {
                     content(windowWidth, windowHeight)
                 }
-                if (!videoFullscreen) {
+                if (!videoFullscreen && showCloseButton) {
                     DesktopClosePlayerButton(
                         onClick = onDismiss,
                         modifier = Modifier
