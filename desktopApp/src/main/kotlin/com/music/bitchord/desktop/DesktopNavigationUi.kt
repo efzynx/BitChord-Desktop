@@ -898,8 +898,7 @@ internal fun DesktopSidebar(
     )
 
     val effectiveMaterial = rememberEffectiveWindowBackdrop()
-    val appBackground by DesktopWindowBackdrop.appBackground.collectAsState()
-    val glassOverOpaqueOrMesh = effectiveMaterial == DesktopBackdrop.OFF || appBackground
+    val useOpaqueShadow = effectiveMaterial == DesktopBackdrop.OFF
 
     Box(
         Modifier
@@ -914,7 +913,7 @@ internal fun DesktopSidebar(
                             end = 4.dp,
                             bottom = 10.dp,
                         )
-                        .then(if (glassOverOpaqueOrMesh) Modifier.shadow(12.dp, sidebarShape) else Modifier)
+                        .then(if (useOpaqueShadow) Modifier.shadow(12.dp, sidebarShape) else Modifier)
                         .clip(sidebarShape)
                         .desktopSidebarGlass(sidebarShape)
                 } else {
