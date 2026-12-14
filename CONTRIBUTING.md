@@ -22,6 +22,7 @@ When contributing:
 ## Development Setup
 The project requires the following tools:
 - **JDK**: Java Development Kit 17 or 21 (Eclipse Temurin or OpenJDK recommended).
+- **Rust Toolchain**: `cargo` and `rustc` (plus `libclang-dev` on Linux) for the native extension runtime under `desktopApp/native/extensions/`.
 - **Git**
 - **C/C++ Tools (Optional)**: For native audio components under `desktopApp/native/` if modifying native JNI bindings.
 - **Listen Together Backend (Optional)**: Go 1.22+ if developing or testing the party server (`backend/`).

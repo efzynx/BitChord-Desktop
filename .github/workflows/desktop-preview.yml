@@ -357,7 +357,7 @@ jobs:
   build-macos:
     name: Build macOS Preview (${{ github.event.inputs.macos_package || 'dmg' }} / ${{ matrix.arch }})
     needs: prepare-preview
-    if: github.event.inputs.platform == 'all' || startsWith(github.event.inputs.platform, 'macos')
+    if: startsWith(github.event.inputs.platform, 'macos')
     # Trial: DMG/PKG are unsigned, no signing or notarization yet.
     # No universal binary: each architecture builds on its own runner.
     # macos-15 is Apple Silicon (arm64). Pinned because macos-latest currently
