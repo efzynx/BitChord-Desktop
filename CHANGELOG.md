@@ -10,10 +10,11 @@ BitChord Desktop v1.10.3 introduces native **OpenSubsonic** library and streamin
 
 ### What's New
 - **Native OpenSubsonic Integration:** Add OpenSubsonic servers in Sources & Extensions, browse synced server libraries under **Library -> Subsonic**, search tracks, albums, and artists, and explore OpenSubsonic shelves on Home.
-- **Turntable Main Player & Appearance Controls:** Added a **Turntable** Main Player style alongside the Default layout, independent Ambient Art Glow intensity controls for the player and main views, lossless/Hi-Res queue badges, and collapsible nested Settings branches.
+- **Turntable Main Player & Appearance Controls:** Added a **Turntable** Main Player style alongside the Default layout, independent Ambient Art Glow intensity controls for the player and main views, lossless/Hi-Res queue badges, collapsible nested Settings branches, and enforced audio-only playback rules when switching to video is disabled in Turntable mode.
+- **Listen Together Overlay & Cross-Platform Guidance:** Accessible directly from the Main Player option menu as an overlay without closing the player, with clear guidance recommending YouTube Music tracks for optimal cross-platform sync with BitChord Mobile.
 - **Discord Rich Presence & Account Sync:** Link your Discord account in **Account & integrations** with a live presence card preview showing sample rate, bitrate, and Bit-Perfect output status.
 - **Vertical Scrollbars & Alphabetical Scrubber:** Added desktop vertical scrollbars across scrollable pages and an interactive A-Z quick-jump scrubber for alphabetized lists.
-- **Extensions, Metadata & Offline Resilience:** Expanded the Rust extension runtime (`Mornye` extensions), added Song Detail metadata/barcode inspection, provider switching in Search, deeper disk pre-caching and 35s remote decode-ahead, and automatic offline navigation fallback when disconnected.
+- **Extensions, Metadata & Offline Resilience:** Integrated **Mornye** extensions via an expanded Rust runtime with verification prompts and provider switching, BYO extensions & download platform picker, **Song Detail** metadata/barcode inspection, deeper disk pre-caching with 35s remote decode-ahead, and automatic offline navigation fallback when disconnected.
 - **Dedicated Party & Share Links:** Migrated Listen Together (`party.bitchord-desktop.my.id`) and share links (`share.bitchord-desktop.my.id`) with `bitchord://` deep-link routing.
 
 ### Improvements & Fixes

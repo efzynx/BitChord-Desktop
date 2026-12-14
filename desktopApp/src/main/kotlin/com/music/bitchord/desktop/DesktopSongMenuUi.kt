@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.OndemandVideo
@@ -128,6 +129,9 @@ internal fun DesktopSongMenuAnchor(
     onOpenQueue: (() -> Unit)? = null,
     onToggleMiniPlayer: (() -> Unit)? = null,
     miniPlayerOpen: Boolean = false,
+    onOpenListenTogether: (() -> Unit)? = null,
+    listenTogetherActive: Boolean = false,
+    listenTogetherCode: String? = null,
     onInspectSpectrum: (() -> Unit)? = null,
     moreButtonSize: Dp = 34.dp,
 ) {
@@ -221,6 +225,9 @@ internal fun DesktopSongMenuFor(
     audioVersionSwitching: Boolean = false,
     onToggleMiniPlayer: (() -> Unit)? = null,
     miniPlayerOpen: Boolean = false,
+    onOpenListenTogether: (() -> Unit)? = null,
+    listenTogetherActive: Boolean = false,
+    listenTogetherCode: String? = null,
     onInspectSpectrum: (() -> Unit)? = null,
     usePopup: Boolean = true,
 ) {
@@ -278,6 +285,9 @@ internal fun DesktopSongMenuFor(
         audioVersionSwitching = audioVersionSwitching,
         onToggleMiniPlayer = onToggleMiniPlayer?.let { { it(); close() } },
         miniPlayerOpen = miniPlayerOpen,
+        onOpenListenTogether = onOpenListenTogether?.let { { it(); close() } },
+        listenTogetherActive = listenTogetherActive,
+        listenTogetherCode = listenTogetherCode,
         onInspectSpectrum = onInspectSpectrum?.let { { it(); close() } },
         usePopup = usePopup,
         onDismiss = close,
@@ -339,6 +349,9 @@ internal fun DesktopSongMenu(
     audioVersionSwitching: Boolean = false,
     onToggleMiniPlayer: (() -> Unit)? = null,
     miniPlayerOpen: Boolean = false,
+    onOpenListenTogether: (() -> Unit)? = null,
+    listenTogetherActive: Boolean = false,
+    listenTogetherCode: String? = null,
     onInspectSpectrum: (() -> Unit)? = null,
     usePopup: Boolean = true,
     onDismiss: () -> Unit,
@@ -540,6 +553,15 @@ internal fun DesktopSongMenu(
                     label = DesktopStrings["d_mini_player", "Mini Player"],
                     selected = miniPlayerOpen,
                     onClick = it,
+                )
+            }
+            onOpenListenTogether?.let { openListenTogether ->
+                DesktopMenuRow(
+                    icon = Icons.Rounded.Groups,
+                    label = DesktopStrings["listen_together", "Listen together"],
+                    value = listenTogetherCode.orEmpty(),
+                    selected = listenTogetherActive,
+                    onClick = openListenTogether,
                 )
             }
             onTranslate?.let {

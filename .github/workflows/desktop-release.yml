@@ -368,10 +368,11 @@ jobs:
 
           #### What's New
           - **Native OpenSubsonic Support:** Connect OpenSubsonic servers in Sources & Extensions to search tracks/albums/artists, browse full libraries under **Library -> Subsonic**, and view Home shelves.
-          - **Turntable Main Player & Ambient Glow Controls:** Switch between Default and Turntable player layouts, fine-tune Ambient Art Glow intensity per surface, see Lossless/Hi-Res badges in the queue, and expand nested Settings branches.
+          - **Turntable Main Player & Ambient Glow Controls:** Switch between Default and Turntable player layouts, fine-tune Ambient Art Glow intensity per surface, see Lossless/Hi-Res badges in the queue, expand nested Settings branches, and keep Turntable mode focused on audio playback.
+          - **Listen Together Overlay & Cross-Platform Guidance:** Open Listen Together directly from the Main Player option menu as an overlay without leaving the player, with clear guidance recommending YouTube Music tracks for optimal BitChord Mobile sync.
           - **Discord Rich Presence & Account Page:** In-app Discord account linking with live RPC preview displaying sample rate, bitrate, and Bit-Perfect state.
           - **Vertical Scrollbars & A-Z Scrubber:** Smooth desktop scrollbars and an interactive alphabetical quick-jump bar for sorted music lists.
-          - **Extensions, Caching & Song Detail:** Upgraded Rust extension runtime with verification prompts, provider switching, deeper 35s pre-cache/decode-ahead, offline auto-navigation, and full Song Detail metadata inspection.
+          - **Extensions, Caching & Song Detail:** Upgraded Rust extension runtime with BYO extensions, download platform picker, verification prompts, provider switching, deeper 35s pre-cache/decode-ahead, offline auto-navigation, and full Song Detail metadata inspection.
           - **Custom Share & Party Domains:** Dedicated `share.bitchord-desktop.my.id` landing pages with `bitchord://` deep links and `party.bitchord-desktop.my.id` Listen Together hosting.
 
           #### Improvements & Fixes

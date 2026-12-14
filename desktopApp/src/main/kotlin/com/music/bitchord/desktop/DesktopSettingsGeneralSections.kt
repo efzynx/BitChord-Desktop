@@ -1162,24 +1162,49 @@ internal fun LazyListScope.desktopSettingsMiscSection(
                 )
             }
             val autoMusicVideo by DesktopAppearanceSettings.autoMusicVideo.collectAsState()
+            val mainPlayerStyle by DesktopAppearanceSettings.mainPlayerStyle.collectAsState()
+            val turntableActive = mainPlayerStyle == DesktopMainPlayerStyle.TURNTABLE
+            val autoVideoSubtitle = if (turntableActive) {
+                "${DesktopStrings["d_auto_music_video_subtitle", "Automatically play video when a track has a music video instead of keeping audio mode"]} · ${DesktopStrings["d_turntable_no_video", "Turntable mode cannot switch to video"]}"
+            } else {
+                DesktopStrings["d_auto_music_video_subtitle", "Automatically play video when a track has a music video instead of keeping audio mode"]
+            }
             row(
                 DesktopStrings["d_auto_music_video", "Auto-switch to music video"],
-                DesktopStrings["d_auto_music_video_subtitle", "Automatically play video when a track has a music video instead of keeping audio mode"],
+                autoVideoSubtitle,
                 "video",
                 "music video",
             ) {
                 DesktopSettingsRow(
                     icon = Icons.Rounded.OndemandVideo,
                     title = DesktopStrings["d_auto_music_video", "Auto-switch to music video"],
-                    subtitle = DesktopStrings["d_auto_music_video_subtitle", "Automatically play video when a track has a music video instead of keeping audio mode"],
+                    subtitle = autoVideoSubtitle,
+                    enabled = !turntableActive || autoMusicVideo,
                     trailing = {
                         Switch(
-                            checked = autoMusicVideo,
-                            onCheckedChange = DesktopAppearanceSettings::setAutoMusicVideo,
+                            checked = autoMusicVideo && !turntableActive,
+                            enabled = !turntableActive || autoMusicVideo,
+                            onCheckedChange = { enabled ->
+                                if (turntableActive && enabled) {
+                                    DesktopPlayerHost.showMessage(
+                                        DesktopStrings["d_turntable_no_video", "Turntable mode cannot switch to video"],
+                                    )
+                                } else {
+                                    DesktopAppearanceSettings.setAutoMusicVideo(enabled)
+                                }
+                            },
                             colors = desktopSwitchColors(),
                         )
                     },
-                    onClick = { DesktopAppearanceSettings.setAutoMusicVideo(!autoMusicVideo) },
+                    onClick = {
+                        if (turntableActive && !autoMusicVideo) {
+                            DesktopPlayerHost.showMessage(
+                                DesktopStrings["d_turntable_no_video", "Turntable mode cannot switch to video"],
+                            )
+                        } else {
+                            DesktopAppearanceSettings.setAutoMusicVideo(!autoMusicVideo)
+                        }
+                    },
                 )
             }
             val swipeBackGesture by DesktopAppearanceSettings.swipeBackGesture.collectAsState()

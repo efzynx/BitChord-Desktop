@@ -879,4 +879,8 @@
     <string name="d_wasapi_mode_subtitle">Push устойчивее к паузам JVM; Event-Driven напрямую следует аппаратным прерываниям ЦАП</string>
     <string name="d_wasapi_mode_push">Push (Стабильный)</string>
     <string name="d_wasapi_mode_event">Event-Driven</string>
+    <string name="d_turntable_no_video">Режим Turntable не может переключиться на видео</string>
+    <string name="d_party_cross_platform_notice_title">Уведомление о кроссплатформенной совместимости</string>
+    <string name="d_party_cross_platform_notice_body">Для оптимального кроссплатформенного воспроизведения Listen Together с BitChord Mobile используйте треки YouTube Music вместо OpenSubsonic или провайдеров расширений. Мобильная версия не всегда может получить доступ к вашему серверу OpenSubsonic или расширениям для ПК и будет искать трек отдельно через собственные дополнения с ограничениями.</string>
+    <string name="d_party_non_ytm_active">Текущий трек использует %s. BitChord Mobile может не получить доступ к OpenSubsonic или провайдерам расширений и переключится на отдельный поиск в своих дополнениях с ограничениями.</string>
 </resources>
