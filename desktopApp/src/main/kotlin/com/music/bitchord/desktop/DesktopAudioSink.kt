@@ -30,6 +30,9 @@ internal class DesktopAudioSink {
     /** True while Linux ALSA direct (`hw:X,Y`) owns the output. */
     private var linuxExclusive = false
 
+    /** True while shared Java Sound output holds an ALSA D-Bus card reservation on Linux. */
+    private var linuxSharedReserved = false
+
     private var windowsBufferBytes = 0
     private var exclusiveBufferBytes = 0
 
@@ -137,7 +140,9 @@ internal class DesktopAudioSink {
         // Hardware ALSA devices (e.g. `plughw:1,0`) only expose one PCM stream at a time, so close
         // a live handle on the same selection upfront — and if switching devices hits a busy card,
         // release the previous line and retry opening cleanly.
-        if (line != null && openedForSelection == selectedDevice) {
+        val hadSharedReservation = linuxSharedReserved
+        val sameSelection = line != null && openedForSelection == selectedDevice
+        if (sameSelection) {
             closeLine(line)
             line = null
             openedOn = null
@@ -148,17 +153,8 @@ internal class DesktopAudioSink {
 
         // The chosen device, when there is one and it is still plugged in; otherwise whatever the
         // system calls the default.
-        val (opened, mixerName, accepted) = openSharedLineWithRetry(
-            hasPreviousLine = { line != null },
-            releasePreviousLine = {
-                closeLine(line)
-                line = null
-                openedOn = null
-                openedForSelection = null
-                openedForRequest = null
-                diagnosticBlocks = 0
-            },
-        ) {
+        var acquiredSharedReservation = hadSharedReservation && sameSelection
+        val openSharedOnce: () -> Triple<SourceDataLine, String?, DesktopPcmFormat> = {
             openAfterLinuxExclusiveHandoff(wasLinuxExclusive) { _, isFinalAttempt ->
                 val mixer = DesktopAudioDevices.mixerFor(selectedDevice)
                 if (wasLinuxExclusive &&
@@ -184,14 +180,60 @@ internal class DesktopAudioSink {
                     mixer.getLine(infoFor(accepted)) as SourceDataLine
                 }
                 try {
-                    // Roughly a fifth of a second in the device's hands.
-                    opened.open(accepted.toAudioFormat(), accepted.byteRate / 5)
+                    opened.open(accepted.toAudioFormat(), DesktopAudioStability.bufferBytesFor(accepted))
                     opened.start()
                 } catch (failure: Throwable) {
                     runCatching { opened.close() }
                     throw failure
                 }
                 Triple(opened, mixer?.mixerInfo?.name, accepted)
+            }
+        }
+        val (opened, mixerName, accepted) = try {
+            openSharedLineWithRetry(
+                hasPreviousLine = { line != null },
+                releasePreviousLine = {
+                    closeLine(line)
+                    line = null
+                    openedOn = null
+                    openedForSelection = null
+                    openedForRequest = null
+                    diagnosticBlocks = 0
+                    if (linuxSharedReserved) {
+                        DesktopLinuxAudioReservation.release()
+                        linuxSharedReserved = false
+                    }
+                    acquiredSharedReservation = false
+                },
+                open = openSharedOnce,
+            )
+        } catch (initialFailure: Throwable) {
+            val linuxCoords = if (DesktopPlatform.isLinux &&
+                selectedDevice != DesktopAudioDevices.SYSTEM_DEFAULT &&
+                DesktopAudioDevices.mixerFor(selectedDevice) != null
+            ) {
+                DesktopLinuxAudio.parseAlsaCardAndDevice(selectedDevice)
+            } else {
+                null
+            }
+            if (linuxCoords == null || acquiredSharedReservation) {
+                if (acquiredSharedReservation) {
+                    DesktopLinuxAudioReservation.release()
+                    linuxSharedReserved = false
+                }
+                throw initialFailure
+            }
+            val hwId = "hw:${linuxCoords.first},${linuxCoords.second}"
+            if (!DesktopLinuxAudioReservation.acquire(hwId)) {
+                throw initialFailure
+            }
+            acquiredSharedReservation = true
+            try {
+                openSharedOnce()
+            } catch (retryFailure: Throwable) {
+                DesktopLinuxAudioReservation.release()
+                acquiredSharedReservation = false
+                throw retryFailure
             }
         }
 
@@ -204,6 +246,10 @@ internal class DesktopAudioSink {
         format = accepted
         diagnosticBlocks = 0
         closeLine(previous)
+        if (hadSharedReservation && !acquiredSharedReservation) {
+            DesktopLinuxAudioReservation.release()
+        }
+        linuxSharedReserved = acquiredSharedReservation
         if (DesktopPlatform.isLinux &&
             DesktopBitPerfect.mode.value.isEnabled &&
             DesktopBitPerfect.volumeMode.value == DesktopBitPerfectVolumeMode.FIXED_FULL
@@ -581,13 +627,17 @@ internal class DesktopAudioSink {
             diagnosticBlocks = 0
             return
         }
-        val target = line ?: return
+        val target = line
         line = null
         openedOn = null
         openedForSelection = null
         openedForRequest = null
         diagnosticBlocks = 0
         closeLine(target)
+        if (linuxSharedReserved) {
+            DesktopLinuxAudioReservation.release()
+            linuxSharedReserved = false
+        }
     }
 
     private fun closeLine(target: SourceDataLine?) {

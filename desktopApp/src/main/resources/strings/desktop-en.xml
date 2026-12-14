@@ -868,4 +868,15 @@
     <string name="d_ambient_window_glow_intensity_hint">Controls how strongly album artwork glow appears behind Home, Library, and other pages</string>
     <string name="d_main_player_glow_intensity">Main Player glow intensity</string>
     <string name="d_main_player_glow_intensity_hint">Controls how strongly album artwork glow appears inside the full-screen Now Playing backdrop</string>
+    <string name="d_audio_stability_branch">Audio buffer &amp; stability</string>
+    <string name="d_audio_stability_branch_subtitle">Thread priority, buffer size, and driver transfer mode</string>
+    <string name="d_audio_realtime_priority">High-priority audio thread</string>
+    <string name="d_audio_realtime_priority_windows">Uses Windows MMCSS Pro Audio and high-resolution timing to prevent crackles</string>
+    <string name="d_audio_realtime_priority_linux">Elevates the audio render thread priority to reduce xruns and stuttering</string>
+    <string name="d_audio_buffer_size">Audio buffer size</string>
+    <string name="d_audio_buffer_size_subtitle">Larger buffers (100–200 ms) resist CPU spikes and GC pauses; smaller buffers reduce seek delay</string>
+    <string name="d_wasapi_mode">WASAPI transfer mode</string>
+    <string name="d_wasapi_mode_subtitle">Push is more resilient to JVM pauses; Event-Driven follows hardware DAC interrupts directly</string>
+    <string name="d_wasapi_mode_push">Push (Stable)</string>
+    <string name="d_wasapi_mode_event">Event-Driven</string>
 </resources>

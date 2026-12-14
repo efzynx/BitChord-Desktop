@@ -134,10 +134,28 @@ class DesktopBitPerfectTest {
             DesktopAudioDevice("hw:0,0", "ALC897 Analog", "ALSA Direct (hw:0,0)"),
             DesktopAudioDevice("hw:1,0", "USB-C DAC", "ALSA Direct (hw:1,0)"),
         )
-        assertEquals("hw:0,0", DesktopLinuxAudio.resolveHwTarget(DesktopAudioDevices.SYSTEM_DEFAULT, hwDevices)?.id)
+        assertEquals(
+            "hw:0,0",
+            DesktopLinuxAudio.resolveHwTarget(DesktopAudioDevices.SYSTEM_DEFAULT, hwDevices, systemDefaultHwId = "")?.id,
+        )
+        assertEquals(
+            "hw:1,0",
+            DesktopLinuxAudio.resolveHwTarget(
+                DesktopAudioDevices.SYSTEM_DEFAULT,
+                hwDevices,
+                systemDefaultHwId = "hw:1,0",
+            )?.id,
+        )
         assertEquals("hw:1,0", DesktopLinuxAudio.resolveHwTarget("plughw:1,0", hwDevices)?.id)
         assertEquals("hw:1,0", DesktopLinuxAudio.resolveHwTarget("USB-C DAC", hwDevices)?.id)
-        assertEquals("hw:0,0", DesktopLinuxAudio.resolveHwTarget("PipeWire Mixer", hwDevices)?.id)
+        assertEquals(
+            "hw:0,0",
+            DesktopLinuxAudio.resolveHwTarget("PipeWire Mixer", hwDevices, systemDefaultHwId = "")?.id,
+        )
+        assertEquals(
+            "hw:1,0",
+            DesktopLinuxAudio.resolveHwTarget("alsa_playback.java [default]", hwDevices, systemDefaultHwId = "hw:1,0")?.id,
+        )
         assertNull(DesktopLinuxAudio.resolveHwTarget("Bluetooth Headset", hwDevices))
     }
 
@@ -397,5 +415,56 @@ class DesktopBitPerfectTest {
         assertTrue(failed.isFailure)
         assertEquals(1, noRetryAttempts)
         assertTrue(noRetrySleeps.isEmpty())
+    }
+
+    @Test
+    fun `Linux PipeWire and ALSA device merge keeps busy USB DACs visible and parses OS default sink`() {
+        val wpctlInspect = """
+            id 55, type PipeWire:Interface:Node
+                alsa.card = "1"
+                alsa.card_name = "JadeAudio JA11"
+                alsa.device = "0"
+                node.name = "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo"
+        """.trimIndent()
+        assertEquals("hw:1,0", DesktopLinuxAudio.parseAlsaCardDeviceFromProperties(wpctlInspect))
+
+        val pactlSinks = """
+            Sink #5
+                State: SUSPENDED
+                Name: alsa_output.pci-0000_00_1f.3.analog-stereo
+                Properties:
+                    alsa.card = "0"
+                    alsa.device = "0"
+            Sink #7
+                State: RUNNING
+                Name: alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo
+                Properties:
+                    alsa.card = "1"
+                    alsa.device = "0"
+        """.trimIndent()
+        assertEquals(
+            "hw:1,0",
+            DesktopLinuxAudio.parseDefaultSinkHwFromPactl(
+                "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo",
+                pactlSinks,
+            ),
+        )
+
+        val mixers = listOf(
+            DesktopAudioDevices.LinuxMixerCandidate("Port JA11 [hw:1]", "USB Mixer", lineSupported = false),
+            DesktopAudioDevices.LinuxMixerCandidate("PCH [plughw:0,0]", "ALC897 Analog", lineSupported = true),
+            DesktopAudioDevices.LinuxMixerCandidate("JA11 [plughw:1,0]", "JadeAudio JA11", lineSupported = false),
+            DesktopAudioDevices.LinuxMixerCandidate("OldDac [plughw:2,0]", "Unplugged", lineSupported = false),
+        )
+        val alsaPlayback = listOf(
+            DesktopAudioDevice("hw:0,0", "HDA Intel PCH — ALC897 Analog", "ALSA Direct (hw:0,0)"),
+            DesktopAudioDevice("hw:1,0", "JadeAudio JA11 — USB Audio", "ALSA Direct (hw:1,0)"),
+            DesktopAudioDevice("hw:3,0", "Hotplugged DAC — USB Audio", "ALSA Direct (hw:3,0)"),
+        )
+        val merged = DesktopAudioDevices.mergeLinuxOutputDevices(mixers, alsaPlayback)
+        assertEquals(
+            listOf("PCH [plughw:0,0]", "JA11 [plughw:1,0]", "hw:3,0"),
+            merged.map { it.id },
+        )
     }
 }

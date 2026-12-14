@@ -32,6 +32,9 @@ internal object DesktopLinuxAudioReservation {
     private var connection: DBusConnection? = null
     private var heldBusName: String? = null
     private var heldObjectPath: String? = null
+    private var heldCardIndex: Int? = null
+
+    fun heldCard(): Int? = synchronized(lock) { heldCardIndex }
 
     fun acquire(hwDevice: String): Boolean {
         if (!DesktopPlatform.isLinux) return false
@@ -62,6 +65,7 @@ internal object DesktopLinuxAudioReservation {
                 }
                 bus.exportObject(objectPath, exported)
                 heldObjectPath = objectPath
+                heldCardIndex = card
                 runCatching {
                     bus.requestBusName(busName)
                     heldBusName = busName
@@ -83,6 +87,7 @@ internal object DesktopLinuxAudioReservation {
 
     private fun releaseLocked() {
         val bus = connection ?: return
+        heldCardIndex = null
         heldBusName?.let { name ->
             runCatching { bus.releaseBusName(name) }
             heldBusName = null

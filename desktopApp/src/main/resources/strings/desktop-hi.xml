@@ -868,4 +868,15 @@
     <string name="d_ambient_window_glow_intensity_hint">होम, लाइब्रेरी और अन्य पृष्ठों के पीछे एल्बम आर्टवर्क ग्लो की तीव्रता नियंत्रित करता है</string>
     <string name="d_main_player_glow_intensity">मुख्य प्लेयर ग्लो तीव्रता</string>
     <string name="d_main_player_glow_intensity_hint">फ़ुल-स्क्रीन अभी चल रहा है पृष्ठभूमि में एल्बम आर्टवर्क ग्लो की तीव्रता नियंत्रित करता है</string>
+    <string name="d_audio_stability_branch">ऑडियो बफर और स्थिरता</string>
+    <string name="d_audio_stability_branch_subtitle">थ्रेड प्राथमिकता, बफर आकार और ड्राइवर ट्रांसफर मोड</string>
+    <string name="d_audio_realtime_priority">उच्च-प्राथमिकता ऑडियो थ्रेड</string>
+    <string name="d_audio_realtime_priority_windows">चटचटाहट रोकने के लिए Windows MMCSS Pro Audio और उच्च-रिज़ॉल्यूशन टाइमिंग का उपयोग करता है</string>
+    <string name="d_audio_realtime_priority_linux">xrun और अटकाव कम करने के लिए ऑडियो रेंडर थ्रेड की प्राथमिकता बढ़ाता है</string>
+    <string name="d_audio_buffer_size">ऑडियो बफर आकार</string>
+    <string name="d_audio_buffer_size_subtitle">बड़ा बफर (100–200 ms) CPU स्पाइक और GC पॉज़ से बचाता है; छोटा बफर सीक विलंब कम करता है</string>
+    <string name="d_wasapi_mode">WASAPI ट्रांसफर मोड</string>
+    <string name="d_wasapi_mode_subtitle">Push JVM पॉज़ के प्रति अधिक सहनशील है; Event-Driven सीधे DAC हार्डवेयर इंटरप्ट का पालन करता है</string>
+    <string name="d_wasapi_mode_push">Push (स्थिर)</string>
+    <string name="d_wasapi_mode_event">Event-Driven</string>
 </resources>
