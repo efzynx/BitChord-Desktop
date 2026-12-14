@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cwchar>
 #include <cwctype>
@@ -347,6 +348,7 @@ IAudioClient* g_audio_client = nullptr;
 IAudioRenderClient* g_audio_render = nullptr;
 HANDLE g_audio_event = nullptr;
 UINT32 g_audio_buffer_frames = 0;
+std::vector<uint8_t> g_audio_event_staging;
 // The format Kotlin opened with; kept across reroutes so a rebuilt stream takes the same samples.
 int g_audio_rate = 0;
 UINT32 g_audio_channels = 0;
@@ -585,6 +587,7 @@ void release_client_locked() {
         g_audio_event = nullptr;
     }
     g_audio_buffer_frames = 0;
+    g_audio_event_staging.clear();
     g_audio_endpoint_id.clear();
     g_audio_device_name.clear();
 }
@@ -697,6 +700,12 @@ IMMDevice* resolve_device_locked(const std::wstring& wanted) {
     return default_device(enumerator);
 }
 
+#ifndef AUDCLNT_E_BUFFER_TOO_LARGE
+#define AUDCLNT_E_BUFFER_TOO_LARGE ((HRESULT)0x88890006L)
+#endif
+#ifndef AUDCLNT_E_BUFFER_SIZE_ERROR
+#define AUDCLNT_E_BUFFER_SIZE_ERROR ((HRESULT)0x88890016L)
+#endif
 #ifndef AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED
 #define AUDCLNT_E_BUFFER_SIZE_NOT_ALIGNED ((HRESULT)0x88890019L)
 #endif
@@ -753,6 +762,19 @@ bool supports_exclusive_format(
         }
     }
     return false;
+}
+
+bool prime_exclusive_event_buffer_locked() {
+    if (g_audio_client == nullptr || g_audio_render == nullptr || g_audio_event == nullptr || g_audio_buffer_frames == 0) {
+        return true;
+    }
+    ResetEvent(g_audio_event);
+    BYTE* silent = nullptr;
+    HRESULT hr = g_audio_render->GetBuffer(g_audio_buffer_frames, &silent);
+    if (SUCCEEDED(hr) && silent != nullptr) {
+        hr = g_audio_render->ReleaseBuffer(g_audio_buffer_frames, AUDCLNT_BUFFERFLAGS_SILENT);
+    }
+    return SUCCEEDED(hr);
 }
 
 bool try_init_exclusive(IMMDevice* device, const WAVEFORMATEX* fmt) {
@@ -815,7 +837,26 @@ bool try_init_exclusive(IMMDevice* device, const WAVEFORMATEX* fmt) {
         }
     }
 
+    HANDLE event_handle = nullptr;
+    if (SUCCEEDED(status) && client != nullptr && use_event) {
+        event_handle = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        if (event_handle == nullptr || FAILED(client->SetEventHandle(event_handle))) {
+            if (event_handle != nullptr) {
+                CloseHandle(event_handle);
+                event_handle = nullptr;
+            }
+            client->Release();
+            client = nullptr;
+            use_event = false;
+            if (SUCCEEDED(device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&client))) &&
+                client != nullptr) {
+                status = init_exclusive(client, false, requested_hns);
+            }
+        }
+    }
+
     if (FAILED(status) || client == nullptr) {
+        if (event_handle != nullptr) CloseHandle(event_handle);
         if (status == AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED) {
             g_audio_error = L"Windows exclusive mode is disabled for this audio device";
         } else if (status == AUDCLNT_E_DEVICE_IN_USE) {
@@ -827,21 +868,18 @@ bool try_init_exclusive(IMMDevice* device, const WAVEFORMATEX* fmt) {
         return false;
     }
 
-    HANDLE event_handle = nullptr;
-    if (use_event) {
-        event_handle = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-        if (event_handle == nullptr || FAILED(client->SetEventHandle(event_handle))) {
-            if (event_handle != nullptr) CloseHandle(event_handle);
-            event_handle = nullptr;
-        }
-    }
-
     g_audio_client = client;
     g_audio_event = event_handle;
+    g_audio_event_staging.clear();
     status = g_audio_client->GetBufferSize(&g_audio_buffer_frames);
     if (SUCCEEDED(status)) {
         status = g_audio_client->GetService(
             __uuidof(IAudioRenderClient), reinterpret_cast<void**>(&g_audio_render));
+    }
+    // Exclusive event-driven mode requires pre-loading one full buffer before Start() so the
+    // driver begins clocking DMA packets and firing event callbacks cleanly.
+    if (SUCCEEDED(status) && g_audio_event != nullptr && !prime_exclusive_event_buffer_locked()) {
+        status = E_FAIL;
     }
     if (SUCCEEDED(status) && g_audio_started) {
         status = g_audio_client->Start();
@@ -937,14 +975,32 @@ bool start_client_locked(IMMDevice* device) {
         release_client_locked();
         return false;
     }
+    HANDLE evt = nullptr;
     if (use_event) {
-        HANDLE evt = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-        if (evt != nullptr && SUCCEEDED(g_audio_client->SetEventHandle(evt))) {
-            g_audio_event = evt;
-        } else if (evt != nullptr) {
-            CloseHandle(evt);
+        evt = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+        if (evt == nullptr || FAILED(g_audio_client->SetEventHandle(evt))) {
+            if (evt != nullptr) {
+                CloseHandle(evt);
+                evt = nullptr;
+            }
+            use_event = false;
+            g_audio_client->Release();
+            g_audio_client = nullptr;
+            if (SUCCEEDED(device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr, reinterpret_cast<void**>(&g_audio_client))) &&
+                g_audio_client != nullptr) {
+                status = g_audio_client->Initialize(
+                    AUDCLNT_SHAREMODE_SHARED, base_flags, wanted_hns, 0, &format, nullptr);
+            } else {
+                status = E_FAIL;
+            }
+            if (FAILED(status) || g_audio_client == nullptr) {
+                set_audio_error(L"Starting WASAPI shared mode", status);
+                release_client_locked();
+                return false;
+            }
         }
     }
+    g_audio_event = evt;
     status = g_audio_client->GetBufferSize(&g_audio_buffer_frames);
     if (SUCCEEDED(status)) {
         status = g_audio_client->GetService(
@@ -1218,6 +1274,61 @@ int open_audio_exclusive(
     return static_cast<int>(g_audio_buffer_frames * g_audio_channels * g_audio_bytes_per_sample);
 }
 
+bool write_exclusive_event_packet_locked(
+    std::unique_lock<std::mutex>& guard,
+    const uint8_t* packet_data,
+    size_t packet_bytes) {
+    const DWORD wait_timeout_ms = static_cast<DWORD>(std::clamp(g_audio_buffer_ms * 2, 120, 600));
+    int timeout_count = 0;
+    while (true) {
+        if (g_audio_reroute || g_audio_client == nullptr || g_audio_render == nullptr || g_audio_event == nullptr) {
+            reroute_locked();
+            return false;
+        }
+        HANDLE wait_evt = nullptr;
+        DuplicateHandle(
+            GetCurrentProcess(), g_audio_event, GetCurrentProcess(), &wait_evt, 0, FALSE, DUPLICATE_SAME_ACCESS);
+        guard.unlock();
+        DWORD wait_res = WAIT_FAILED;
+        if (wait_evt != nullptr) {
+            wait_res = WaitForSingleObject(wait_evt, wait_timeout_ms);
+            CloseHandle(wait_evt);
+        } else {
+            Sleep(2);
+        }
+        guard.lock();
+        if (g_audio_reroute || g_audio_client == nullptr || g_audio_render == nullptr) {
+            reroute_locked();
+            return false;
+        }
+        BYTE* target = nullptr;
+        HRESULT status = g_audio_render->GetBuffer(g_audio_buffer_frames, &target);
+        if (status == AUDCLNT_E_BUFFER_TOO_LARGE) {
+            if (wait_res == WAIT_TIMEOUT && ++timeout_count >= 8) {
+                set_audio_error(L"WASAPI exclusive event buffer timed out", status);
+                return false;
+            }
+            continue;
+        }
+        if (status == AUDCLNT_E_DEVICE_INVALIDATED) {
+            reroute_locked();
+            return false;
+        }
+        if (FAILED(status) || target == nullptr) {
+            set_audio_error(L"Acquiring WASAPI exclusive event buffer", status);
+            return false;
+        }
+        std::memcpy(target, packet_data, packet_bytes);
+        status = g_audio_render->ReleaseBuffer(g_audio_buffer_frames, 0);
+        if (FAILED(status)) {
+            set_audio_error(L"Submitting WASAPI exclusive event buffer", status);
+            return false;
+        }
+        g_audio_submitted_frames += g_audio_buffer_frames;
+        return true;
+    }
+}
+
 int write_audio_pcm(const uint8_t* bytes, int length) {
     if (bytes == nullptr || length <= 0) return 0;
     std::unique_lock<std::mutex> guard(g_audio_mutex);
@@ -1226,8 +1337,33 @@ int write_audio_pcm(const uint8_t* bytes, int length) {
 
     const UINT32 frame_bytes = g_audio_channels * g_audio_bytes_per_sample;
     const UINT32 total_frames = static_cast<UINT32>(length) / frame_bytes;
-    UINT32 frame_at = 0;
+    if (total_frames == 0) return 0;
 
+    // Exclusive event-driven mode requires each GetBuffer/ReleaseBuffer pass to match
+    // g_audio_buffer_frames exactly while paced by g_audio_event callbacks.
+    if (g_audio_event != nullptr && g_audio_buffer_frames > 0) {
+        const size_t usable_bytes = static_cast<size_t>(total_frames) * frame_bytes;
+        const size_t packet_bytes = static_cast<size_t>(g_audio_buffer_frames) * frame_bytes;
+        g_audio_event_staging.insert(g_audio_event_staging.end(), bytes, bytes + usable_bytes);
+        size_t consumed = 0;
+        while (g_audio_event_staging.size() - consumed >= packet_bytes) {
+            if (!write_exclusive_event_packet_locked(guard, g_audio_event_staging.data() + consumed, packet_bytes)) {
+                g_audio_event_staging.erase(
+                    g_audio_event_staging.begin(),
+                    g_audio_event_staging.begin() + static_cast<std::ptrdiff_t>(consumed));
+                return -1;
+            }
+            consumed += packet_bytes;
+        }
+        if (consumed > 0) {
+            g_audio_event_staging.erase(
+                g_audio_event_staging.begin(),
+                g_audio_event_staging.begin() + static_cast<std::ptrdiff_t>(consumed));
+        }
+        return static_cast<int>(usable_bytes);
+    }
+
+    UINT32 frame_at = 0;
     while (frame_at < total_frames) {
         if (g_audio_reroute || g_audio_client == nullptr) {
             reroute_locked();
@@ -1245,18 +1381,8 @@ int write_audio_pcm(const uint8_t* bytes, int length) {
         }
         const UINT32 available = padding < g_audio_buffer_frames ? g_audio_buffer_frames - padding : 0;
         if (available == 0) {
-            HANDLE wait_evt = nullptr;
-            if (g_audio_event != nullptr) {
-                DuplicateHandle(
-                    GetCurrentProcess(), g_audio_event, GetCurrentProcess(), &wait_evt, 0, FALSE, DUPLICATE_SAME_ACCESS);
-            }
             guard.unlock();
-            if (wait_evt != nullptr) {
-                WaitForSingleObject(wait_evt, 40);
-                CloseHandle(wait_evt);
-            } else {
-                Sleep(2);
-            }
+            Sleep(2);
             guard.lock();
             continue;
         }
@@ -1530,15 +1656,45 @@ JNIEXPORT void JNICALL
 Java_com_music_bitchord_desktop_DesktopWindowsAudio_nativeFlush(JNIEnv*, jclass) {
     std::lock_guard<std::mutex> guard(g_audio_mutex);
     ComScope com;
+    g_audio_event_staging.clear();
     if (g_audio_client == nullptr) return;
     g_audio_client->Stop();
     remember_played_and_reset_locked();
     g_audio_client->Reset();
+    if (g_audio_exclusive && g_audio_event != nullptr) {
+        prime_exclusive_event_buffer_locked();
+    }
     if (g_audio_started) g_audio_client->Start();
 }
 
 JNIEXPORT void JNICALL
 Java_com_music_bitchord_desktop_DesktopWindowsAudio_nativeDrain(JNIEnv*, jclass) {
+    {
+        std::unique_lock<std::mutex> guard(g_audio_mutex);
+        ComScope com;
+        if (g_audio_exclusive && g_audio_event != nullptr) {
+            if (!g_audio_event_staging.empty() &&
+                g_audio_client != nullptr &&
+                g_audio_render != nullptr &&
+                g_audio_buffer_frames > 0 &&
+                g_audio_channels > 0 &&
+                g_audio_bytes_per_sample > 0) {
+                const size_t packet_bytes =
+                    static_cast<size_t>(g_audio_buffer_frames) * g_audio_channels * g_audio_bytes_per_sample;
+                if (g_audio_event_staging.size() < packet_bytes) {
+                    g_audio_event_staging.resize(packet_bytes, 0);
+                }
+                write_exclusive_event_packet_locked(guard, g_audio_event_staging.data(), packet_bytes);
+                g_audio_event_staging.clear();
+            }
+            const int drain_ms = g_audio_rate > 0
+                ? std::clamp(static_cast<int>(uint64_t{g_audio_buffer_frames} * 1000 / static_cast<uint64_t>(g_audio_rate)), 5, 300)
+                : 20;
+            guard.unlock();
+            Sleep(static_cast<DWORD>(drain_ms));
+            return;
+        }
+    }
     while (true) {
         {
             std::lock_guard<std::mutex> guard(g_audio_mutex);
