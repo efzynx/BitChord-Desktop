@@ -362,25 +362,22 @@ jobs:
           cat << 'EOF' >> release-notes.md
           # ${{ env.RELEASE_TITLE }}
 
-          BitChord Desktop ${{ env.VERSION }} introduces interactive **Replay '26** stories, a redesigned **Mini Compact Player** with selectable layouts, **Lite Automix** transitions, **Mobile Backup & Restore**, a refreshed **Local Music** page, built-in auto-updates, steadier volume for local songs, and major playback reliability fixes across Windows and Linux.
+          BitChord Desktop ${{ env.VERSION }} introduces native **OpenSubsonic** server integration, a selectable **Turntable** main player style, **Discord Rich Presence** with live audio telemetry, **Vertical Scrollbars & A-Z Scrubber**, **Song Detail** metadata inspection, dedicated `share.bitchord-desktop.my.id` / `party.bitchord-desktop.my.id` routing, and major Windows & Linux audio and windowing fixes.
 
           ---
 
           #### What's New
-          - **Replay '26 Stories & Poster Share:** Explore your listening recap from the `REPLAY'26` badge in the sidebar and save or share clean full-size recap posters.
-          - **Redesigned Mini Compact Player & Layout Styles:** Floating Mini Player with a **Default** or **Style 1** layout selector in Appearance settings, circular artwork, synced lyrics, quick actions, and one-click Play to resume your last song when idle.
-          - **Lite Automix & Consistent Local Volume:** Lighter Automix transitions alongside automatic loudness balancing across local songs and albums whenever Bit-Perfect mode is off.
-          - **Mobile Backup & Restore:** Transfer your library, playlists, listening history, and settings smoothly between BitChord Mobile and Desktop.
-          - **Built-In App Updates & Clear Channels:** Download and verify updates safely with one-click **Apply Update & Restart** (AppImage & Windows), copy commands for `APT`, `DNF`, and `Arch`, and strict Stable vs. Beta channel separation.
-          - **Memory Profiles & Bit-Perfect Volume Mode:** Choose memory presets (**Compact 384 MB**, **Balanced 512 MB**, **Low latency 768 MB ZGC**, **High capacity 1024 MB**) and switch between **Fixed 100%** and **Hardware** volume control on supported DACs.
+          - **Native OpenSubsonic Support:** Connect OpenSubsonic servers in Sources & Extensions to search tracks/albums/artists, browse full libraries under **Library -> Subsonic**, and view Home shelves.
+          - **Turntable Main Player & Ambient Glow Controls:** Switch between Default and Turntable player layouts, fine-tune Ambient Art Glow intensity per surface, see Lossless/Hi-Res badges in the queue, and expand nested Settings branches.
+          - **Discord Rich Presence & Account Page:** In-app Discord account linking with live RPC preview displaying sample rate, bitrate, and Bit-Perfect state.
+          - **Vertical Scrollbars & A-Z Scrubber:** Smooth desktop scrollbars and an interactive alphabetical quick-jump bar for sorted music lists.
+          - **Extensions, Caching & Song Detail:** Upgraded Rust extension runtime with verification prompts, provider switching, deeper 35s pre-cache/decode-ahead, offline auto-navigation, and full Song Detail metadata inspection.
+          - **Custom Share & Party Domains:** Dedicated `share.bitchord-desktop.my.id` landing pages with `bitchord://` deep links and `party.bitchord-desktop.my.id` Listen Together hosting.
 
           #### Improvements & Fixes
-          - **Replay '26 Audio & Windows Playback Recovery:** Fixed silent story previews on Windows and prevented songs from skipping continuously after closing Replay '26.
-          - **Next-Track Audio & Stream Recovery:** Fixed next-track playback stalls on Linux/DAC audio outputs and enabled automatic recovery when an online stream fails or expires after sitting idle.
-          - **Cleaner Local Music & Navigation:** Refreshed Local Music layout with format filters, streamlined sidebar navigation, and faster startup with lighter idle resource usage.
-          - **Synced Media Widgets & Tray Controls:** Kept Linux/Windows media widgets, scrobbling, and system tray info in sync when controlling playback from the Mini Player while minimized or closed to tray.
-          - **Windows Updates & Memory Preset Persistence:** Fixed Windows installers closing the open app during updates and ensured chosen Memory & GC presets stick reliably across restarts on Windows and Arch Linux.
-          - **Linux Wayland Window Sizing:** Fixed an issue on tiling Wayland desktops (`niri`, `sway`, `hyprland`) where the app window rendered only in the top-left corner (`#12`, `#13`, thanks to `@everyoneexe`).
+          - **Linux PipeWire Shared Audio & DAC Reliability:** Routes shared Linux playback natively through PipeWire/PulseAudio (`libpulse.so.0`) so OS volume/mute keys and browser audio work alongside your DAC when Bit-Perfect is off, with cleaner D-Bus `ReserveDevice1` Bit-Perfect handoffs.
+          - **Windows WASAPI & Buffer Controls:** Configurable buffer latency, Event-Driven vs. Push WASAPI selection, packet-aligned priming, and improved hotplugged USB DAC detection.
+          - **Windows Native Fullscreen & Liquid Glass Polish:** True taskbar-covering fullscreen with auto-hidden caption controls, seamless Mica sidebar edges, and sharper dark-mode header/chip contrast over bright artwork.
 
           ---
 
