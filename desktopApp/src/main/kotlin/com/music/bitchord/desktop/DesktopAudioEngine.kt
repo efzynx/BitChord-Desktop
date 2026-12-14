@@ -94,6 +94,24 @@ class DesktopPlaybackEngine(
             replayGainMode = mode
         }
     }
+    private val audioBufferJob = scope.launch {
+        var lastBufferMs = DesktopAudioStability.bufferMs.value
+        DesktopAudioStability.bufferMs.collect { ms ->
+            if (ms != lastBufferMs) {
+                lastBufferMs = ms
+                commands += Command.Reconfigure
+            }
+        }
+    }
+    private val wasapiModeJob = scope.launch {
+        var lastMode = DesktopAudioStability.wasapiMode.value
+        DesktopAudioStability.wasapiMode.collect { mode ->
+            if (mode != lastMode) {
+                lastMode = mode
+                if (DesktopPlatform.isWindows) commands += Command.Reconfigure
+            }
+        }
+    }
 
     init {
         // Windows' endpoint watcher bumps the same signal from the OS's own push; Linux asks the
@@ -106,8 +124,10 @@ class DesktopPlaybackEngine(
             DesktopAudioDevices.changes.collect {
                 if (DesktopPlatform.isWindows) return@collect // its native side moves the stream itself
                 observedOutputDevice.let { chosen ->
-                    val hwExists = DesktopLinuxAudio.parseAlsaCard(chosen) != null &&
-                        DesktopLinuxAudio.devices().any { it.id == chosen }
+                    val chosenCoords = DesktopLinuxAudio.parseAlsaCardAndDevice(chosen)
+                    val hwExists = chosenCoords != null && DesktopLinuxAudio.devices().any {
+                        it.id == chosen || DesktopLinuxAudio.parseAlsaCardAndDevice(it.id) == chosenCoords
+                    }
                     if (chosen != DesktopAudioDevices.SYSTEM_DEFAULT &&
                         DesktopAudioDevices.mixerFor(chosen) == null &&
                         !hwExists

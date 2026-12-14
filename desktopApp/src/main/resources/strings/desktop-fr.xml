@@ -868,4 +868,15 @@
     <string name="d_ambient_window_glow_intensity_hint">Contrôle l'intensité du halo de la pochette derrière Accueil, Bibliothèque et les autres pages</string>
     <string name="d_main_player_glow_intensity">Intensité du halo du lecteur principal</string>
     <string name="d_main_player_glow_intensity_hint">Contrôle l'intensité du halo de la pochette dans l'arrière-plan plein écran</string>
+    <string name="d_audio_stability_branch">Tampon &amp; stabilité audio</string>
+    <string name="d_audio_stability_branch_subtitle">Priorité du thread, taille du tampon et mode de transfert du pilote</string>
+    <string name="d_audio_realtime_priority">Thread audio haute priorité</string>
+    <string name="d_audio_realtime_priority_windows">Utilise Windows MMCSS Pro Audio et une minuterie haute précision contre les craquements</string>
+    <string name="d_audio_realtime_priority_linux">Augmente la priorité du thread audio pour réduire les xruns et coupures</string>
+    <string name="d_audio_buffer_size">Taille du tampon audio</string>
+    <string name="d_audio_buffer_size_subtitle">De plus grands tampons (100–200 ms) absorbent les pics CPU et pauses GC ; plus petits réduisent le délai de recherche</string>
+    <string name="d_wasapi_mode">Mode de transfert WASAPI</string>
+    <string name="d_wasapi_mode_subtitle">Push résiste mieux aux pauses JVM ; Event-Driven suit directement les interruptions du DAC</string>
+    <string name="d_wasapi_mode_push">Push (Stable)</string>
+    <string name="d_wasapi_mode_event">Event-Driven</string>
 </resources>

@@ -3,6 +3,7 @@ package com.music.bitchord.desktop
 import com.music.bitchord.data.AppleCatalogue
 import androidx.compose.foundation.lazy.LazyListState
 import com.music.bitchord.ui.components.LocalShelfRowChrome
+import com.music.bitchord.ui.components.LocalVerticalScrollChrome
 import com.music.bitchord.ui.components.ShelfRowChrome
 import com.music.bitchord.ui.components.ShelfRow
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -5964,6 +5965,7 @@ fun BitChordDesktopApp() {
                 CompositionLocalProvider(
                     LocalPullToRefreshEnabled provides false,
                     LocalShelfRowChrome provides DesktopShelfRowChrome,
+                    LocalVerticalScrollChrome provides DesktopVerticalScrollChrome,
                     com.music.bitchord.ui.player.LocalPlayerLightTheme provides !DesktopIsDark,
                 ) {
                 DesktopPointerMenuHost<Song>(

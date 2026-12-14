@@ -20,10 +20,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -401,13 +403,19 @@ private fun SubsonicBrowseGrid(
         DesktopEmptyPage(emptyIcon, emptyTitle, "")
         return
     }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 164.dp),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = pagePadding(start = DesktopPageGutter, end = DesktopPageGutter, top = 6.dp, bottom = 32.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
+    val gridState = rememberLazyGridState()
+    val titles = remember(items) { items.map(BrowseItem::title) }
+    val gridPadding = pagePadding(start = DesktopPageGutter, end = DesktopPageGutter, top = 6.dp, bottom = 32.dp)
+    val alphabetical = remember(titles) { DesktopAlphabetIndex.isAlphabeticallyOrdered(titles) }
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            state = gridState,
+            columns = GridCells.Adaptive(minSize = 164.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = gridPadding,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
             items(items, key = { it.browseId }) { item ->
                 val shape = if (circularArtwork) CircleShape else RoundedCornerShape(10.dp)
                 Column(
@@ -447,7 +455,16 @@ private fun SubsonicBrowseGrid(
                 }
             }
         }
+        DesktopVerticalScrollbar(state = gridState, contentPadding = gridPadding)
+        if (alphabetical) {
+            DesktopGridAlphabetScrubber(
+                state = gridState,
+                titles = titles,
+                contentPadding = gridPadding,
+            )
+        }
     }
+}
 
 @Composable
 private fun SubsonicSongList(
@@ -473,34 +490,50 @@ private fun SubsonicSongList(
         )
         return
     }
-    LazyColumn(
-        contentPadding = pagePadding(start = DesktopPageGutter, end = DesktopPageGutter, top = 6.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        itemsIndexed(songs, key = { idx, s -> "${s.videoId}#$idx" }) { index, song ->
-            DesktopSongRow(
-                song = song,
-                liked = song.videoId in likedIds,
-                onClick = { onPlaySongs(songs, index, queueSource) },
-                onToggleLike = onToggleLike,
-                onDownload = onDownload,
-                onAddToPlaylist = onAddToPlaylist,
-                downloaded = song.videoId in downloadedIds,
-                downloadInProgress = song.videoId in downloadInProgress,
-                number = index + 1,
-                menu = menu,
-            )
-        }
-        if (hasMore) {
-            item(key = "load-more-subsonic-songs") {
-                Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-                    DesktopGlassPillButton(
-                        text = if (loadingMore) DesktopStrings["d_checking", "Checking…"] else DesktopStrings["d_subsonic_show_more", "Show more"],
-                        enabled = !loadingMore,
-                        onClick = onLoadMore,
-                    )
+    val listState = rememberLazyListState()
+    val listPadding = pagePadding(start = DesktopPageGutter, end = DesktopPageGutter, top = 6.dp, bottom = 32.dp)
+    val songTitles = remember(songs) { songs.map(Song::title) }
+    val alphabetical = remember(songTitles) { DesktopAlphabetIndex.isAlphabeticallyOrdered(songTitles) }
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = listPadding,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            itemsIndexed(songs, key = { idx, s -> "${s.videoId}#$idx" }) { index, song ->
+                DesktopSongRow(
+                    song = song,
+                    liked = song.videoId in likedIds,
+                    onClick = { onPlaySongs(songs, index, queueSource) },
+                    onToggleLike = onToggleLike,
+                    onDownload = onDownload,
+                    onAddToPlaylist = onAddToPlaylist,
+                    downloaded = song.videoId in downloadedIds,
+                    downloadInProgress = song.videoId in downloadInProgress,
+                    number = index + 1,
+                    menu = menu,
+                )
+            }
+            if (hasMore) {
+                item(key = "load-more-subsonic-songs") {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                        DesktopGlassPillButton(
+                            text = if (loadingMore) DesktopStrings["d_checking", "Checking…"] else DesktopStrings["d_subsonic_show_more", "Show more"],
+                            enabled = !loadingMore,
+                            onClick = onLoadMore,
+                        )
+                    }
                 }
             }
+        }
+        DesktopVerticalScrollbar(state = listState, contentPadding = listPadding)
+        if (alphabetical) {
+            DesktopListAlphabetScrubber(
+                state = listState,
+                titles = songTitles,
+                contentPadding = listPadding,
+            )
         }
     }
 }
@@ -532,8 +565,17 @@ private fun SubsonicFavoritesView(
     val byBrowseId = remember(artists, albums) {
         (artists + albums).associateBy { it.browseId }
     }
+    val favListState = rememberLazyListState()
+    val favPadding = pagePadding(top = 6.dp, bottom = 32.dp)
+    DesktopScrollableListBox(
+        state = favListState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = favPadding,
+    ) {
     LazyColumn(
-        contentPadding = pagePadding(top = 6.dp, bottom = 32.dp),
+        state = favListState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = favPadding,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (artists.isNotEmpty()) {
@@ -585,5 +627,6 @@ private fun SubsonicFavoritesView(
                 }
             }
         }
+    }
     }
 }

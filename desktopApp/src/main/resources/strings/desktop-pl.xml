@@ -868,4 +868,15 @@
     <string name="d_ambient_window_glow_intensity_hint">Określa intensywność poświaty okładki za ekranem Główna, Biblioteka i innymi stronami</string>
     <string name="d_main_player_glow_intensity">Intensywność poświaty odtwarzacza</string>
     <string name="d_main_player_glow_intensity_hint">Określa intensywność poświaty okładki na pełnoekranowym tle odtwarzania</string>
+    <string name="d_audio_stability_branch">Bufor i stabilność dźwięku</string>
+    <string name="d_audio_stability_branch_subtitle">Priorytet wątku, rozmiar bufora i tryb transferu sterownika</string>
+    <string name="d_audio_realtime_priority">Wysoki priorytet wątku audio</string>
+    <string name="d_audio_realtime_priority_windows">Używa Windows MMCSS Pro Audio i precyzyjnego timera, aby zapobiec trzaskom</string>
+    <string name="d_audio_realtime_priority_linux">Podnosi priorytet wątku renderowania dźwięku, ograniczając xruny i zacięcia</string>
+    <string name="d_audio_buffer_size">Rozmiar bufora audio</string>
+    <string name="d_audio_buffer_size_subtitle">Większe bufory (100–200 ms) chronią przed skokami CPU i pauzami GC; mniejsze zmniejszają opóźnienie przewijania</string>
+    <string name="d_wasapi_mode">Tryb transferu WASAPI</string>
+    <string name="d_wasapi_mode_subtitle">Push jest odporniejszy na pauzy JVM; Event-Driven bezpośrednio reaguje na przerwania DAC</string>
+    <string name="d_wasapi_mode_push">Push (Stabilny)</string>
+    <string name="d_wasapi_mode_event">Event-Driven</string>
 </resources>

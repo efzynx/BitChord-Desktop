@@ -868,4 +868,15 @@
     <string name="d_ambient_window_glow_intensity_hint">Регулирует насыщенность свечения обложки на Главной, в Медиатеке и других разделах</string>
     <string name="d_main_player_glow_intensity">Яркость свечения главного плеера</string>
     <string name="d_main_player_glow_intensity_hint">Регулирует насыщенность свечения обложки на полноэкранном фоне плеера</string>
+    <string name="d_audio_stability_branch">Буфер и стабильность звука</string>
+    <string name="d_audio_stability_branch_subtitle">Приоритет потока, размер буфера и режим передачи драйвера</string>
+    <string name="d_audio_realtime_priority">Высокий приоритет аудиопотока</string>
+    <string name="d_audio_realtime_priority_windows">Использует Windows MMCSS Pro Audio и точный таймер для устранения треска</string>
+    <string name="d_audio_realtime_priority_linux">Повышает приоритет потока вывода звука для снижения xrun и прерываний</string>
+    <string name="d_audio_buffer_size">Размер аудиобуфера</string>
+    <string name="d_audio_buffer_size_subtitle">Большой буфер (100–200 мс) защищает от скачков CPU и пауз GC; меньший снижает задержку перемотки</string>
+    <string name="d_wasapi_mode">Режим передачи WASAPI</string>
+    <string name="d_wasapi_mode_subtitle">Push устойчивее к паузам JVM; Event-Driven напрямую следует аппаратным прерываниям ЦАП</string>
+    <string name="d_wasapi_mode_push">Push (Стабильный)</string>
+    <string name="d_wasapi_mode_event">Event-Driven</string>
 </resources>

@@ -868,4 +868,15 @@
     <string name="d_ambient_window_glow_intensity_hint">Controlla l'intensità del bagliore della copertina dietro Home, Libreria e le altre pagine</string>
     <string name="d_main_player_glow_intensity">Intensità bagliore lettore principale</string>
     <string name="d_main_player_glow_intensity_hint">Controlla l'intensità del bagliore della copertina nello sfondo a schermo intero</string>
+    <string name="d_audio_stability_branch">Buffer e stabilità audio</string>
+    <string name="d_audio_stability_branch_subtitle">Priorità del thread, dimensione del buffer e modalità di trasferimento del driver</string>
+    <string name="d_audio_realtime_priority">Thread audio ad alta priorità</string>
+    <string name="d_audio_realtime_priority_windows">Usa Windows MMCSS Pro Audio e timer ad alta risoluzione per evitare crepitii</string>
+    <string name="d_audio_realtime_priority_linux">Aumenta la priorità del thread audio per ridurre xrun e interruzioni</string>
+    <string name="d_audio_buffer_size">Dimensione buffer audio</string>
+    <string name="d_audio_buffer_size_subtitle">Buffer più grandi (100–200 ms) resistono ai picchi CPU e alle pause GC; più piccoli riducono il ritardo di ricerca</string>
+    <string name="d_wasapi_mode">Modalità trasferimento WASAPI</string>
+    <string name="d_wasapi_mode_subtitle">Push è più resistente alle pause JVM; Event-Driven segue direttamente gli interrupt del DAC</string>
+    <string name="d_wasapi_mode_push">Push (Stabile)</string>
+    <string name="d_wasapi_mode_event">Event-Driven</string>
 </resources>

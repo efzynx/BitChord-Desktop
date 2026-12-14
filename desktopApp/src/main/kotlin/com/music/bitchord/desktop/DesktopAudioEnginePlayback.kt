@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.update
  * DSP chain, seeking, and state publishing for [DesktopPlaybackEngine].
  */
 internal fun DesktopPlaybackEngine.pump() {
+    DesktopAudioStability.ensureRenderThreadPriority()
     while (running.get()) {
         runCatching { step() }.onFailure { failure ->
             if (failure is InterruptedException) return
@@ -17,6 +18,7 @@ internal fun DesktopPlaybackEngine.pump() {
 }
 
 internal fun DesktopPlaybackEngine.step() {
+    DesktopAudioStability.ensureRenderThreadPriority()
     drainCommands()
     val track = current
     if (track == null || paused) {

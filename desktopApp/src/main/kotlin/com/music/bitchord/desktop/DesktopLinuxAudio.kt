@@ -1,5 +1,7 @@
 package com.music.bitchord.desktop
 
+import java.util.concurrent.TimeUnit
+
 /**
  * Direct ALSA `hw:card,dev` bit-perfect output bridge for Linux.
  *
@@ -36,6 +38,9 @@ internal object DesktopLinuxAudio {
         }.getOrDefault(emptyList())
     }
 
+    fun applyThreadPriority(realtime: Boolean): Boolean =
+        libraryLoaded && runCatching { nativeApplyAudioThreadPriority(realtime) }.getOrDefault(false)
+
     fun probeSupportedRates(hwDevice: String, channels: Int, candidateRates: IntArray): IntArray {
         if (!available || hwDevice.isBlank() || candidateRates.isEmpty()) return intArrayOf()
         val reserved = DesktopLinuxAudioReservation.acquire(hwDevice)
@@ -55,8 +60,10 @@ internal object DesktopLinuxAudio {
         validBits: Int,
         containerBits: Int,
         tryMsbS32For24: Boolean,
+        bufferMs: Int = DesktopAudioStability.bufferMs.value,
     ): Result<OpenResult> = runCatching {
         check(available) { "ALSA direct audio library is unavailable" }
+        val clampedMs = DesktopAudioStability.normalizeBufferMs(bufferMs)
         val reserved = DesktopLinuxAudioReservation.acquire(hwDevice)
         var info = nativeOpen(
             hwDevice,
@@ -66,6 +73,7 @@ internal object DesktopLinuxAudio {
             validBits,
             containerBits,
             tryMsbS32For24,
+            clampedMs,
         )
         // Some audio servers take slightly longer to finish closing their handle after ReleaseDevice1.
         if (info.isEmpty() && reserved) {
@@ -78,6 +86,7 @@ internal object DesktopLinuxAudio {
                 validBits,
                 containerBits,
                 tryMsbS32For24,
+                clampedMs,
             )
         }
         if (info.size < 3 || info[0] <= 0) {
@@ -92,8 +101,15 @@ internal object DesktopLinuxAudio {
         )
     }
 
-    fun writePcm(bytes: ByteArray, length: Int): Int =
-        if (available) nativeWritePcm(bytes, length) else -1
+    fun writePcm(bytes: ByteArray, length: Int): Int {
+        if (!available) return -1
+        val written = nativeWritePcm(bytes, length)
+        val xruns = runCatching { nativeConsumeXrunCount() }.getOrDefault(0L)
+        if (xruns > 0L) {
+            DesktopTrackLog.log("ALSA Direct recovered $xruns xrun(s)/suspend(s) during playback")
+        }
+        return written
+    }
 
     fun framesPlayed(): Long =
         if (available) nativeFramesPlayed() else 0L
@@ -158,10 +174,20 @@ internal object DesktopLinuxAudio {
     /**
      * Maps any desktop device selection (ALSA `hw:X,Y`, `plughw:X,Y`, JavaSound `plughw:X,Y` labels,
      * or friendly device name) to a direct ALSA `hw:X,Y` id present in [hwDevices].
+     *
+     * When [DesktopAudioDevices.SYSTEM_DEFAULT] is active, consults the user's PipeWire / PulseAudio
+     * default sink first so bit-perfect output follows the OS default (e.g. a USB DAC) rather than
+     * always locking onto card 0.
      */
-    fun resolveHwTarget(selectedId: String, hwDevices: List<DesktopAudioDevice>): DesktopAudioDevice? {
+    fun resolveHwTarget(
+        selectedId: String,
+        hwDevices: List<DesktopAudioDevice>,
+        systemDefaultHwId: String? = null,
+    ): DesktopAudioDevice? {
         if (hwDevices.isEmpty()) return null
-        if (selectedId == DesktopAudioDevices.SYSTEM_DEFAULT) return hwDevices.first()
+        if (selectedId == DesktopAudioDevices.SYSTEM_DEFAULT) {
+            return resolveDefaultHwDevice(hwDevices, systemDefaultHwId)
+        }
         parseAlsaCardAndDevice(selectedId)?.let { (card, dev) ->
             val targetId = "hw:$card,$dev"
             hwDevices.firstOrNull { it.id == targetId }?.let { return it }
@@ -173,13 +199,77 @@ internal object DesktopLinuxAudio {
             val devLower = device.name.lowercase()
             devLower == lower || devLower in lower || lower in devLower
         }?.let { return it }
-        // Only fall back to card 0 when the user asked for a pulse/pipewire virtual default mixer.
+        // Only fall back to the OS default card when the user asked for a pulse/pipewire virtual default mixer.
         return if ("pulse" in lower || "pipewire" in lower || "default" in lower) {
-            hwDevices.first()
+            resolveDefaultHwDevice(hwDevices, systemDefaultHwId)
         } else {
             null
         }
     }
+
+    private fun resolveDefaultHwDevice(
+        hwDevices: List<DesktopAudioDevice>,
+        systemDefaultHwId: String?,
+    ): DesktopAudioDevice {
+        val preferredHwId = systemDefaultHwId ?: run {
+            val heldCard = DesktopLinuxAudioReservation.heldCard()
+            if (heldCard != null) {
+                hwDevices.firstOrNull { parseAlsaCard(it.id) == heldCard }?.id
+            } else {
+                resolveSystemDefaultHwId()
+            }
+        }
+        if (!preferredHwId.isNullOrBlank()) {
+            hwDevices.firstOrNull { it.id.equals(preferredHwId, ignoreCase = true) }?.let { return it }
+            parseAlsaCard(preferredHwId)?.let { card ->
+                hwDevices.firstOrNull { parseAlsaCard(it.id) == card }?.let { return it }
+            }
+        }
+        return hwDevices.first()
+    }
+
+    internal fun resolveSystemDefaultHwId(): String? {
+        if (!DesktopPlatform.isLinux) return null
+        runCommandText("wpctl", "inspect", "@DEFAULT_AUDIO_SINK@")?.let { output ->
+            parseAlsaCardDeviceFromProperties(output)?.let { return it }
+        }
+        val defaultSink = runCommandText("pactl", "get-default-sink")?.trim()?.takeIf { it.isNotBlank() }
+            ?: return null
+        val sinksDump = runCommandText("pactl", "list", "sinks") ?: return null
+        return parseDefaultSinkHwFromPactl(defaultSink, sinksDump)
+    }
+
+    internal fun parseAlsaCardDeviceFromProperties(text: String): String? {
+        val card = ALSA_CARD_PROP_PATTERN.find(text)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            ?: return null
+        val dev = ALSA_DEVICE_PROP_PATTERN.find(text)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+        return "hw:$card,$dev"
+    }
+
+    internal fun parseDefaultSinkHwFromPactl(defaultSinkName: String, sinksOutput: String): String? {
+        val sinkHeaderPattern = Regex("""^\s*Name:\s*(\S+)\s*$""", RegexOption.MULTILINE)
+        val matches = sinkHeaderPattern.findAll(sinksOutput).toList()
+        for (i in matches.indices) {
+            val name = matches[i].groupValues[1]
+            if (name != defaultSinkName) continue
+            val blockEnd = matches.getOrNull(i + 1)?.range?.first ?: sinksOutput.length
+            val block = sinksOutput.substring(matches[i].range.first, blockEnd)
+            return parseAlsaCardDeviceFromProperties(block)
+        }
+        return null
+    }
+
+    private fun runCommandText(vararg command: String): String? = runCatching {
+        val process = ProcessBuilder(*command)
+            .redirectErrorStream(false)
+            .start()
+        val output = process.inputStream.bufferedReader().use { it.readText() }
+        if (!process.waitFor(COMMAND_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+            process.destroyForcibly()
+            return null
+        }
+        if (process.exitValue() == 0) output else null
+    }.getOrNull()
 
     fun parseAlsaCard(spec: String): Int? =
         parseAlsaCardAndDevice(spec)?.first
@@ -198,6 +288,7 @@ internal object DesktopLinuxAudio {
         channels: Int,
         candidateRates: IntArray,
     ): IntArray
+    @JvmStatic private external fun nativeApplyAudioThreadPriority(realtime: Boolean): Boolean
     @JvmStatic private external fun nativeOpen(
         hwDevice: String,
         friendlyName: String,
@@ -206,8 +297,10 @@ internal object DesktopLinuxAudio {
         validBits: Int,
         containerBits: Int,
         tryMsbS32For24: Boolean,
+        bufferMs: Int,
     ): IntArray
     @JvmStatic private external fun nativeWritePcm(bytes: ByteArray, length: Int): Int
+    @JvmStatic private external fun nativeConsumeXrunCount(): Long
     @JvmStatic private external fun nativeFramesPlayed(): Long
     @JvmStatic private external fun nativePause()
     @JvmStatic private external fun nativeResume()
@@ -222,5 +315,8 @@ internal object DesktopLinuxAudio {
 
     private const val LIBRARY = "bitchord_linux_audio"
     private const val RETRY_DELAY_MS = 90L
+    private const val COMMAND_TIMEOUT_MS = 600L
     private val ALSA_HW_PATTERN = Regex("""(?:plug)?hw:(\d+)(?:,(\d+))?""", RegexOption.IGNORE_CASE)
+    private val ALSA_CARD_PROP_PATTERN = Regex("""alsa\.card\s*=\s*"(\d+)"""")
+    private val ALSA_DEVICE_PROP_PATTERN = Regex("""alsa\.device\s*=\s*"(\d+)"""")
 }

@@ -1,7 +1,13 @@
 #include <jni.h>
 #include <dlfcn.h>
+#include <pthread.h>
+#include <sched.h>
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cerrno>
 #include <cmath>
@@ -18,6 +24,7 @@ namespace {
 // have no compile-time dependency on alsa-lib development headers across Linux distros and CI.
 struct snd_pcm_t;
 struct snd_pcm_hw_params_t;
+struct snd_pcm_sw_params_t;
 struct snd_ctl_t;
 struct snd_ctl_card_info_t;
 struct snd_pcm_info_t;
@@ -64,8 +71,17 @@ struct AlsaApi {
     int (*hw_params_set_buffer_time_near)(snd_pcm_t*, snd_pcm_hw_params_t*, unsigned int*, int*) = nullptr;
     int (*hw_params_set_period_time_near)(snd_pcm_t*, snd_pcm_hw_params_t*, unsigned int*, int*) = nullptr;
     int (*hw_params_get_buffer_size)(const snd_pcm_hw_params_t*, snd_pcm_uframes_t*) = nullptr;
+    int (*hw_params_get_period_size)(const snd_pcm_hw_params_t*, snd_pcm_uframes_t*, int*) = nullptr;
     int (*hw_params)(snd_pcm_t*, snd_pcm_hw_params_t*) = nullptr;
     int (*hw_params_can_pause)(const snd_pcm_hw_params_t*) = nullptr;
+
+    bool sw_params_ready = false;
+    int (*sw_params_malloc)(snd_pcm_sw_params_t**) = nullptr;
+    void (*sw_params_free)(snd_pcm_sw_params_t*) = nullptr;
+    int (*sw_params_current)(snd_pcm_t*, snd_pcm_sw_params_t*) = nullptr;
+    int (*sw_params_set_start_threshold)(snd_pcm_t*, snd_pcm_sw_params_t*, snd_pcm_uframes_t) = nullptr;
+    int (*sw_params_set_avail_min)(snd_pcm_t*, snd_pcm_sw_params_t*, snd_pcm_uframes_t) = nullptr;
+    int (*sw_params)(snd_pcm_t*, snd_pcm_sw_params_t*) = nullptr;
 
     int (*card_next)(int*) = nullptr;
     int (*ctl_open)(snd_ctl_t**, const char*, int) = nullptr;
@@ -162,6 +178,14 @@ struct AlsaApi {
             handle = nullptr;
             return false;
         }
+        sw_params_ready =
+            sym(hw_params_get_period_size, "snd_pcm_hw_params_get_period_size") &&
+            sym(sw_params_malloc, "snd_pcm_sw_params_malloc") &&
+            sym(sw_params_free, "snd_pcm_sw_params_free") &&
+            sym(sw_params_current, "snd_pcm_sw_params_current") &&
+            sym(sw_params_set_start_threshold, "snd_pcm_sw_params_set_start_threshold") &&
+            sym(sw_params_set_avail_min, "snd_pcm_sw_params_set_avail_min") &&
+            sym(sw_params, "snd_pcm_sw_params");
         mixer_ready =
             sym(mixer_open, "snd_mixer_open") &&
             sym(mixer_close, "snd_mixer_close") &&
@@ -202,6 +226,7 @@ bool g_paused = false;
 snd_pcm_uframes_t g_buffer_frames = 0;
 uint64_t g_written_frames = 0;
 uint64_t g_last_played = 0;
+std::atomic<uint64_t> g_xrun_count{0};
 std::string g_device_id;
 std::string g_device_name;
 std::string g_last_error;
@@ -535,6 +560,32 @@ Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeProbeSupportedRates(
     return out;
 }
 
+JNIEXPORT jboolean JNICALL
+Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeApplyAudioThreadPriority(
+    JNIEnv*,
+    jclass,
+    jboolean realtime) {
+    const pid_t tid = static_cast<pid_t>(syscall(SYS_gettid));
+    if (realtime != JNI_TRUE) {
+        struct sched_param normal_param{};
+        normal_param.sched_priority = 0;
+        pthread_setschedparam(pthread_self(), SCHED_OTHER, &normal_param);
+        setpriority(PRIO_PROCESS, static_cast<id_t>(tid), 0);
+        return JNI_TRUE;
+    }
+
+    const int max_rr = sched_get_priority_max(SCHED_RR);
+    const int min_rr = sched_get_priority_min(SCHED_RR);
+    if (max_rr >= min_rr && max_rr > 0) {
+        struct sched_param rt_param{};
+        rt_param.sched_priority = std::clamp(20, min_rr, max_rr);
+        if (pthread_setschedparam(pthread_self(), SCHED_RR, &rt_param) == 0) {
+            return JNI_TRUE;
+        }
+    }
+    return setpriority(PRIO_PROCESS, static_cast<id_t>(tid), -10) == 0 ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jintArray JNICALL
 Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeOpen(
     JNIEnv* env,
@@ -545,7 +596,8 @@ Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeOpen(
     jint channels,
     jint valid_bits,
     jint container_bits,
-    jboolean try_msb_s32_for_24) {
+    jboolean try_msb_s32_for_24,
+    jint buffer_ms) {
     std::lock_guard<std::mutex> guard(g_mutex);
     close_locked();
     g_last_error.clear();
@@ -610,8 +662,9 @@ Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeOpen(
         err = g_alsa.hw_params_set_rate(pcm, params, static_cast<unsigned int>(sample_rate), 0);
         if (err < 0) { set_error("ALSA set_rate", err); break; }
 
-        unsigned int buffer_us = 160000;
-        unsigned int period_us = 20000;
+        const unsigned int clamped_ms = static_cast<unsigned int>(std::clamp(static_cast<int>(buffer_ms), 50, 250));
+        unsigned int buffer_us = clamped_ms * 1000u;
+        unsigned int period_us = std::clamp(buffer_us / 4u, 10000u, 40000u);
         int dir = 0;
         g_alsa.hw_params_set_buffer_time_near(pcm, params, &buffer_us, &dir);
         dir = 0;
@@ -621,6 +674,24 @@ Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeOpen(
         if (err < 0) { set_error("ALSA apply hw_params", err); break; }
 
         g_alsa.hw_params_get_buffer_size(params, &buffer_frames);
+        snd_pcm_uframes_t period_frames = std::max<snd_pcm_uframes_t>(1, buffer_frames / 4);
+        if (g_alsa.sw_params_ready) {
+            int period_dir = 0;
+            g_alsa.hw_params_get_period_size(params, &period_frames, &period_dir);
+            snd_pcm_sw_params_t* sw = nullptr;
+            if (g_alsa.sw_params_malloc(&sw) == 0 && sw != nullptr) {
+                if (g_alsa.sw_params_current(pcm, sw) == 0 && buffer_frames > 0) {
+                    const snd_pcm_uframes_t half_buf = std::max<snd_pcm_uframes_t>(period_frames, buffer_frames / 2);
+                    const snd_pcm_uframes_t max_thresh =
+                        buffer_frames > period_frames ? (buffer_frames - period_frames) : buffer_frames;
+                    const snd_pcm_uframes_t start_thresh = std::min(half_buf, max_thresh);
+                    g_alsa.sw_params_set_start_threshold(pcm, sw, std::max<snd_pcm_uframes_t>(1, start_thresh));
+                    g_alsa.sw_params_set_avail_min(pcm, sw, std::max<snd_pcm_uframes_t>(1, period_frames));
+                    g_alsa.sw_params(pcm, sw);
+                }
+                g_alsa.sw_params_free(sw);
+            }
+        }
         can_pause = g_alsa.hw_params_can_pause(params) == 1 ? 1 : 0;
         err = g_alsa.pcm_prepare(pcm);
         if (err < 0) { set_error("ALSA prepare", err); break; }
@@ -633,6 +704,8 @@ Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeOpen(
         g_alsa.pcm_close(pcm);
         return env->NewIntArray(0);
     }
+
+    g_xrun_count.store(0);
 
     g_pcm = pcm;
     g_rate = sample_rate;
@@ -687,12 +760,17 @@ Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeWritePcm(
         const snd_pcm_uframes_t remaining = total_frames - offset_frames;
         snd_pcm_sframes_t written = g_alsa.pcm_writei(g_pcm, ptr, remaining);
         if (written < 0) {
+            if (written == -EAGAIN) {
+                usleep(1000);
+                continue;
+            }
             const int rec = g_alsa.pcm_recover(g_pcm, static_cast<int>(written), 1);
             if (rec < 0) {
                 set_error("ALSA write", static_cast<int>(written));
                 write_error = rec;
                 break;
             }
+            g_xrun_count.fetch_add(1);
             continue;
         }
         offset_frames += static_cast<snd_pcm_uframes_t>(written);
@@ -708,6 +786,11 @@ JNIEXPORT jlong JNICALL
 Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeFramesPlayed(JNIEnv*, jclass) {
     std::lock_guard<std::mutex> guard(g_mutex);
     return static_cast<jlong>(played_frames_locked());
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeConsumeXrunCount(JNIEnv*, jclass) {
+    return static_cast<jlong>(g_xrun_count.exchange(0));
 }
 
 JNIEXPORT void JNICALL
