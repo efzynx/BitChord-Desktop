@@ -89,4 +89,25 @@ class DesktopWindowModeTest {
         assertFalse(controller.fullScreen.value)
         assertEquals(WindowPlacement.Floating, controller.placement.value)
     }
+
+    @Test
+    fun `fullscreen disables Windows DWM backdrop and inline window caption controls`() {
+        assertEquals(
+            DesktopBackdrop.OFF,
+            resolveEffectiveWindowBackdrop(DesktopBackdrop.MICA, fullScreen = true, isWindows = true),
+        )
+        assertEquals(
+            DesktopBackdrop.MICA,
+            resolveEffectiveWindowBackdrop(DesktopBackdrop.MICA, fullScreen = false, isWindows = true),
+        )
+        assertEquals(
+            DesktopBackdrop.MICA,
+            resolveEffectiveWindowBackdrop(DesktopBackdrop.MICA, fullScreen = true, isWindows = false),
+        )
+
+        assertTrue(resolveInlineCaptionEnabled(drawsOwnWindowFrame = true, titleBarEnabled = false, fullScreen = false))
+        assertFalse(resolveInlineCaptionEnabled(drawsOwnWindowFrame = true, titleBarEnabled = false, fullScreen = true))
+        assertFalse(resolveInlineCaptionEnabled(drawsOwnWindowFrame = true, titleBarEnabled = true, fullScreen = false))
+        assertFalse(resolveInlineCaptionEnabled(drawsOwnWindowFrame = false, titleBarEnabled = false, fullScreen = false))
+    }
 }

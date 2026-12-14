@@ -429,7 +429,7 @@ internal fun DesktopFrame(
     // With a system material active, the window stays clear under its chrome. The app-background
     // preference decides whether the page and side column also stay clear or retain their solid
     // gray ground.
-    val material by DesktopWindowBackdrop.active.collectAsState()
+    val material = rememberEffectiveWindowBackdrop()
     val appBackground by DesktopWindowBackdrop.appBackground.collectAsState()
     val liquidGlass by DesktopAppearanceSettings.liquidGlass.collectAsState()
     val reduceDynamicBlur by DesktopAppearanceSettings.reduceDynamicBlur.collectAsState()
@@ -443,7 +443,8 @@ internal fun DesktopFrame(
     var titleBarHeightPx by remember { mutableStateOf(0) }
     val titleBarHeightDp = with(LocalDensity.current) { titleBarHeightPx.toDp() }
     val maximized by DesktopWindowMode.maximized.collectAsState()
-    val roundCorners = DesktopPlatform.isMac && !maximized
+    val fullScreen by DesktopWindowMode.fullScreen.collectAsState()
+    val roundCorners = DesktopPlatform.isMac && !maximized && !fullScreen
     CompositionLocalProvider(
         LocalDesktopHaze provides haze,
         LocalDesktopBackdrop provides overlayBackdrop,
@@ -462,16 +463,17 @@ internal fun DesktopFrame(
                     .fillMaxSize()
                     .desktopLayerBackdrop(overlayBackdrop, enabled = glassRecordActive),
             ) {
-                // Both sources of the same state: the chrome blurs the backdrop behind it, and the
-                // floating bottom bar blurs the page scrolling under it.
-                if (!glass) {
+                // Paint the page's ambient backdrop across the whole window whenever we own the full
+                // canvas or Mica/Acrylic extends under the app content, so the floating sidebar
+                // shares one seamless backdrop with the page rather than sitting over an empty cutout.
+                if (!glass || materialBehindApp) {
                     Box(
                         Modifier
                             .fillMaxSize()
                             .hazeSource(haze)
                             .desktopLayerBackdrop(chromeBackdrop, enabled = glassRecordActive),
                     ) {
-                        backdrop(false)
+                        backdrop(glass)
                     }
                 }
                 Column(Modifier.fillMaxSize()) {
@@ -489,8 +491,7 @@ internal fun DesktopFrame(
                                 Row(Modifier.fillMaxSize()) {
                                     sidebar(compact)
                                     Column(Modifier.weight(1f).fillMaxHeight()) {
-                                        val titleBarEnabled by DesktopTitleBarSetting.enabled.collectAsState()
-                                        val inlineCaption = DesktopPlatform.drawsOwnWindowFrame && !titleBarEnabled
+                                        val inlineCaption = rememberInlineCaptionEnabled()
                                         if (inlineCaption) {
                                             DesktopTitleBarDragArea(Modifier.fillMaxWidth().height(24.dp))
                                         }
@@ -513,7 +514,7 @@ internal fun DesktopFrame(
                                                     .hazeSource(haze)
                                                     .desktopLayerBackdrop(appBackdrop, enabled = glassRecordActive),
                                             ) {
-                                                if (glass) backdrop(materialBehindApp)
+                                                if (glass && !materialBehindApp) backdrop(false)
                                                 content(
                                                     PaddingValues(
                                                         start = 0.dp,
