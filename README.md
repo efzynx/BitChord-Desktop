@@ -118,7 +118,6 @@ The architectural reconstruction, desktop porting, C++/FFmpeg optimizations, bug
 </table>
 
 ---
-
 ## Desktop Architecture & Native Integrations
 
 ### Linux Platform Integration
@@ -238,6 +237,8 @@ Thanks to everyone contributing code, bug reports, and ideas to **BitChord Deskt
   <a href="https://github.com/efzynx"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/contributors/efzynx.svg?v=a5fd673f" alt="efzynx - Maintainer" height="52" /></a>
   &nbsp;
   <a href="https://github.com/everyoneexe"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/contributors/everyoneexe.svg?v=56b931fa" alt="everyoneexe - Code · Issues" height="52" /></a>
+  &nbsp;
+  <a href="https://github.com/holymoly99-ui"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/contributors/holymoly99-ui.svg?v=dd5118b8" alt="holymoly99-ui - Issues" height="52" /></a>
   &nbsp;
   <a href="https://github.com/MeNavel"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/contributors/MeNavel.svg?v=6608b4de" alt="MeNavel - Issues" height="52" /></a>
 </p>
