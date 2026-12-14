@@ -349,7 +349,7 @@ jobs:
           if [ "$IS_PRERELEASE" != "true" ]; then
             cat << 'EOF' >> release-notes.md
           <p align="center">
-            <img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/banners/banner-v1.10.2-bd.webp" alt="BitChord Desktop Release Banner" width="100%" />
+            <img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/banners/banner-v1.10.3-bd.webp" alt="BitChord Desktop Release Banner" width="100%" />
           </p>
 
           EOF
