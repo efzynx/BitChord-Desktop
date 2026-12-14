@@ -4,6 +4,25 @@ All notable changes to **BitChord Desktop** will be documented in this file.
 
 ---
 
+## [1.10.3] - 2026-12-14
+
+BitChord Desktop v1.10.3 introduces native **OpenSubsonic** library and streaming integration, a selectable **Turntable** main player layout, **Discord Account & Rich Presence** with live audio telemetry, **Vertical Scrollbars & A-Z Quick-Jump Scrubber**, expandable nested Settings, **Song Detail** metadata inspection, custom share/party domain routing, and major audio & windowing reliability fixes across Linux and Windows.
+
+### What's New
+- **Native OpenSubsonic Integration:** Add OpenSubsonic servers in Sources & Extensions, browse synced server libraries under **Library -> Subsonic**, search tracks, albums, and artists, and explore OpenSubsonic shelves on Home.
+- **Turntable Main Player & Appearance Controls:** Added a **Turntable** Main Player style alongside the Default layout, independent Ambient Art Glow intensity controls for the player and main views, lossless/Hi-Res queue badges, and collapsible nested Settings branches.
+- **Discord Rich Presence & Account Sync:** Link your Discord account in **Account & integrations** with a live presence card preview showing sample rate, bitrate, and Bit-Perfect output status.
+- **Vertical Scrollbars & Alphabetical Scrubber:** Added desktop vertical scrollbars across scrollable pages and an interactive A-Z quick-jump scrubber for alphabetized lists.
+- **Extensions, Metadata & Offline Resilience:** Expanded the Rust extension runtime (`Mornye` extensions), added Song Detail metadata/barcode inspection, provider switching in Search, deeper disk pre-caching and 35s remote decode-ahead, and automatic offline navigation fallback when disconnected.
+- **Dedicated Party & Share Links:** Migrated Listen Together (`party.bitchord-desktop.my.id`) and share links (`share.bitchord-desktop.my.id`) with `bitchord://` deep-link routing.
+
+### Improvements & Fixes
+- **Linux PipeWire Shared Playback & D-Bus Handoff:** Routed Linux shared-mode audio (`Bit-Perfect` off) natively through PipeWire/PulseAudio (`libpulse.so.0`) without seizing D-Bus `ReserveDevice1`, restoring OS volume/mute control, simultaneous browser playback, and cleaner ALSA Direct D-Bus handoffs.
+- **Windows Audio Buffer & WASAPI Stability:** Added configurable buffer sizing, Event-Driven vs. Push WASAPI mode options, packet-aligned exclusive priming, and improved USB DAC detection.
+- **True Windows Fullscreen & Liquid Glass Polish:** Fixed `F11`/fullscreen to cover the Windows taskbar and auto-hide caption controls, removed right-edge sidebar shadow seams over Mica backdrops, and sharpened dark-mode contrast over bright ambient covers.
+
+---
+
 ## [1.10.2] - 2026-12-03
 
 BitChord Desktop v1.10.2 introduces interactive **Replay '26** year-in-review stories, a redesigned capsule-style **Mini Compact Player** with selectable layouts, **Lite Automix** transitions, **Mobile Backup & Restore**, a refreshed **Local Music** page, built-in auto-updates, steadier volume for local tracks, and major playback reliability fixes across Windows and Linux.

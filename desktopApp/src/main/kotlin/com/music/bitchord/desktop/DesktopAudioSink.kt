@@ -33,6 +33,10 @@ internal class DesktopAudioSink {
     /** True while shared Java Sound output holds an ALSA D-Bus card reservation on Linux. */
     private var linuxSharedReserved = false
 
+    /** True while Linux shared PipeWire / PulseAudio (`libpulse.so.0`) owns the output. */
+    private var linuxSharedPulse = false
+    private var linuxSharedPulseBufferBytes = 0
+
     private var windowsBufferBytes = 0
     private var exclusiveBufferBytes = 0
 
@@ -62,7 +66,7 @@ internal class DesktopAudioSink {
     var gain: Float = 1f
 
     val isExclusive: Boolean get() = (hasActiveWindowsOutput() && windowsExclusive) || linuxExclusive
-    val isOpen: Boolean get() = hasActiveWindowsOutput() || linuxExclusive || line != null
+    val isOpen: Boolean get() = hasActiveWindowsOutput() || linuxExclusive || linuxSharedPulse || line != null
 
     private fun hasActiveWindowsOutput(): Boolean =
         windowsOutput && DesktopWindowsAudio.isOwner(windowsGeneration)
@@ -123,6 +127,51 @@ internal class DesktopAudioSink {
             windowsGeneration = 0L
             windowsBufferBytes = 0
         }
+        val hadSharedReservation = linuxSharedReserved
+        if (DesktopPlatform.isLinux && DesktopLinuxAudio.sharedAvailable) {
+            val pulseAttempt = runCatching {
+                openAfterLinuxExclusiveHandoff(wasLinuxExclusive) { _, isFinalAttempt ->
+                    val target = DesktopLinuxAudio.resolveSharedPulseTarget(selectedDevice)
+                    if (wasLinuxExclusive && !isFinalAttempt && target.isFailure) {
+                        error(target.exceptionOrNull()?.message ?: "Waiting for PipeWire/PulseAudio sink to settle")
+                    }
+                    target.getOrThrow()
+                    val openRes = DesktopLinuxAudio.openSharedPulse(selectedDevice, requested).getOrThrow()
+                    openRes
+                }
+            }
+            if (pulseAttempt.isSuccess) {
+                val openRes = pulseAttempt.getOrThrow()
+                val previous = line
+                line = null
+                linuxSharedPulse = true
+                linuxSharedPulseBufferBytes = openRes.bufferBytes
+                openedOn = openRes.deviceName
+                openedForSelection = selectedDevice
+                openedForRequest = requested
+                format = requested
+                diagnosticBlocks = 0
+                closeLine(previous)
+                if (hadSharedReservation) {
+                    DesktopLinuxAudioReservation.release()
+                }
+                linuxSharedReserved = false
+                DesktopTrackLog.log(
+                    "audio output opened: ${openRes.deviceName} · " +
+                        "${requested.sampleRate} Hz · ${requested.channels} ch · " +
+                        (if (requested.isFloat) "32-bit float" else "${requested.bytesPerSample * 8}-bit PCM") +
+                        " · PipeWire/Pulse shared" +
+                        (if (wasLinuxExclusive) " · after ALSA Direct handoff" else ""),
+                )
+                return@runCatching requested
+            }
+            if (linuxSharedPulse) {
+                DesktopLinuxAudio.closeSharedPulse()
+                linuxSharedPulse = false
+                linuxSharedPulseBufferBytes = 0
+            }
+            DesktopTrackLog.log("PipeWire/Pulse shared unavailable (${pulseAttempt.exceptionOrNull()?.message}); using Java Sound")
+        }
         val ladder = buildList {
             add(requested)
             if (requested.isFloat) add(requested.copy(bytesPerSample = 2, isFloat = false))
@@ -140,7 +189,6 @@ internal class DesktopAudioSink {
         // Hardware ALSA devices (e.g. `plughw:1,0`) only expose one PCM stream at a time, so close
         // a live handle on the same selection upfront — and if switching devices hits a busy card,
         // release the previous line and retry opening cleanly.
-        val hadSharedReservation = linuxSharedReserved
         val sameSelection = line != null && openedForSelection == selectedDevice
         if (sameSelection) {
             closeLine(line)
@@ -153,7 +201,6 @@ internal class DesktopAudioSink {
 
         // The chosen device, when there is one and it is still plugged in; otherwise whatever the
         // system calls the default.
-        var acquiredSharedReservation = hadSharedReservation && sameSelection
         val openSharedOnce: () -> Triple<SourceDataLine, String?, DesktopPcmFormat> = {
             openAfterLinuxExclusiveHandoff(wasLinuxExclusive) { _, isFinalAttempt ->
                 val mixer = DesktopAudioDevices.mixerFor(selectedDevice)
@@ -189,53 +236,22 @@ internal class DesktopAudioSink {
                 Triple(opened, mixer?.mixerInfo?.name, accepted)
             }
         }
-        val (opened, mixerName, accepted) = try {
-            openSharedLineWithRetry(
-                hasPreviousLine = { line != null },
-                releasePreviousLine = {
-                    closeLine(line)
-                    line = null
-                    openedOn = null
-                    openedForSelection = null
-                    openedForRequest = null
-                    diagnosticBlocks = 0
-                    if (linuxSharedReserved) {
-                        DesktopLinuxAudioReservation.release()
-                        linuxSharedReserved = false
-                    }
-                    acquiredSharedReservation = false
-                },
-                open = openSharedOnce,
-            )
-        } catch (initialFailure: Throwable) {
-            val linuxCoords = if (DesktopPlatform.isLinux &&
-                selectedDevice != DesktopAudioDevices.SYSTEM_DEFAULT &&
-                DesktopAudioDevices.mixerFor(selectedDevice) != null
-            ) {
-                DesktopLinuxAudio.parseAlsaCardAndDevice(selectedDevice)
-            } else {
-                null
-            }
-            if (linuxCoords == null || acquiredSharedReservation) {
-                if (acquiredSharedReservation) {
+        val (opened, mixerName, accepted) = openSharedLineWithRetry(
+            hasPreviousLine = { line != null },
+            releasePreviousLine = {
+                closeLine(line)
+                line = null
+                openedOn = null
+                openedForSelection = null
+                openedForRequest = null
+                diagnosticBlocks = 0
+                if (linuxSharedReserved) {
                     DesktopLinuxAudioReservation.release()
                     linuxSharedReserved = false
                 }
-                throw initialFailure
-            }
-            val hwId = "hw:${linuxCoords.first},${linuxCoords.second}"
-            if (!DesktopLinuxAudioReservation.acquire(hwId)) {
-                throw initialFailure
-            }
-            acquiredSharedReservation = true
-            try {
-                openSharedOnce()
-            } catch (retryFailure: Throwable) {
-                DesktopLinuxAudioReservation.release()
-                acquiredSharedReservation = false
-                throw retryFailure
-            }
-        }
+            },
+            open = openSharedOnce,
+        )
 
         // Do not tear down a working different route until its replacement is known to have opened.
         val previous = line
@@ -246,11 +262,12 @@ internal class DesktopAudioSink {
         format = accepted
         diagnosticBlocks = 0
         closeLine(previous)
-        if (hadSharedReservation && !acquiredSharedReservation) {
+        if (hadSharedReservation) {
             DesktopLinuxAudioReservation.release()
         }
-        linuxSharedReserved = acquiredSharedReservation
+        linuxSharedReserved = false
         if (DesktopPlatform.isLinux &&
+            !DesktopLinuxAudio.sharedAvailable &&
             DesktopBitPerfect.mode.value.isEnabled &&
             DesktopBitPerfect.volumeMode.value == DesktopBitPerfectVolumeMode.FIXED_FULL
         ) {
@@ -362,69 +379,78 @@ internal class DesktopAudioSink {
             // Close any open shared PipeWire/JavaSound line before requesting D-Bus card ownership.
             close()
 
-            val probeList = (listOf(requested.sampleRate) + DesktopBitPerfectPcm.STANDARD_RATES).distinct().toIntArray()
-            val probed = DesktopLinuxAudio.probeSupportedRates(hwTarget.id, requested.channels, probeList).toList()
-            val offered = probed.ifEmpty {
-                if (convertForLimitedDac) DesktopBitPerfectPcm.STANDARD_RATES else listOf(requested.sampleRate)
-            }
-            val rankedRates = if (convertForLimitedDac) {
-                DesktopBitPerfectPcm.rankRates(requested.sampleRate, offered)
-                    .ifEmpty { listOf(requested.sampleRate) }
-            } else {
-                listOf(requested.sampleRate)
-            }
+            val cardReserved = DesktopLinuxAudioReservation.acquire(hwTarget.id)
+            var exclusiveOpened = false
+            try {
+                val probeList = (listOf(requested.sampleRate) + DesktopBitPerfectPcm.STANDARD_RATES).distinct().toIntArray()
+                val probed = DesktopLinuxAudio.probeSupportedRates(hwTarget.id, requested.channels, probeList).toList()
+                val offered = probed.ifEmpty {
+                    if (convertForLimitedDac) DesktopBitPerfectPcm.STANDARD_RATES else listOf(requested.sampleRate)
+                }
+                val rankedRates = if (convertForLimitedDac) {
+                    DesktopBitPerfectPcm.rankRates(requested.sampleRate, offered)
+                        .ifEmpty { listOf(requested.sampleRate) }
+                } else {
+                    listOf(requested.sampleRate)
+                }
 
-            var lastError: Throwable? = null
-            for (rate in rankedRates) {
-                for ((vb, cb, msbS32) in bitCandidates) {
-                    val attempt = DesktopLinuxAudio.openExclusive(
-                        hwDevice = hwTarget.id,
-                        friendlyName = hwTarget.name,
-                        sampleRate = rate,
-                        channels = requested.channels,
-                        validBits = vb,
-                        containerBits = cb,
-                        tryMsbS32For24 = msbS32,
-                    )
-                    if (attempt.isSuccess) {
-                        val openRes = attempt.getOrThrow()
-                        linuxExclusive = true
-                        windowsOutput = false
-                        windowsExclusive = false
-                        exclusiveBufferBytes = openRes.bufferBytes
-                        exclusiveDriver = "ALSA Direct (${hwTarget.id})"
-                        alsaLsb24 = vb == 24 && cb == 32 && !openRes.msbInS32
-                        openedOn = openRes.deviceName
-                        openedForSelection = selectedDevice
-                        openedForRequest = null
-                        format = DesktopPcmFormat(rate, requested.channels, cb / 8, isFloat = false, validBitsPerSample = vb)
-                        diagnosticBlocks = 0
-                        val exact = rate == requested.sampleRate && vb >= validBits
-                        DesktopDacVolume.onOpened(
-                            DesktopLinuxAudio.hardwareVolumeInfo(),
-                            DesktopLinuxAudio::setHardwareVolumeDb,
-                            DesktopLinuxAudio::hardwareVolumeInfo,
-                        )
-                        DesktopTrackLog.log(
-                            "bit-perfect opened: ${openRes.deviceName} (${hwTarget.id}) · $rate Hz · " +
-                                "$vb-bit ($cb-bit ${if (openRes.msbInS32) "S32_LE" else "ALSA"})",
-                        )
-                        return@runCatching DesktopExclusiveOpenResult(
-                            driver = "ALSA Direct (${hwTarget.id})",
-                            deviceName = openRes.deviceName,
-                            sampleRateHz = rate,
-                            outputBits = vb,
+                var lastError: Throwable? = null
+                for (rate in rankedRates) {
+                    for ((vb, cb, msbS32) in bitCandidates) {
+                        val attempt = DesktopLinuxAudio.openExclusive(
+                            hwDevice = hwTarget.id,
+                            friendlyName = hwTarget.name,
+                            sampleRate = rate,
+                            channels = requested.channels,
+                            validBits = vb,
                             containerBits = cb,
-                            alsaLsb24 = alsaLsb24,
-                            exact = exact,
-                            dacLimited = !exact,
+                            tryMsbS32For24 = msbS32,
                         )
-                    } else {
-                        lastError = attempt.exceptionOrNull()
+                        if (attempt.isSuccess) {
+                            val openRes = attempt.getOrThrow()
+                            exclusiveOpened = true
+                            linuxExclusive = true
+                            windowsOutput = false
+                            windowsExclusive = false
+                            exclusiveBufferBytes = openRes.bufferBytes
+                            exclusiveDriver = "ALSA Direct (${hwTarget.id})"
+                            alsaLsb24 = vb == 24 && cb == 32 && !openRes.msbInS32
+                            openedOn = openRes.deviceName
+                            openedForSelection = selectedDevice
+                            openedForRequest = null
+                            format = DesktopPcmFormat(rate, requested.channels, cb / 8, isFloat = false, validBitsPerSample = vb)
+                            diagnosticBlocks = 0
+                            val exact = rate == requested.sampleRate && vb >= validBits
+                            DesktopDacVolume.onOpened(
+                                DesktopLinuxAudio.hardwareVolumeInfo(),
+                                DesktopLinuxAudio::setHardwareVolumeDb,
+                                DesktopLinuxAudio::hardwareVolumeInfo,
+                            )
+                            DesktopTrackLog.log(
+                                "bit-perfect opened: ${openRes.deviceName} (${hwTarget.id}) · $rate Hz · " +
+                                    "$vb-bit ($cb-bit ${if (openRes.msbInS32) "S32_LE" else "ALSA"})",
+                            )
+                            return@runCatching DesktopExclusiveOpenResult(
+                                driver = "ALSA Direct (${hwTarget.id})",
+                                deviceName = openRes.deviceName,
+                                sampleRateHz = rate,
+                                outputBits = vb,
+                                containerBits = cb,
+                                alsaLsb24 = alsaLsb24,
+                                exact = exact,
+                                dacLimited = !exact,
+                            )
+                        } else {
+                            lastError = attempt.exceptionOrNull()
+                        }
                     }
                 }
+                error(lastError?.message ?: "ALSA ${hwTarget.id} rejected $validBits-bit / ${requested.sampleRate} Hz")
+            } finally {
+                if (!exclusiveOpened && cardReserved) {
+                    DesktopLinuxAudioReservation.release()
+                }
             }
-            error(lastError?.message ?: "ALSA ${hwTarget.id} rejected $validBits-bit / ${requested.sampleRate} Hz")
         }
 
         error("Bit-Perfect exclusive output requires Windows WASAPI or Linux ALSA Direct")
@@ -465,7 +491,7 @@ internal class DesktopAudioSink {
     val deviceName: String?
         get() = runCatching {
             when {
-                linuxExclusive -> openedOn
+                linuxExclusive || linuxSharedPulse -> openedOn
                 hasActiveWindowsOutput() -> DesktopWindowsAudio.deviceName(windowsGeneration)
                 else -> line?.let { openedOn ?: AudioSystem.getMixer(null).mixerInfo?.name?.takeIf(String::isNotBlank) }
             }
@@ -478,6 +504,7 @@ internal class DesktopAudioSink {
     val bufferBytes: Int
         get() = when {
             linuxExclusive -> exclusiveBufferBytes
+            linuxSharedPulse -> linuxSharedPulseBufferBytes
             hasActiveWindowsOutput() -> windowsBufferBytes
             else -> runCatching { line?.bufferSize ?: 0 }.getOrDefault(0)
         }
@@ -487,6 +514,14 @@ internal class DesktopAudioSink {
         if (windowsOutput) {
             if (!DesktopWindowsAudio.isOwner(windowsGeneration)) return 0
             val written = DesktopWindowsAudio.write(samples, count, gain, windowsGeneration)
+            diagnose(samples, count, written)
+            return written
+        }
+        if (linuxSharedPulse) {
+            if (count <= 0) return 0
+            val bytes = convert(samples, count)
+            val written = DesktopLinuxAudio.writeSharedPulse(bytes, count * format.bytesPerSample)
+            if (written < 0) runCatching { Thread.sleep(20) }
             diagnose(samples, count, written)
             return written
         }
@@ -560,6 +595,7 @@ internal class DesktopAudioSink {
     /** Frames the device has actually rendered — the honest playback position. */
     fun framesPlayed(): Long = when {
         linuxExclusive -> DesktopLinuxAudio.framesPlayed()
+        linuxSharedPulse -> DesktopLinuxAudio.framesPlayedSharedPulse()
         hasActiveWindowsOutput() -> DesktopWindowsAudio.framesPlayed(windowsGeneration)
         else -> line?.longFramePosition ?: 0L
     }
@@ -567,6 +603,7 @@ internal class DesktopAudioSink {
     fun pause() {
         when {
             linuxExclusive -> DesktopLinuxAudio.pause()
+            linuxSharedPulse -> DesktopLinuxAudio.pauseSharedPulse()
             hasActiveWindowsOutput() -> DesktopWindowsAudio.pause(windowsGeneration)
             else -> line?.stop()
         }
@@ -575,6 +612,7 @@ internal class DesktopAudioSink {
     fun resume() {
         when {
             linuxExclusive -> DesktopLinuxAudio.resume()
+            linuxSharedPulse -> DesktopLinuxAudio.resumeSharedPulse()
             hasActiveWindowsOutput() -> DesktopWindowsAudio.resume(windowsGeneration)
             else -> line?.start()
         }
@@ -584,6 +622,7 @@ internal class DesktopAudioSink {
     fun flush() {
         when {
             linuxExclusive -> DesktopLinuxAudio.flush()
+            linuxSharedPulse -> DesktopLinuxAudio.flushSharedPulse()
             hasActiveWindowsOutput() -> DesktopWindowsAudio.flush(windowsGeneration)
             else -> line?.flush()
         }
@@ -593,6 +632,7 @@ internal class DesktopAudioSink {
     fun drain() {
         when {
             linuxExclusive -> DesktopLinuxAudio.drain()
+            linuxSharedPulse -> DesktopLinuxAudio.drainSharedPulse()
             hasActiveWindowsOutput() -> DesktopWindowsAudio.drain(windowsGeneration)
             else -> runCatching { line?.drain() }
         }
@@ -606,6 +646,16 @@ internal class DesktopAudioSink {
             exclusiveBufferBytes = 0
             exclusiveDriver = null
             alsaLsb24 = false
+            openedOn = null
+            openedForSelection = null
+            openedForRequest = null
+            diagnosticBlocks = 0
+            return
+        }
+        if (linuxSharedPulse) {
+            DesktopLinuxAudio.closeSharedPulse()
+            linuxSharedPulse = false
+            linuxSharedPulseBufferBytes = 0
             openedOn = null
             openedForSelection = null
             openedForRequest = null
