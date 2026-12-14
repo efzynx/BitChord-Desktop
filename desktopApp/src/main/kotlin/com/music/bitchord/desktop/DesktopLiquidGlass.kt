@@ -190,12 +190,10 @@ internal object DesktopLiquidGlassShaders {
             if (fresnelIntensity > 0.001) {
                 float directional = dot(grad, float2(-0.7071, -0.7071));
                 float topLight = clamp(directional, 0.0, 1.0);
-                float bottomShadow = clamp(-directional, 0.0, 1.0);
                 float embossBody = smoothstep(0.0, 0.85, edgeT) * (1.0 - 0.25 * edgeT);
                 float fresnel = pow(edgeT, 2.6) * fresnelIntensity * 0.72;
                 float lightCurve = 0.20 + 0.80 * smoothstep(-0.2, 0.9, directional);
                 float bevelSheen = fresnel * lightCurve + fresnelIntensity * 0.16 * topLight * embossBody;
-                color.rgb *= half(1.0 - min(0.16 * fresnelIntensity, 0.24) * bottomShadow * edgeT);
                 color.rgb += half3(0.94, 0.97, 1.0) * half(bevelSheen * color.a);
             }
 

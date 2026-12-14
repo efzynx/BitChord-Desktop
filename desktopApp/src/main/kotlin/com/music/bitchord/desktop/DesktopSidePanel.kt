@@ -67,6 +67,7 @@ internal fun DesktopSidePanelColumn(
         val liquidGlass by DesktopAppearanceSettings.liquidGlass.collectAsState()
         val reduceDynamicBlur by DesktopAppearanceSettings.reduceDynamicBlur.collectAsState()
         val floatingGlass = liquidGlass && DesktopPlatform.supportsLiquidGlass && !reduceDynamicBlur
+        val useOpaqueShadow = rememberEffectiveWindowBackdrop() == DesktopBackdrop.OFF
         val panelShape = RoundedCornerShape(20.dp)
         Row(
             Modifier
@@ -76,7 +77,7 @@ internal fun DesktopSidePanelColumn(
                     if (floatingGlass) {
                         Modifier
                             .padding(top = 10.dp, end = 10.dp, bottom = 10.dp)
-                            .shadow(16.dp, panelShape)
+                            .then(if (useOpaqueShadow) Modifier.shadow(16.dp, panelShape) else Modifier)
                             .clip(panelShape)
                             .desktopSidePanelGlass(panelShape)
                     } else {
