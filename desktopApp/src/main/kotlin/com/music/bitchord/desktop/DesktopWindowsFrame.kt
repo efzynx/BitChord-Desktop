@@ -88,6 +88,6 @@ internal object DesktopWindowsFrame {
     private external fun nativeToggleMaximize(): Boolean
 
     private const val LIBRARY = "bitchord_window"
-    private const val INSTALL_ATTEMPTS = 30
+    private const val INSTALL_ATTEMPTS = 120
     private const val INSTALL_RETRY_MILLIS = 35L
 }
