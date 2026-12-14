@@ -3,11 +3,14 @@ package com.music.bitchord.desktop
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
@@ -251,6 +254,10 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
 ) {
     item(key = "cat_playback_output") {
         var dacOptionsOpen by remember { mutableStateOf(false) }
+        var stabilityOpen by remember { mutableStateOf(false) }
+        val bufferMs by DesktopAudioStability.bufferMs.collectAsState()
+        val realtimePriority by DesktopAudioStability.realtimePriority.collectAsState()
+        val wasapiMode by DesktopAudioStability.wasapiMode.collectAsState()
         val footer = if (bitPerfectReady) {
             DesktopStrings[
                 "bit_perfect_bypassed_footer",
@@ -337,6 +344,125 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
                         value = if (state.outputPrecision.uppercase() == "FLOAT_32") "32-bit float" else "16-bit PCM",
                         onClick = { state.onNavigate(DesktopSettingsPage.CHOICE_OUTPUT_PRECISION) },
                     )
+                }
+            }
+            val stabilityTitle = DesktopStrings["d_audio_stability_branch", "Audio buffer & stability"]
+            val realtimeTitle = DesktopStrings["d_audio_realtime_priority", "High-priority audio thread"]
+            val bufferTitle = DesktopStrings["d_audio_buffer_size", "Audio buffer size"]
+            val wasapiTitle = DesktopStrings["d_wasapi_mode", "WASAPI transfer mode"]
+            val stabilitySummary = buildString {
+                append("$bufferMs ms")
+                if (DesktopPlatform.isWindows) {
+                    append(" · ")
+                    append(
+                        if (wasapiMode.isEventDriven) {
+                            DesktopStrings["d_wasapi_mode_event", "Event-Driven"]
+                        } else {
+                            DesktopStrings["d_wasapi_mode_push", "Push (Stable)"]
+                        },
+                    )
+                }
+            }
+            row(
+                stabilityTitle,
+                realtimeTitle,
+                bufferTitle,
+                wasapiTitle,
+                "buffer", "latency", "crackling", "stutter", "mmcss", "pro audio", "wasapi", "push", "event", "priority", "alsa", "xrun",
+                divided = false,
+            ) {
+                DesktopExpandableSubBranch(
+                    title = stabilityTitle,
+                    subtitle = DesktopStrings[
+                        "d_audio_stability_branch_subtitle",
+                        "Thread priority, buffer size, and driver transfer mode",
+                    ],
+                    value = stabilitySummary,
+                    expanded = stabilityOpen || search.isSearching,
+                    onToggleExpand = { stabilityOpen = !stabilityOpen },
+                ) {
+                    DesktopSettingsSubRow(
+                        title = realtimeTitle,
+                        subtitle = if (DesktopPlatform.isWindows) {
+                            DesktopStrings[
+                                "d_audio_realtime_priority_windows",
+                                "Uses Windows MMCSS Pro Audio and high-resolution timing to prevent crackles",
+                            ]
+                        } else {
+                            DesktopStrings[
+                                "d_audio_realtime_priority_linux",
+                                "Elevates the audio render thread priority to reduce xruns and stuttering",
+                            ]
+                        },
+                        checked = realtimePriority,
+                        onCheckedChange = DesktopAudioStability::setRealtimePriority,
+                        insetStart = 0.dp,
+                        endPadding = 0.dp,
+                    )
+                    HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                    var pendingBufferMs by remember(bufferMs) { mutableIntStateOf(bufferMs) }
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(bufferTitle, style = MaterialTheme.typography.bodyLarge, color = DesktopInk)
+                                Text(
+                                    text = DesktopStrings[
+                                        "d_audio_buffer_size_subtitle",
+                                        "Larger buffers (100–200 ms) resist CPU spikes and GC pauses; smaller buffers reduce seek delay",
+                                    ],
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopSecondary,
+                                )
+                            }
+                            Text(
+                                text = "$pendingBufferMs ms",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = DesktopAccent,
+                            )
+                        }
+                        DesktopBareSlider(
+                            value = pendingBufferMs.toFloat(),
+                            onValueChange = { raw ->
+                                pendingBufferMs = DesktopAudioStability.normalizeBufferMs(raw.roundToInt())
+                            },
+                            onValueChangeFinished = {
+                                DesktopAudioStability.setBufferMs(pendingBufferMs)
+                            },
+                            valueRange = DesktopAudioStability.MIN_BUFFER_MS.toFloat()..DesktopAudioStability.MAX_BUFFER_MS.toFloat(),
+                            steps = ((DesktopAudioStability.MAX_BUFFER_MS - DesktopAudioStability.MIN_BUFFER_MS) /
+                                DesktopAudioStability.STEP_BUFFER_MS) - 1,
+                        )
+                    }
+                    if (DesktopPlatform.isWindows) {
+                        HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column {
+                                Text(wasapiTitle, style = MaterialTheme.typography.bodyLarge, color = DesktopInk)
+                                Text(
+                                    text = DesktopStrings[
+                                        "d_wasapi_mode_subtitle",
+                                        "Push is more resilient to JVM pauses; Event-Driven follows hardware DAC interrupts directly",
+                                    ],
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopSecondary,
+                                )
+                            }
+                            val modes = listOf(DesktopWasapiMode.PUSH, DesktopWasapiMode.EVENT)
+                            val modeLabels = listOf(
+                                DesktopStrings["d_wasapi_mode_push", "Push (Stable)"],
+                                DesktopStrings["d_wasapi_mode_event", "Event-Driven"],
+                            )
+                            PillSegmentedControl(
+                                options = modeLabels,
+                                selectedIndex = modes.indexOf(wasapiMode).coerceAtLeast(0),
+                                onSelect = { idx -> DesktopAudioStability.setWasapiMode(modes[idx]) },
+                            )
+                        }
+                    }
                 }
             }
         }

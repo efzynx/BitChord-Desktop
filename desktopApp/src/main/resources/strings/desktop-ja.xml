@@ -868,4 +868,15 @@
     <string name="d_ambient_window_glow_intensity_hint">ホームやライブラリなどのページ背面のアートワークグローの強さを調整します</string>
     <string name="d_main_player_glow_intensity">メインプレーヤーのグロー強度</string>
     <string name="d_main_player_glow_intensity_hint">フルスクリーン再生画面の背景のアートワークグローの強さを調整します</string>
+    <string name="d_audio_stability_branch">オーディオバッファと安定性</string>
+    <string name="d_audio_stability_branch_subtitle">スレッド優先度、バッファサイズ、ドライバー転送モード</string>
+    <string name="d_audio_realtime_priority">高優先度オーディオスレッド</string>
+    <string name="d_audio_realtime_priority_windows">Windows MMCSS Pro Audio と高精度タイマーで音割れ・ノイズを防止します</string>
+    <string name="d_audio_realtime_priority_linux">オーディオ描画スレッドの優先度を上げて xrun や音切れを抑えます</string>
+    <string name="d_audio_buffer_size">オーディオバッファサイズ</string>
+    <string name="d_audio_buffer_size_subtitle">大きめ (100–200 ms) は CPU 負荷や GC 停止に強く、小さめはシーク遅延を減らします</string>
+    <string name="d_wasapi_mode">WASAPI 転送モード</string>
+    <string name="d_wasapi_mode_subtitle">Push は JVM 一時停止に強く、Event-Driven は DAC ハードウェア割り込みに直接追従します</string>
+    <string name="d_wasapi_mode_push">Push (安定)</string>
+    <string name="d_wasapi_mode_event">Event-Driven</string>
 </resources>

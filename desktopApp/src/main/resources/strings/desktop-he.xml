@@ -868,4 +868,15 @@
     <string name="d_ambient_window_glow_intensity_hint">קובע את עוצמת זוהר העטיפה מאחורי דף הבית, הספרייה ושאר הדפים</string>
     <string name="d_main_player_glow_intensity">עוצמת הזוהר בנגן הראשי</string>
     <string name="d_main_player_glow_intensity_hint">קובע את עוצמת זוהר העטיפה ברקע מסך הנגן המלא</string>
+    <string name="d_audio_stability_branch">מאגר שמע ויציבות</string>
+    <string name="d_audio_stability_branch_subtitle">עדיפות תהליכון, גודל מאגר ומצב העברה של הדרייבר</string>
+    <string name="d_audio_realtime_priority">תהליכון שמע בעדיפות גבוהה</string>
+    <string name="d_audio_realtime_priority_windows">משתמש ב-Windows MMCSS Pro Audio ובטיימר מדויק למניעת פצפוצים</string>
+    <string name="d_audio_realtime_priority_linux">מעלה את עדיפות תהליכון עיבוד השמע להפחתת קטיעות ו-xruns</string>
+    <string name="d_audio_buffer_size">גודל מאגר שמע</string>
+    <string name="d_audio_buffer_size_subtitle">מאגר גדול יותר (100–200 מ״ש) עמיד לקפיצות CPU והשהיות GC; קטן יותר מקטין השהיית דילוג</string>
+    <string name="d_wasapi_mode">מצב העברה WASAPI</string>
+    <string name="d_wasapi_mode_subtitle">Push עמיד יותר להשהיות JVM; Event-Driven פועל ישירות לפי פסיקות ה-DAC</string>
+    <string name="d_wasapi_mode_push">Push (יציב)</string>
+    <string name="d_wasapi_mode_event">Event-Driven</string>
 </resources>

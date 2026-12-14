@@ -868,4 +868,15 @@
     <string name="d_ambient_window_glow_intensity_hint">Controla la intensidad del brillo del álbum detrás de Inicio, Biblioteca y otras páginas</string>
     <string name="d_main_player_glow_intensity">Intensidad del brillo en reproductor principal</string>
     <string name="d_main_player_glow_intensity_hint">Controla la intensidad del brillo del álbum en el fondo de Reproduciendo ahora</string>
+    <string name="d_audio_stability_branch">Búfer y estabilidad de audio</string>
+    <string name="d_audio_stability_branch_subtitle">Prioridad de hilo, tamaño del búfer y modo de transferencia del controlador</string>
+    <string name="d_audio_realtime_priority">Hilo de audio de alta prioridad</string>
+    <string name="d_audio_realtime_priority_windows">Usa Windows MMCSS Pro Audio y temporización de alta resolución para evitar chasquidos</string>
+    <string name="d_audio_realtime_priority_linux">Eleva la prioridad del hilo de audio para reducir cortes y xruns</string>
+    <string name="d_audio_buffer_size">Tamaño del búfer de audio</string>
+    <string name="d_audio_buffer_size_subtitle">Búferes mayores (100–200 ms) resisten picos de CPU y pausas de GC; menores reducen latencia al buscar</string>
+    <string name="d_wasapi_mode">Modo de transferencia WASAPI</string>
+    <string name="d_wasapi_mode_subtitle">Push resiste mejor las pausas de JVM; Event-Driven sigue directamente las interrupciones del DAC</string>
+    <string name="d_wasapi_mode_push">Push (Estable)</string>
+    <string name="d_wasapi_mode_event">Event-Driven</string>
 </resources>

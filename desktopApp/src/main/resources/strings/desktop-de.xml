@@ -868,4 +868,15 @@
     <string name="d_ambient_window_glow_intensity_hint">Steuert die Stärke des Cover-Leuchtens hinter Home, Mediathek und anderen Seiten</string>
     <string name="d_main_player_glow_intensity">Glow-Intensität des Hauptplayers</string>
     <string name="d_main_player_glow_intensity_hint">Steuert die Stärke des Cover-Leuchtens im Vollbild-Wiedergabehintergrund</string>
+    <string name="d_audio_stability_branch">Audiopuffer &amp; Stabilität</string>
+    <string name="d_audio_stability_branch_subtitle">Thread-Priorität, Puffergröße und Treiber-Übertragungsmodus</string>
+    <string name="d_audio_realtime_priority">Audio-Thread mit hoher Priorität</string>
+    <string name="d_audio_realtime_priority_windows">Nutzt Windows MMCSS Pro Audio und präzises Timing gegen Knacken</string>
+    <string name="d_audio_realtime_priority_linux">Erhöht die Priorität des Audio-Render-Threads zur Reduzierung von Xruns</string>
+    <string name="d_audio_buffer_size">Audiopuffergröße</string>
+    <string name="d_audio_buffer_size_subtitle">Größere Puffer (100–200 ms) fangen CPU-Spitzen und GC-Pausen ab; kleinere verringern Seek-Latenz</string>
+    <string name="d_wasapi_mode">WASAPI-Übertragungsmodus</string>
+    <string name="d_wasapi_mode_subtitle">Push ist robuster gegenüber JVM-Pausen; Event-Driven folgt direkt den DAC-Hardware-Interrupts</string>
+    <string name="d_wasapi_mode_push">Push (Stabil)</string>
+    <string name="d_wasapi_mode_event">Event-Driven</string>
 </resources>

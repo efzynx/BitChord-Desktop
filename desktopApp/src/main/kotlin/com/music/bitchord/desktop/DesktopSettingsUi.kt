@@ -282,15 +282,9 @@ internal fun DesktopSettingsRouter(
                 onBack = state.onBack,
             )
 
-            val activeSettingsListState = if (isMain) mainListState else subListState
-            DesktopScrollableListBox(
-                state = activeSettingsListState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = 32.dp),
-            ) {
             LazyColumn(
-                state = activeSettingsListState,
-                modifier = Modifier.fillMaxSize(),
+                state = if (isMain) mainListState else subListState,
+                modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(bottom = 32.dp),
             ) {
                 if (isMain) {
@@ -550,7 +544,6 @@ internal fun DesktopSettingsRouter(
                         }
                     }
                 }
-            }
             }
         }
     }

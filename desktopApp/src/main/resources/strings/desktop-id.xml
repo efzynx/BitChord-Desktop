@@ -868,4 +868,15 @@
     <string name="d_ambient_window_glow_intensity_hint">Mengatur seberapa kuat glow sampul album tampil di balik Home, Library, dan halaman lainnya</string>
     <string name="d_main_player_glow_intensity">Intensitas glow Pemutar Utama</string>
     <string name="d_main_player_glow_intensity_hint">Mengatur seberapa kuat glow sampul album tampil di latar layar penuh Sedang Diputar</string>
+    <string name="d_audio_stability_branch">Buffer &amp; stabilitas audio</string>
+    <string name="d_audio_stability_branch_subtitle">Prioritas thread, ukuran buffer, dan mode transfer driver</string>
+    <string name="d_audio_realtime_priority">Thread audio prioritas tinggi</string>
+    <string name="d_audio_realtime_priority_windows">Menggunakan Windows MMCSS Pro Audio dan timer presisi tinggi untuk mencegah suara kresek</string>
+    <string name="d_audio_realtime_priority_linux">Menaikkan prioritas thread render audio untuk mengurangi xrun dan suara putus-putus</string>
+    <string name="d_audio_buffer_size">Ukuran buffer audio</string>
+    <string name="d_audio_buffer_size_subtitle">Buffer lebih besar (100–200 ms) lebih tahan lonjakan CPU dan jeda GC; lebih kecil mengurangi jeda seek</string>
+    <string name="d_wasapi_mode">Mode transfer WASAPI</string>
+    <string name="d_wasapi_mode_subtitle">Push lebih tahan terhadap jeda JVM; Event-Driven mengikuti interupsi hardware DAC secara langsung</string>
+    <string name="d_wasapi_mode_push">Push (Stabil)</string>
+    <string name="d_wasapi_mode_event">Event-Driven</string>
 </resources>

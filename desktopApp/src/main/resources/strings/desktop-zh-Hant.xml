@@ -868,4 +868,15 @@
     <string name="d_ambient_window_glow_intensity_hint">控制首頁、媒體庫及其他頁面背後專輯封面光暈的強弱</string>
     <string name="d_main_player_glow_intensity">主播放器光暈強度</string>
     <string name="d_main_player_glow_intensity_hint">控制全螢幕「正在播放」背景中專輯封面光暈的強弱</string>
+    <string name="d_audio_stability_branch">音訊緩衝與穩定性</string>
+    <string name="d_audio_stability_branch_subtitle">執行緒優先權、緩衝區大小與驅動傳輸模式</string>
+    <string name="d_audio_realtime_priority">高優先權音訊執行緒</string>
+    <string name="d_audio_realtime_priority_windows">使用 Windows MMCSS Pro Audio 與高精度計時器以防止爆音</string>
+    <string name="d_audio_realtime_priority_linux">提升音訊算繪執行緒優先權以減少 xrun 與卡頓</string>
+    <string name="d_audio_buffer_size">音訊緩衝區大小</string>
+    <string name="d_audio_buffer_size_subtitle">較大緩衝 (100–200 ms) 可抵抗 CPU 波動與 GC 停頓；較小緩衝可降低跳轉延遲</string>
+    <string name="d_wasapi_mode">WASAPI 傳輸模式</string>
+    <string name="d_wasapi_mode_subtitle">Push 對 JVM 停頓更具韌性；Event-Driven 直接依循 DAC 硬體中斷</string>
+    <string name="d_wasapi_mode_push">Push (穩定)</string>
+    <string name="d_wasapi_mode_event">Event-Driven</string>
 </resources>

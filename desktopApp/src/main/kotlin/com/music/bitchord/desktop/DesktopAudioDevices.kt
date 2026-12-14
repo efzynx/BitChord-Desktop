@@ -59,6 +59,11 @@ internal object DesktopAudioDevices {
      * On Windows these are WASAPI endpoints keyed by endpoint id — what the native sink opens —
      * rather than Java Sound mixers, whose names only loosely match an endpoint and include
      * entries such as "Primary Sound Driver" that no endpoint answers to.
+     *
+     * On Linux, USB DACs typically expose a single ALSA playback subdevice; while PipeWire or
+     * BitChord ALSA Direct holds it open, OpenJDK's `isLineSupported` fails with `-EBUSY` and would
+     * hide the DAC from the UI. Cross-referencing `DesktopLinuxAudio.devices()` (which inspects
+     * ALSA control PCM metadata without opening the stream) keeps active DACs visible.
      */
     fun available(): List<DesktopAudioDevice> {
         if (DesktopPlatform.isWindows) {
@@ -67,16 +72,62 @@ internal object DesktopAudioDevices {
                 return endpoints
             }
         }
-        return runCatching {
-            AudioSystem.getMixerInfo()
-                .filter { info ->
-                    runCatching {
-                        AudioSystem.getMixer(info).isLineSupported(DataLine.Info(SourceDataLine::class.java, null))
-                    }.getOrDefault(false)
-                }
-                .map { DesktopAudioDevice(it.name, it.name, it.description.orEmpty()) }
-                .distinctBy { it.id }
-        }.getOrDefault(emptyList())
+        val mixerInfos = runCatching { AudioSystem.getMixerInfo().toList() }.getOrDefault(emptyList())
+        if (DesktopPlatform.isLinux) {
+            val candidates = mixerInfos.map { info ->
+                val supported = runCatching {
+                    AudioSystem.getMixer(info).isLineSupported(DataLine.Info(SourceDataLine::class.java, null))
+                }.getOrDefault(false)
+                LinuxMixerCandidate(
+                    name = info.name,
+                    description = info.description.orEmpty(),
+                    lineSupported = supported,
+                )
+            }
+            return mergeLinuxOutputDevices(candidates, DesktopLinuxAudio.devices())
+        }
+        return mixerInfos
+            .filter { info ->
+                runCatching {
+                    AudioSystem.getMixer(info).isLineSupported(DataLine.Info(SourceDataLine::class.java, null))
+                }.getOrDefault(false)
+            }
+            .map { DesktopAudioDevice(it.name, it.name, it.description.orEmpty()) }
+            .distinctBy { it.id }
+    }
+
+    internal data class LinuxMixerCandidate(
+        val name: String,
+        val description: String,
+        val lineSupported: Boolean,
+    )
+
+    internal fun mergeLinuxOutputDevices(
+        mixers: List<LinuxMixerCandidate>,
+        alsaPlaybackDevices: List<DesktopAudioDevice>,
+    ): List<DesktopAudioDevice> {
+        val alsaByCoords = alsaPlaybackDevices.mapNotNull { dev ->
+            DesktopLinuxAudio.parseAlsaCardAndDevice(dev.id)?.let { coords -> coords to dev }
+        }.toMap()
+        val seenCoords = HashSet<Pair<Int, Int>>()
+        val resolved = ArrayList<DesktopAudioDevice>(mixers.size + alsaPlaybackDevices.size)
+        for (candidate in mixers) {
+            val coords = if (candidate.name.startsWith("Port ")) {
+                null
+            } else {
+                DesktopLinuxAudio.parseAlsaCardAndDevice(candidate.name)
+            }
+            val keep = candidate.lineSupported || (coords != null && coords in alsaByCoords)
+            if (!keep) continue
+            if (coords != null) seenCoords += coords
+            resolved += DesktopAudioDevice(candidate.name, candidate.name, candidate.description)
+        }
+        for ((coords, hwDevice) in alsaByCoords) {
+            if (coords !in seenCoords) {
+                resolved += hwDevice
+            }
+        }
+        return resolved.distinctBy { it.id }
     }
 
     /** A choice stored by mixer name before endpoint ids, moved onto the endpoint of that name. */
@@ -95,9 +146,19 @@ internal object DesktopAudioDevices {
     fun mixerFor(id: String): Mixer? {
         if (id == SYSTEM_DEFAULT) return null
         return runCatching {
-            AudioSystem.getMixerInfo()
-                .firstOrNull { it.name == id }
-                ?.let(AudioSystem::getMixer)
+            val mixers = AudioSystem.getMixerInfo()
+            val directMatch = mixers.firstOrNull { it.name == id }
+            val matched = directMatch ?: if (DesktopPlatform.isLinux) {
+                DesktopLinuxAudio.parseAlsaCardAndDevice(id)?.let { targetCoords ->
+                    mixers.firstOrNull { info ->
+                        !info.name.startsWith("Port ") &&
+                            DesktopLinuxAudio.parseAlsaCardAndDevice(info.name) == targetCoords
+                    }
+                }
+            } else {
+                null
+            }
+            matched?.let(AudioSystem::getMixer)
         }.getOrNull()
     }
 
