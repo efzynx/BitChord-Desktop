@@ -32,7 +32,9 @@ import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
@@ -100,6 +102,7 @@ internal data class DesktopSongActions(
     val onSleepTimer: (Int?) -> Unit,
     val onSleepAfterTrack: () -> Unit,
     val onShare: (Song) -> Unit,
+    val onOpenDetails: (Song) -> Unit = {},
 )
 
 /**
@@ -126,6 +129,9 @@ internal fun DesktopSongMenuAnchor(
     onOpenQueue: (() -> Unit)? = null,
     onToggleMiniPlayer: (() -> Unit)? = null,
     miniPlayerOpen: Boolean = false,
+    onOpenListenTogether: (() -> Unit)? = null,
+    listenTogetherActive: Boolean = false,
+    listenTogetherCode: String? = null,
     onInspectSpectrum: (() -> Unit)? = null,
     moreButtonSize: Dp = 34.dp,
 ) {
@@ -219,6 +225,9 @@ internal fun DesktopSongMenuFor(
     audioVersionSwitching: Boolean = false,
     onToggleMiniPlayer: (() -> Unit)? = null,
     miniPlayerOpen: Boolean = false,
+    onOpenListenTogether: (() -> Unit)? = null,
+    listenTogetherActive: Boolean = false,
+    listenTogetherCode: String? = null,
     onInspectSpectrum: (() -> Unit)? = null,
     usePopup: Boolean = true,
 ) {
@@ -252,6 +261,7 @@ internal fun DesktopSongMenuFor(
         onSleepTimer = { actions.onSleepTimer(it); close() },
         onSleepAfterTrack = { actions.onSleepAfterTrack(); close() },
         onShare = { actions.onShare(song); close() },
+        onOpenDetails = { actions.onOpenDetails(song); close() },
         onMore = onMore,
         onOpenLyrics = onOpenLyrics?.let { { it(); close() } },
         onOpenQueue = onOpenQueue?.let { { it(); close() } },
@@ -275,6 +285,9 @@ internal fun DesktopSongMenuFor(
         audioVersionSwitching = audioVersionSwitching,
         onToggleMiniPlayer = onToggleMiniPlayer?.let { { it(); close() } },
         miniPlayerOpen = miniPlayerOpen,
+        onOpenListenTogether = onOpenListenTogether?.let { { it(); close() } },
+        listenTogetherActive = listenTogetherActive,
+        listenTogetherCode = listenTogetherCode,
         onInspectSpectrum = onInspectSpectrum?.let { { it(); close() } },
         usePopup = usePopup,
         onDismiss = close,
@@ -308,6 +321,7 @@ internal fun DesktopSongMenu(
     onSleepTimer: (Int?) -> Unit,
     onSleepAfterTrack: () -> Unit,
     onShare: () -> Unit,
+    onOpenDetails: (() -> Unit)? = null,
     /** Opens the player's own overflow; null on a menu raised from a list. */
     onMore: (() -> Unit)? = null,
     onOpenLyrics: (() -> Unit)? = null,
@@ -335,6 +349,9 @@ internal fun DesktopSongMenu(
     audioVersionSwitching: Boolean = false,
     onToggleMiniPlayer: (() -> Unit)? = null,
     miniPlayerOpen: Boolean = false,
+    onOpenListenTogether: (() -> Unit)? = null,
+    listenTogetherActive: Boolean = false,
+    listenTogetherCode: String? = null,
     onInspectSpectrum: (() -> Unit)? = null,
     usePopup: Boolean = true,
     onDismiss: () -> Unit,
@@ -491,6 +508,13 @@ internal fun DesktopSongMenu(
                 onClick = onInspectSpectrum,
             )
         }
+        onOpenDetails?.let { openDetails ->
+            DesktopMenuRow(
+                icon = Icons.Rounded.Info,
+                label = DesktopStrings["d_song_details", "Song details"],
+                onClick = openDetails,
+            )
+        }
         // What the player's content column shows, and the ways of reading the
         // lyrics: one row switches the column between the sheet and the queue,
         // named for whichever is not on screen; the translation the overflow used
@@ -529,6 +553,15 @@ internal fun DesktopSongMenu(
                     label = DesktopStrings["d_mini_player", "Mini Player"],
                     selected = miniPlayerOpen,
                     onClick = it,
+                )
+            }
+            onOpenListenTogether?.let { openListenTogether ->
+                DesktopMenuRow(
+                    icon = Icons.Rounded.Groups,
+                    label = DesktopStrings["listen_together", "Listen together"],
+                    value = listenTogetherCode.orEmpty(),
+                    selected = listenTogetherActive,
+                    onClick = openListenTogether,
                 )
             }
             onTranslate?.let {

@@ -115,10 +115,18 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
+      - name: Set up Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktopApp/native/extensions
+
       - name: Install Packaging Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y fakeroot dpkg-dev apt-utils createrepo-c gnupg rpm wget file libfuse2 zstd libarchive-tools
+          sudo apt-get install -y fakeroot dpkg-dev apt-utils createrepo-c gnupg rpm wget file libfuse2 zstd libarchive-tools libclang-dev
 
       - name: Grant Execute Permission for Gradle & Scripts
         run: |
@@ -241,6 +249,14 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
+      - name: Set up Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktopApp/native/extensions
+
       - name: Display Target Version
         shell: bash
         run: |
@@ -333,7 +349,7 @@ jobs:
           if [ "$IS_PRERELEASE" != "true" ]; then
             cat << 'EOF' >> release-notes.md
           <p align="center">
-            <img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/banners/banner-v1.10.2-bd.webp" alt="BitChord Desktop Release Banner" width="100%" />
+            <img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/banners/banner-v1.10.3-bd.webp" alt="BitChord Desktop Release Banner" width="100%" />
           </p>
 
           EOF
@@ -346,25 +362,32 @@ jobs:
           cat << 'EOF' >> release-notes.md
           # ${{ env.RELEASE_TITLE }}
 
-          BitChord Desktop ${{ env.VERSION }} introduces interactive **Replay '26** stories, a redesigned **Mini Compact Player** with selectable layouts, **Lite Automix** transitions, **Mobile Backup & Restore**, a refreshed **Local Music** page, built-in auto-updates, steadier volume for local songs, and major playback reliability fixes across Windows and Linux.
+          BitChord Desktop ${{ env.VERSION }} brings your personal **OpenSubsonic** music servers directly into the app, introduces a brand-new **Turntable** player style, connects your **Discord** account with live audio quality details, adds smooth **scrollbars & A-Z quick-jump bars**, and delivers major sound quality and window fixes across Windows and Linux.
 
           ---
 
           #### What's New
-          - **Replay '26 Stories & Poster Share:** Explore your listening recap from the `REPLAY'26` badge in the sidebar and save or share clean full-size recap posters.
-          - **Redesigned Mini Compact Player & Layout Styles:** Floating Mini Player with a **Default** or **Style 1** layout selector in Appearance settings, circular artwork, synced lyrics, quick actions, and one-click Play to resume your last song when idle.
-          - **Lite Automix & Consistent Local Volume:** Lighter Automix transitions alongside automatic loudness balancing across local songs and albums whenever Bit-Perfect mode is off.
-          - **Mobile Backup & Restore:** Transfer your library, playlists, listening history, and settings smoothly between BitChord Mobile and Desktop.
-          - **Built-In App Updates & Clear Channels:** Download and verify updates safely with one-click **Apply Update & Restart** (AppImage & Windows), copy commands for `APT`, `DNF`, and `Arch`, and strict Stable vs. Beta channel separation.
-          - **Memory Profiles & Bit-Perfect Volume Mode:** Choose memory presets (**Compact 384 MB**, **Balanced 512 MB**, **Low latency 768 MB ZGC**, **High capacity 1024 MB**) and switch between **Fixed 100%** and **Hardware** volume control on supported DACs.
+          - **Your Own Music Server (OpenSubsonic):** Connect Navidrome, Subsonic, or Airsonic servers in Sources & Extensions to browse your full library under **Library -> Subsonic**, search artists and albums, and see server picks on Home.
+          - **New Turntable Player Style:** Switch between the classic layout and a vinyl-inspired **Turntable** view for the main player, complete with size controls for the spinning disc, deck, and artist text.
+          - **Customize Glow & Expandable Settings:** Adjust **Ambient Art Glow** brightness independently for the main player and other pages, spot **Lossless / Hi-Res** badges right inside your queue, and unfold extra options cleanly inside nested Settings sections.
+          - **Improved Listen Together & Share Links:** Start or join a **Listen Together** room right from the main player's menu without closing the player screen, using the new `party.bitchord-desktop.my.id` and `share.bitchord-desktop.my.id` links that open straight into the desktop app.
+          - **Discord Account Sync & Audio Details:** Sign in to Discord inside **Account & integrations**, preview how your status card looks, and share live audio quality details (such as sample rate, bitrate, and Bit-Perfect mode) with friends.
+          - **Expanded Extensions, Addons & Source Switching:** Install and verify community extensions (including Bring-Your-Own extension support), switch music providers right from the search bar, pick your download source, and keep track of all downloads with a single queue button.
+          - **Detailed Song Info Page:** View full track credits, audio quality details, and release barcodes from the new **Song Detail** dialog.
+          - **Desktop Scrollbars & Quick A-Z Jump:** Navigate long playlists, albums, and libraries faster with native-feeling vertical scrollbars and an alphabetical **A-Z** jump bar on the side.
+          - **Automatic Offline Mode:** When your internet drops, BitChord Desktop smoothly switches to offline mode and hides online-only playlists so you can keep listening to local and downloaded tracks without interruption.
 
-          #### Improvements & Fixes
-          - **Replay '26 Audio & Windows Playback Recovery:** Fixed silent story previews on Windows and prevented songs from skipping continuously after closing Replay '26.
-          - **Next-Track Audio & Stream Recovery:** Fixed next-track playback stalls on Linux/DAC audio outputs and enabled automatic recovery when an online stream fails or expires after sitting idle.
-          - **Cleaner Local Music & Navigation:** Refreshed Local Music layout with format filters, streamlined sidebar navigation, and faster startup with lighter idle resource usage.
-          - **Synced Media Widgets & Tray Controls:** Kept Linux/Windows media widgets, scrobbling, and system tray info in sync when controlling playback from the Mini Player while minimized or closed to tray.
-          - **Windows Updates & Memory Preset Persistence:** Fixed Windows installers closing the open app during updates and ensured chosen Memory & GC presets stick reliably across restarts on Windows and Arch Linux.
-          - **Linux Wayland Window Sizing:** Fixed an issue on tiling Wayland desktops (`niri`, `sway`, `hyprland`) where the app window rendered only in the top-left corner (`#12`, `#13`, thanks to `@everyoneexe`).
+          #### Improvements & Optimizations
+          - **Smoother Streaming & Faster Track Starts:** Pre-loads more of the upcoming song to disk ahead of time, including lossless autoplay lookahead, so tracks start quickly and play steadily.
+          - **Clearer Cross-Platform Listen Together Tips:** Displays a helpful reminder inside Listen Together recommending YouTube Music songs when listening with friends on BitChord Mobile, since phones cannot always reach private servers or desktop extensions.
+          - **Polished Player & Menu Layout:** Moved the Turntable fullscreen volume slider closer to the deck, fixed bottom-bar popups so they always open upward cleanly, enabled quick audio status checks from the player badge, and tidied up Settings spacing.
+
+          #### Bug Fixes
+          - **Linux Volume Controls & Multi-App Audio:** Fixed an issue when Bit-Perfect mode is off where laptop volume keys stopped working or blocked browser audio — normal Linux playback now shares sound smoothly while keeping exclusive DAC mode reliable.
+          - **Cleaner Audio & Fewer Crackles on Windows and Linux:** Improved audio buffering, added selectable Windows transfer modes and buffer sizes, and fixed occasional clicking or crackling noises during playback and USB DAC switching.
+          - **True Fullscreen on Windows:** Fixed `F11` and fullscreen mode so it properly covers the Windows taskbar and automatically hides the top window buttons.
+          - **Cleaner Frosted Glass & Dark Mode Contrast:** Removed a dark vertical seam along the right edge of the sidebar on Windows and sharpened text and button contrast over bright album covers in dark mode.
+          - **Clearer Download Messages & Addon Limits:** Replaced confusing download errors with clearer notices (including daily addon limit alerts) and made sure deleting local or downloaded songs cleans up cleanly.
 
           ---
 

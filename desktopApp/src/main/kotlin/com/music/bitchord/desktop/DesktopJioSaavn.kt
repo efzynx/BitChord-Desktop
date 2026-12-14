@@ -199,6 +199,35 @@ internal object DesktopMusicSources {
         forDownload: Boolean = false,
     ): Result<DesktopStream> = DesktopSourceRegistry.resolve(song, qualityOverride, excludedSourceId, forDownload)
 
+    suspend fun probeDownloadOptions(song: Song): List<DesktopDownloadPlatformOption> =
+        DesktopSourceRegistry.probeDownloadOptions(song)
+
+    suspend fun resolveForSource(
+        song: Song,
+        sourceId: String,
+        qualityOverride: String? = null,
+    ): Result<DesktopStream> = DesktopSourceRegistry.resolveForSource(song, sourceId, qualityOverride)
+
+    suspend fun resolveForDownload(
+        song: Song,
+        qualityOverride: String? = null,
+        preferredSourceId: String? = null,
+        resolvedSong: Song? = null,
+        allowAutoSwitch: Boolean = false,
+        allowProviderSwitch: Boolean = DesktopPersistence().downloadAutoSwitch(),
+        excludedSourceIds: Set<String> = emptySet(),
+        onProgress: ((downloaded: Long, total: Long?) -> Unit)? = null,
+    ): Result<DesktopStream> = DesktopSourceRegistry.resolveForDownload(
+        song = song,
+        quality = qualityOverride,
+        preferredSourceId = preferredSourceId,
+        resolvedSong = resolvedSong,
+        allowAutoSwitch = allowAutoSwitch,
+        allowProviderSwitch = allowProviderSwitch,
+        excludedSourceIds = excludedSourceIds,
+        onProgress = onProgress,
+    )
+
     /** As [resolve], but for playback: races the sources and reports what is still running. */
     suspend fun resolveLive(
         song: Song,
@@ -223,4 +252,10 @@ internal object DesktopMusicSources {
     fun hasYouTubeOriginal(song: Song): Boolean = DesktopSourceRegistry.hasYouTubeOriginal(song)
 
     fun mayServeFromAddon(song: Song): Boolean = DesktopSourceRegistry.mayServeFromAddon(song)
+
+    suspend fun findStrictLosslessMatch(song: Song): Song? =
+        DesktopSourceRegistry.findStrictLosslessMatch(song)
+
+    suspend fun searchAddonStation(seedSong: Song, limit: Int): List<Song> =
+        DesktopSourceRegistry.searchAddonStation(seedSong, limit)
 }

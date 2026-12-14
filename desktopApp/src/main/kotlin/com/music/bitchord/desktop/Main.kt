@@ -40,6 +40,7 @@ fun main(args: Array<String> = emptyArray()) {
         exitProcess(0)
     }
     DesktopJvmProfile.reconcileWindowsLauncherConfig()
+    DesktopProtocolHandler.ensureRegisteredAsync()
     // Before any WebView exists, so the sign-in window can start over with an empty jar.
     DesktopWebCookies.install()
     DesktopWindowVisibility.install()
@@ -82,6 +83,8 @@ fun main(args: Array<String> = emptyArray()) {
     desktopMain()
 }
 
+internal const val MAIN_WINDOW_TITLE = "BitChord Desktop"
+
 private fun desktopMain() = application {
     // Closing puts the window away rather than ending the process, while there is a tray icon to
     // bring it back from — see [DesktopWindowVisibility].
@@ -123,7 +126,7 @@ private fun desktopMain() = application {
             }
         },
         visible = visible,
-        title = "BitChord Desktop",
+        title = MAIN_WINDOW_TITLE,
         icon = painterResource(Res.drawable.logo),
         state = state,
         // No system title bar on Windows, where the application draws its own instead — see
@@ -175,7 +178,7 @@ private fun desktopMain() = application {
                 (openingSize.width.value * transform.scaleX).roundToInt(),
                 (openingSize.height.value * transform.scaleY).roundToInt(),
             )
-            if (DesktopPlatform.isWindows && DesktopWindowsFrame.install("BitChord")) {
+            if (DesktopPlatform.isWindows && DesktopWindowsFrame.install(composeWindow.title.ifBlank { MAIN_WINDOW_TITLE })) {
                 DesktopWindowBackdrop.apply()
             } else if (DesktopPlatform.isMac && DesktopMacFrame.install(composeWindow)) {
                 DesktopWindowBackdrop.apply()
@@ -187,7 +190,9 @@ private fun desktopMain() = application {
                     if (!DesktopWindowsFrame.minimize()) state.isMinimized = true
                 },
                 toggleMaximize = {
-                    if (!DesktopWindowsFrame.toggleMaximize()) {
+                    if (DesktopWindowMode.fullScreen.value) {
+                        DesktopWindowMode.toggleMaximized()
+                    } else if (!DesktopWindowsFrame.toggleMaximize()) {
                         // An undecorated AWT window otherwise maximizes to the monitor bounds on
                         // Windows when the native frame bridge is unavailable. Give AWT the
                         // monitor's usable work area before Compose switches the placement.

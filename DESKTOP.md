@@ -1,6 +1,6 @@
 # BitChord Desktop Guide (Linux & Windows)
 
-BitChord Desktop is a native, high-performance YouTube Music client for desktop platforms (**Linux & Windows**), built using **Compose Multiplatform** (Jetpack Compose on Desktop JVM) with an aesthetic *frosted-glass* interface, low-latency audio processing, and deep operating system integrations.
+BitChord Desktop is a native, high-performance YouTube Music client primarily maintained for **Linux and Windows** (with experimental macOS source/manual workflow support paused from automatic CI and releases), built using **Compose Multiplatform** (Jetpack Compose on Desktop JVM) with an aesthetic *frosted-glass* interface, low-latency audio processing, and deep operating system integrations.
 
 ---
 
@@ -13,21 +13,19 @@ BitChord Desktop is a native, high-performance YouTube Music client for desktop 
 - **FreeDesktop Desktop Entry**: Standard `.desktop` launcher (`bitchord.desktop`) with high-resolution vector icons and context menu quick actions (Play/Pause, Next, Previous).
 
 ### 2. Native Discord Rich Presence (RPC)
-- Automatic local Inter-Process Communication (IPC) without requiring third-party bots, developer tokens, or user credentials.
-- Connects via **Unix Domain Sockets** on Linux and **Named Pipes** on Windows (`\\.\pipe\discord-ipc-*`).
-- Broadcasts real-time track metadata: title, artist, album art URL, playback state, and elapsed duration.
+- Local Inter-Process Communication (IPC) via **Unix Domain Sockets** on Linux and **Named Pipes** on Windows, plus optional in-app Discord account linking in **Account & integrations** with a live RPC preview card.
+- Broadcasts real-time track metadata: title, artist, album art URL, playback state, elapsed duration, sample rate, bitrate, and **Bit-Perfect** output state.
 
-### 3. High-Fidelity Audio Engine & Lyrics
-- **FFmpeg 7.1 Decoding (JavaCPP)**: Hardware-accelerated decoding supporting Lossless Hi-Res audio (FLAC, ALAC, WAV) and standard web codecs (Opus, AAC, MP3, WebM).
-- **Windowed Streaming (`googlevideo.com`)**: Bypasses YouTube HTTP 403 Forbidden constraints using chunked byte-range requests.
-- **Headless PoToken Minter**: Executes Google BotGuard JavaScript via headless JavaFX WebKit WebEngine to mint integrity tokens without user intervention.
-- **Apple-Style Word-by-Word Lyrics**: Syllable-level real-time animations powered by continuous per-frame clocks on the desktop JVM, seamlessly fetching from LRCLib, BetterLyrics, YouTube Captions, KuGou, and local embedded tags (ID3v2 / Vorbis comments).
-- **Aesthetic Apple Music Bottom Bar**: Interactive liquid blur progress scrub on hover, auto-scrolling horizontal marquee for long track and artist titles, and clickable multi-artist links.
+### 3. High-Fidelity Audio Engine, OpenSubsonic & Lyrics
+- **FFmpeg 7.1 Decoding (JavaCPP) & OpenSubsonic**: Decoding support for Lossless Hi-Res audio (FLAC, ALAC, WAV) and standard web codecs (Opus, AAC, MP3, WebM), alongside native **OpenSubsonic** server integration (`Library -> Subsonic`, search, and Home shelves).
+- **PipeWire & WASAPI Audio Controls**: Native Linux PipeWire/PulseAudio shared-mode routing (`libpulse.so.0`) with clean ALSA Bit-Perfect D-Bus handoffs, plus configurable Windows WASAPI transfer mode (`Push` / `Event-Driven`) and buffer duration.
+- **Windowed Streaming & Pre-Cache**: Smooth chunked byte-range streaming with disk caching and 35s remote decode-ahead.
+- **Apple-Style & Turntable Main Players**: Switch between the Apple Music-inspired player bar and the selectable **Turntable** layout, with Liquid Glass, Ambient Art Glow intensity controls, clickable multi-artist links, and syllable-level synced lyrics (LRCLIB, BetterLyrics, YouTube Captions, KuGou, and embedded local tags).
 
 ### 4. Listen Together (Party Mode)
-- **Real-Time Synchronized Playback**: Listen to music simultaneously with friends in a shared room.
-- **Cloudflare Quick Tunnel Integration**: Host a local party server and generate a free public link (`trycloudflare.com`) without opening router ports or configuring static IPs.
-- Built-in checker and installation guidance for the `cloudflared` CLI on both Windows and Linux.
+- **Real-Time Synchronized Playback**: Listen to music simultaneously with friends via `party.bitchord-desktop.my.id`, `share.bitchord-desktop.my.id`, and `bitchord://` deep links, accessible directly as an overlay from the Main Player option menu.
+- **Cross-Platform Guidance**: Displays a clear compatibility notice recommending YouTube Music tracks when syncing with BitChord Mobile, since mobile clients cannot always access desktop extensions or private OpenSubsonic servers.
+- **Cloudflare Quick Tunnel Integration**: Host a local party server and generate a free public link (`trycloudflare.com`) without opening router ports or configuring static IPs, with built-in CLI detection for Linux and Windows.
 
 ### 5. In-App Updater & System Diagnostics
 - Dedicated **Updates & System Info** dashboard in Settings:
@@ -125,6 +123,7 @@ If downloading the tarball or building from source, use the provided installatio
 
 ### Prerequisites
 - **Java JDK 17 or 21** (Eclipse Temurin or OpenJDK recommended).
+- **Rust toolchain (`cargo` / `rustc`)** for the native extension runtime under `desktopApp/native/extensions/` (plus `libclang-dev` on Linux).
 - Git
 
 ### Linux Build Commands
@@ -158,3 +157,25 @@ If downloading the tarball or building from source, use the provided installatio
 # Build Windows MSI / EXE (on Windows):
 gradlew.bat :desktopApp:packageMsi :desktopApp:packageExe
 ```
+
+### macOS Build Commands (Trial)
+
+> macOS support is experimental. Builds must run on a Mac: DMG and PKG packages cannot be cross-built from Linux or Windows. Intel Macs produce an `x86_64` build and Apple Silicon Macs produce an `arm64` build; there is no universal binary yet. Packages are currently unsigned, so Gatekeeper shows a warning on first launch (right-click the app and choose Open).
+
+```bash
+# 1. Run the desktop application locally:
+./gradlew :desktopApp:run
+
+# 2. Package a DMG disk image:
+./gradlew :desktopApp:packageDmg
+# Output package: desktopApp/build/compose/binaries/main/dmg/BitChord-*.dmg
+
+# 3. Package a PKG installer:
+./gradlew :desktopApp:packagePkg
+# Output package: desktopApp/build/compose/binaries/main/pkg/BitChord-*.pkg
+
+# 4. Execute desktop unit test suite:
+./gradlew :desktopApp:test
+```
+
+GitHub Actions preview and release builds for macOS are paused from automatic CI (`Desktop CI`) and automatic releases (`Desktop Multi-Platform Release`) to keep Linux and Windows builds fast. If needed on demand, maintainers can still trigger `Desktop CI`, `Desktop Beta Preview Build`, or `Desktop macOS Release Assets` manually via `workflow_dispatch` with a `macos` target (`macos-15` for Apple Silicon and `macos-15-intel` for Intel).

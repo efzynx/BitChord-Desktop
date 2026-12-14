@@ -79,7 +79,7 @@ val desktopModuleIndexUrl = localProperty("MODULE_INDEX_URL")
 val listenTogetherServer = (
     providers.gradleProperty("listenTogetherServer").orNull
         ?: localProperty("LISTEN_TOGETHER_SERVER").takeIf { it.isNotBlank() }
-        ?: "https://bitchord-desktop-party.efzyn.my.id"
+        ?: "https://party.bitchord-desktop.my.id"
 ).trim().trimEnd('/')
 val lastfmApiKey = localProperty("LASTFM_API_KEY")
 val lastfmSecret = localProperty("LASTFM_SECRET")
@@ -122,7 +122,10 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.0.4")
 
     // Automix runs the same two models the Android build does.
-    implementation("com.microsoft.onnxruntime:onnxruntime:1.29.0")
+    // ONNX Runtime dropped prebuilt macOS Intel (osx-x64) natives after 1.20.x; keep 1.29.0 on all
+    // other platforms and pin macOS x86_64 to 1.20.0 (matching :shared's compileOnly API).
+    val onnxruntimeVersion = if (targetOs == "macos" && !isArm64) "1.20.0" else "1.29.0"
+    implementation("com.microsoft.onnxruntime:onnxruntime:$onnxruntimeVersion")
 
     // Decoding, resampling and demuxing for the audio engine.
     implementation("org.bytedeco:javacpp:$javacppVersion")
@@ -209,6 +212,9 @@ val windowNativeDir = layout.buildDirectory.dir("native-window/$targetOs")
 
 /** Native ALSA direct audio bridge for Linux bit-perfect playback. */
 val linuxAudioNativeDir = layout.buildDirectory.dir("native-linux-audio/$targetOs")
+
+/** Native Rust BYO extension core (`bitchord_extensions`). */
+val extensionsNativeDir = layout.buildDirectory.dir("native-extensions/$targetOs")
 
 /**
  * Whether this build is producing the analyser for a platform that is not the one running the
@@ -435,8 +441,78 @@ val buildLinuxAudioNative by tasks.registering {
     }
 }
 
+/**
+ * Builds the Rust BYO extension core (`bitchord_extensions`) when Cargo and a matching toolchain
+ * are available, keeping non-Rust build environments working gracefully.
+ */
+val buildExtensionNative by tasks.registering {
+    val crateDir = project.file("native/extensions")
+    val outputDir = extensionsNativeDir.get().asFile
+    val crossing = crossBuildingForWindows
+    val winCrossTarget = "x86_64-pc-windows-gnu"
+    inputs.file(File(crateDir, "Cargo.toml"))
+    inputs.dir(File(crateDir, "src"))
+    inputs.property("target", targetOs)
+    inputs.property("arch", hostArch)
+    outputs.dir(outputDir)
+    onlyIf {
+        val cargo = findOnPath("cargo")
+        if (cargo == null) {
+            logger.lifecycle(
+                "cargo unavailable — building without the native Rust extension core.",
+            )
+            return@onlyIf false
+        }
+        if (crossing) {
+            val mingw = findOnPath("x86_64-w64-mingw32-gcc")
+            val hasWinTarget = runCatching {
+                val proc = ProcessBuilder("rustc", "--print", "target-libdir", "--target", winCrossTarget)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start()
+                proc.waitFor(10, TimeUnit.SECONDS) && proc.exitValue() == 0
+            }.getOrDefault(false)
+            if (mingw == null || !hasWinTarget) {
+                logger.lifecycle(
+                    "Windows Rust cross target ($winCrossTarget) or mingw unavailable — skipping extension native library for Windows.",
+                )
+                return@onlyIf false
+            }
+        }
+        true
+    }
+    doLast {
+        val cargo = findOnPath("cargo")?.absolutePath ?: "cargo"
+        val args = buildList {
+            addAll(listOf(cargo, "build", "--release", "--manifest-path", File(crateDir, "Cargo.toml").absolutePath))
+            if (crossing) {
+                addAll(listOf("--target", winCrossTarget))
+            }
+        }
+        providers.exec {
+            commandLine(args)
+            workingDir(crateDir)
+        }.result.get().assertNormalExitValue()
+
+        val libFileName = when (targetOs) {
+            "windows" -> "bitchord_extensions.dll"
+            "macos" -> "libbitchord_extensions.dylib"
+            else -> "libbitchord_extensions.so"
+        }
+        val releaseDir = if (crossing) {
+            File(crateDir, "target/$winCrossTarget/release")
+        } else {
+            File(crateDir, "target/release")
+        }
+        val builtLib = File(releaseDir, libFileName)
+        check(builtLib.isFile) { "Expected built Rust extension library at ${builtLib.absolutePath}" }
+        outputDir.mkdirs()
+        builtLib.copyTo(File(outputDir, libFileName), overwrite = true)
+    }
+}
+
 tasks.named<ProcessResources>("processResources") {
-    dependsOn(buildAnalysisNative, buildWindowNative, buildLinuxAudioNative)
+    dependsOn(buildAnalysisNative, buildWindowNative, buildLinuxAudioNative, buildExtensionNative)
     from(analysisNativeDir) {
         include("*.so", "*.dll", "*.dylib")
         into("native")
@@ -447,6 +523,10 @@ tasks.named<ProcessResources>("processResources") {
     }
     from(linuxAudioNativeDir) {
         include("*.so")
+        into("native")
+    }
+    from(extensionsNativeDir) {
+        include("*.so", "*.dll", "*.dylib")
         into("native")
     }
     // The Automix models, taken from the Android module rather than copied into this one.

@@ -195,6 +195,12 @@ data class DesktopCollection(
 }
 
 internal fun browseTypeOf(browseId: String): BrowseType = when {
+    DesktopExtensionSource.parseBrowseId(browseId)?.kind == DesktopExtensionSource.ExtensionBrowseKind.ALBUM -> BrowseType.ALBUM
+    DesktopExtensionSource.parseBrowseId(browseId)?.kind == DesktopExtensionSource.ExtensionBrowseKind.PLAYLIST -> BrowseType.PLAYLIST
+    DesktopExtensionSource.parseBrowseId(browseId)?.kind == DesktopExtensionSource.ExtensionBrowseKind.ARTIST -> BrowseType.ARTIST
+    DesktopOpenSubsonic.parseBrowseId(browseId)?.kind == OpenSubsonicBrowseKind.ALBUM -> BrowseType.ALBUM
+    DesktopOpenSubsonic.parseBrowseId(browseId)?.kind == OpenSubsonicBrowseKind.PLAYLIST -> BrowseType.PLAYLIST
+    DesktopOpenSubsonic.parseBrowseId(browseId)?.kind == OpenSubsonicBrowseKind.ARTIST -> BrowseType.ARTIST
     browseId.startsWith("MPREb_") || browseId.startsWith("OLAK5uy_") -> BrowseType.ALBUM
     browseId.startsWith("VL") -> BrowseType.PLAYLIST
     browseId.startsWith("UC") -> BrowseType.ARTIST

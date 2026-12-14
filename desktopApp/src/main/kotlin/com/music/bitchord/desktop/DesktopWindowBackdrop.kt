@@ -1,5 +1,8 @@
 package com.music.bitchord.desktop
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -86,3 +89,21 @@ internal object DesktopWindowBackdrop {
 
     internal const val KEY_APP_BACKGROUND = "window_backdrop_app_background"
 }
+
+/**
+ * The system material currently backing the window. Windows borderless fullscreen drops DWM's
+ * extended frame margins so native Mica/Acrylic is absent there; returning [DesktopBackdrop.OFF]
+ * lets Compose draw the app's own full-bleed backdrop behind chrome instead of leaving it transparent black.
+ */
+@Composable
+internal fun rememberEffectiveWindowBackdrop(): DesktopBackdrop {
+    val active by DesktopWindowBackdrop.active.collectAsState()
+    val fullScreen by DesktopWindowMode.fullScreen.collectAsState()
+    return resolveEffectiveWindowBackdrop(active, fullScreen, DesktopPlatform.isWindows)
+}
+
+internal fun resolveEffectiveWindowBackdrop(
+    active: DesktopBackdrop,
+    fullScreen: Boolean,
+    isWindows: Boolean,
+): DesktopBackdrop = if (isWindows && fullScreen) DesktopBackdrop.OFF else active

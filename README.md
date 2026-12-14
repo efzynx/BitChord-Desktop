@@ -13,7 +13,7 @@
 ### Aesthetic, High-Performance YouTube Music Client for Linux & Windows
 
 <p align="center">
-  <a href="https://github.com/efzynx/BitChord-Desktop/releases"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/badges/badge-release.svg" alt="Release v1.10.2" height="30" /></a>
+  <a href="https://github.com/efzynx/BitChord-Desktop/releases"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/badges/badge-release.svg" alt="Release v1.10.3" height="30" /></a>
   &nbsp;
   <a href="#download"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/badges/badge-platform.svg" alt="Linux &amp; Windows" height="30" /></a>
   &nbsp;
@@ -76,6 +76,48 @@ The architectural reconstruction, desktop porting, C++/FFmpeg optimizations, bug
 
 ---
 
+## Key Features
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+
+### Aesthetic Interface & Experience
+- **Apple Music-Style & Turntable Main Players**: Switch between the classic Apple Music-inspired player bar and the selectable **Turntable** layout, with Liquid Glass chrome and an interactive blurred progress scrub on hover.
+- **Dynamic Color Palette & Ambient Art Glow**: Real-time Material color extraction directly from album artwork with independent glow intensity sliders for the player and main views.
+- **Smart Overflow Marquee & Quick Navigation**: Auto-scrolling horizontal marquee for titles/credits in compact windows, desktop vertical scrollbars, and an interactive A-Z quick-jump scrubber.
+- **Multi-Artist & Album Navigation**: Clickable multi-artist credits and direct album jump buttons from the player bar.
+- **Synchronized Syllable Lyrics**: Frame-rate accurate word-by-word animated lyrics (powered by LRCLIB, BetterLyrics, YouTube Captions, KuGou, and local embedded tags).
+- **Animated Album Canvas & Replay '26**: Spotify Canvas motion artwork support alongside interactive Replay '26 recap stories and poster exports.
+- **Responsive Layout**: Seamless transition between wide-screen desktop mode, compact floating Mini Player styles, and true taskbar-covering fullscreen.
+
+### Social & Collaborative Listening
+<a id="listen-together-party-mode"></a>
+- **Listen Together (Party Mode)**: Real-time room synchronization (`party.bitchord-desktop.my.id`) accessible as an overlay inside the Main Player, with `share.bitchord-desktop.my.id` and `bitchord://` deep links.
+- **Cloudflare Quick Tunnel**: One-click public tunneling via `trycloudflare.com` to host party rooms without opening router ports or configuring static IPs.
+- **Multi-Language Support**: Localization system supporting 16 languages across desktop UI catalogues.
+
+    </td>
+    <td width="50%" valign="top">
+
+### High-Fidelity Audio Engine
+- **Native FFmpeg 7.1 Pipeline**: JavaCPP decoding supporting Lossless Hi-Res (FLAC, ALAC, WAV) and web formats (Opus, AAC, MP3, WebM), paired with native **OpenSubsonic** server streaming & library browsing.
+- **Linux PipeWire & Windows WASAPI Reliability**: Native PipeWire/PulseAudio shared-mode routing on Linux (`libpulse.so.0`), configurable Windows WASAPI buffer/transfer modes (`Push` / `Event-Driven`), and exclusive USB **Bit-Perfect DAC** output.
+- **Windowed Range Streaming & Pre-Cache**: Eliminates throttling using chunked byte-range requests with disk caching and 35s remote decode-ahead.
+- **Audio Spectrum & ReplayGain**: Built-in spectrogram/bit-depth verification, Song Detail metadata inspection, and Track/Album loudness normalization.
+- **Gapless, Crossfade & DJ Automix**: Smooth 0-12 second transitions plus beat-matched Lite/Standard Automix.
+
+### System & Connectivity
+- **Native Discord RPC & Account Sync**: Local IPC via Unix Domain Sockets (Linux) and Named Pipes (Windows), plus in-app Discord account linking and live presence telemetry (sample rate, bitrate, Bit-Perfect status).
+- **Rust Extension Runtime & Audio Scrobbling**: Sandboxed Rust runtime (`desktopApp/native/extensions`) supporting Mornye/BYO extensions alongside Last.fm and ListenBrainz tracking.
+- **Local Library & Cloud Backups**: Real-time folder watching (`~/Music`, `~/Downloads`), offline downloads, and Google Drive / mobile backup restore.
+- **In-App Updater & Diagnostics**: Automatic SHA-256 verified updates on Linux AppImage, Windows EXE/MSI/ZIP, and `APT`/`DNF`/`AUR` commands with a built-in system diagnostics dashboard.
+
+    </td>
+  </tr>
+</table>
+
+---
 ## Desktop Architecture & Native Integrations
 
 ### Linux Platform Integration
@@ -98,7 +140,7 @@ The architectural reconstruction, desktop porting, C++/FFmpeg optimizations, bug
 
 ## Download
 
-Install BitChord Desktop directly through your Linux distribution's package manager or download the Windows installer from [**GitHub Releases**](https://github.com/efzynx/BitChord-Desktop/releases) and the [**Official Web Portal**](https://bitchord-desktop.efzyn.my.id/).
+Install BitChord Desktop directly through your Linux distribution's package manager or download the Windows installer from [**GitHub Releases**](https://github.com/efzynx/BitChord-Desktop/releases) and the [**Official Web Portal**](https://bitchord-desktop.my.id/).
 
 ### Linux — Official Package Repositories (Recommended)
 
@@ -125,14 +167,14 @@ Use your distribution's native package manager (`https://pkg-bitchord.efzyn.my.i
 
 | Platform | Package Format | Direct Download (Latest Stable) | Description |
 | :--- | :--- | :--- | :--- |
-| **Windows** | **Setup EXE** | [**Download .exe**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.2/BitChord-1.10.2.exe) | **Recommended**. Windows Setup installer with custom path support, Start Menu, and Desktop shortcuts. |
-| **Windows** | **MSI** | [**Download .msi**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.2/BitChord-1.10.2.msi) | Standard Windows Installer package for system-wide deployment. |
-| **Windows** | **ZIP (Portable)** | [**Download .zip**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.2/BitChord-1.10.2-windows-portable.zip) | Standalone portable archive with silent background runner (`BitChord.vbs`). |
-| **Linux** | **AppImage** | [**Download .AppImage**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.2/BitChord-1.10.2-x86_64.AppImage) | Universal portable Linux executable (no repository setup required). |
-| **Linux** | **Tar.gz** | [**Download .tar.gz**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.2/BitChord-1.10.2-linux-x64.tar.gz) | Portable archive with automated `install-desktop.sh` launcher script. |
+| **Windows** | **Setup EXE** | [**Download .exe**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.3/BitChord-1.10.3.exe) | **Recommended**. Windows Setup installer with custom path support, Start Menu, and Desktop shortcuts. |
+| **Windows** | **MSI** | [**Download .msi**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.3/BitChord-1.10.3.msi) | Standard Windows Installer package for system-wide deployment. |
+| **Windows** | **ZIP (Portable)** | [**Download .zip**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.3/BitChord-1.10.3-windows-portable.zip) | Standalone portable archive with silent background runner (`BitChord.vbs`). |
+| **Linux** | **AppImage** | [**Download .AppImage**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.3/BitChord-1.10.3-x86_64.AppImage) | Universal portable Linux executable (no repository setup required). |
+| **Linux** | **Tar.gz** | [**Download .tar.gz**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.3/BitChord-1.10.3-linux-x64.tar.gz) | Portable archive with automated `install-desktop.sh` launcher script. |
 
 > [!TIP]
-> Visit the [**BitChord Web Portal**](https://bitchord-desktop.efzyn.my.id/) for distro-specific copy commands and one-click downloads, or [**DESKTOP.md**](DESKTOP.md) for offline/manual fallback packages (`.deb`, `.rpm`, `.pkg.tar.zst`) and uninstallation steps.
+> Visit the [**BitChord Web Portal**](https://bitchord-desktop.my.id/) for distro-specific copy commands and one-click downloads, or [**DESKTOP.md**](DESKTOP.md) for offline/manual fallback packages (`.deb`, `.rpm`, `.pkg.tar.zst`) and uninstallation steps.
 
 ---
 
@@ -159,6 +201,7 @@ Use your distribution's native package manager (`https://pkg-bitchord.efzyn.my.i
 
 ### Prerequisites
 - **JDK 17** or higher
+- **Rust toolchain (`cargo` / `rustc`)** for the native extension bridge under `desktopApp/native/extensions` (plus `libclang-dev` on Linux)
 - Git
 
 ### Build & Run

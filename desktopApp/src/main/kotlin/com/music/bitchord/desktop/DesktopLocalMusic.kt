@@ -16,7 +16,7 @@ import kotlin.io.path.nameWithoutExtension
 
 /** Finds ordinary audio files without requiring an Android MediaStore. */
 object DesktopLocalMusic {
-    private val supportedExtensions = setOf("aac", "flac", "m4a", "mp3", "ogg", "wav", "webm")
+    private val supportedExtensions = setOf("aac", "flac", "m4a", "mp3", "ogg", "opus", "wav", "webm")
     private const val PARALLEL_SCAN_THRESHOLD = 8
     private const val MAX_SCAN_WORKERS = 4
 

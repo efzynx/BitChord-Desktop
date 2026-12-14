@@ -45,6 +45,8 @@ data class DesktopPlaybackState(
     val awaitingAudio: Boolean = false,
     val durationMs: Long = 0L,
     val error: String? = null,
+    /** True when [error] indicates the track itself was not found at the selected strict tier (safe to auto-skip in playlists). */
+    val errorIsSourceNotFound: Boolean = false,
     val streamFormat: DesktopStreamFormat? = null,
     /** Which configured source is serving this — null before anything opened. */
     val streamSourceId: String? = null,
@@ -57,6 +59,30 @@ data class DesktopPlaybackState(
     /** How far Automix has got on this track and the next — see the player's line. */
     val smartAnalysis: com.music.bitchord.data.settings.SmartAnalysis =
         com.music.bitchord.data.settings.SmartAnalysis(),
+)
+
+internal data class DesktopStreamMetadata(
+    val title: String? = null,
+    val artist: String? = null,
+    val album: String? = null,
+    val albumArtist: String? = null,
+    val trackNumber: Int? = null,
+    val totalTracks: Int? = null,
+    val discNumber: Int? = null,
+    val totalDiscs: Int? = null,
+    val releaseDate: String? = null,
+    val genre: String? = null,
+    val composer: String? = null,
+    val comment: String? = null,
+    val albumType: String? = null,
+    val label: String? = null,
+    val copyright: String? = null,
+    val isrc: String? = null,
+    val upc: String? = null,
+    val externalUrl: String? = null,
+    val providerId: String? = null,
+    val providerTrackId: String? = null,
+    val coverUrl: String? = null,
 )
 
 internal data class DesktopStream(
@@ -76,6 +102,8 @@ internal data class DesktopStream(
      * [DesktopRangeStream].
      */
     val windowedReads: Boolean = false,
+    /** Optional structured track metadata reported when resolving via an extension/source. */
+    val metadata: DesktopStreamMetadata? = null,
 )
 
 data class DesktopStreamFormat(
@@ -116,15 +144,29 @@ data class DesktopStreamFormat(
     val isHiQuality: Boolean
         get() = !isLossless && (kbps ?: 0) >= HI_QUALITY_KBPS
 
+    /** Combines authoritative decoded measurements with any declared stream metadata it omitted. */
+    fun mergedWith(fallback: DesktopStreamFormat?): DesktopStreamFormat {
+        if (fallback == null) return this
+        return DesktopStreamFormat(
+            codec = codec ?: fallback.codec,
+            kbps = kbps ?: fallback.kbps,
+            sampleRateHz = sampleRateHz ?: fallback.sampleRateHz,
+            bitDepth = if (codec == null || isLossless) (bitDepth ?: fallback.bitDepth) else null,
+            channels = channels ?: fallback.channels,
+            container = container ?: fallback.container,
+        )
+    }
+
     /** This format in the shape the shared stats line and the Discord quality line read. */
     fun nerdSnapshot(sourceId: String?): NerdStats.Snapshot =
         NerdStats.Snapshot(
             mimeType = codecName?.let { "audio/$it" },
-            bitrateKbps = kbps,
+            bitrateKbps = kbps ?: statedKbps,
             sampleRateHz = sampleRateHz,
             channels = channels,
             bitDepth = bitDepth,
             sourceName = sourceId,
+            pcmDataRateKbps = statedKbps.takeIf { isLossless },
         )
 
     /** The rate to state on screen. */

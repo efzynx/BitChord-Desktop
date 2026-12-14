@@ -48,6 +48,11 @@ val LocalPlayerSurfaceInk = staticCompositionLocalOf { Color.White }
  */
 val LocalPlayerLightTheme = staticCompositionLocalOf { false }
 
+/**
+ * Multiplier (0f..1f) controlling artwork mesh backdrop intensity inside the expanded player.
+ */
+val LocalPlayerBackdropIntensity = staticCompositionLocalOf { 1f }
+
 /** Foreground ink at [alpha], or that less [CHROME_ALPHA_DROP] while additive chrome is on. */
 @Composable
 @ReadOnlyComposable

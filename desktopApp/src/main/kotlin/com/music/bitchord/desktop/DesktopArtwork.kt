@@ -199,6 +199,38 @@ internal object DesktopArtworkCache {
         false
     }
 
+    /**
+     * Returns raw image bytes for [url] from [diskDir] cache or remote HTTP, caching them to disk
+     * when fetched so both offline playback and download metadata tagging can embed them.
+     */
+    internal suspend fun fetchArtworkBytes(
+        url: String?,
+        diskDir: Path = artworkDirectory,
+        targetPixels: List<Int> = listOf(PLAYER_ART_PX, CARD_ART_PX),
+    ): ByteArray? = withContext(Dispatchers.IO) {
+        if (url.isNullOrBlank()) return@withContext null
+        if (isRemoteUrl(url)) {
+            readFromDisk(url, diskDir)?.let { return@withContext it }
+            val candidates = buildList {
+                targetPixels.forEach { px ->
+                    url.artworkAt(px)?.let(::add)
+                }
+                add(url)
+            }.distinct()
+            for (candidate in candidates) {
+                val bytes = fetchBytes(candidate) ?: continue
+                if (bytes.isEmpty()) continue
+                writeToDisk(url, bytes, diskDir)
+                if (candidate != url) {
+                    writeToDisk(candidate, bytes, diskDir)
+                }
+                return@withContext bytes
+            }
+            return@withContext null
+        }
+        fetchBytes(url)?.takeIf { it.isNotEmpty() }
+    }
+
     internal fun canonicalUrlKey(url: String): String = url
         .replace(Regex("""w\d+-h\d+"""), "w0-h0")
         .replace(Regex("""=s\d+"""), "=s0")

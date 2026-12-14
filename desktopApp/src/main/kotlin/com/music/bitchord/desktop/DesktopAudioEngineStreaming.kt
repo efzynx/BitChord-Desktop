@@ -34,16 +34,28 @@ internal fun DesktopPlaybackEngine.loadInternal(
     incomingSearchingFor = null
     _state.value = DesktopPlaybackState(song = song, volume = volume, isLoading = true)
     resolveJob = scope.launch {
-        // Only when the file is really there: a download record can outlive the file it names,
-        // and handing the decoder a path that is not there fails as "could not open stream"
-        // with nothing to say why. A missing one falls through to the sources instead.
-        // The plain path, not a file:// URI. FFmpeg does not percent-decode what it is given,
-        // so a URI for "Justin Bieber - Peaches (feat. …).m4a" sent it looking for a file
-        // literally named "Justin%20Bieber%20-%20…" and it answered ENOENT for a file that was
-        // sitting right there.
+        // Offline/downloaded records carry localPath/localUri. Never silently fall back to online
+        // streaming when their file has been deleted from disk; surface the missing-file error.
+        val isLocalRecord = song.localPath != null || song.localUri != null
         val localUrl = DesktopDownloadManager.savedFile(song)?.toAbsolutePath()?.toString()
-        val resolved = localUrl?.let { Result.success(DesktopLiveResolution(DesktopStream(it))) }
-            ?: DesktopMusicSources.resolveLive(song, audioQuality, excludedSourceId)
+        val qualityMode = DesktopMusicSources.ceiling(audioQuality)
+        val preCached = if (localUrl == null && !isLocalRecord && excludedSourceId == null) {
+            DesktopStreamPreCache.cachedStreamFor(song, qualityMode)
+        } else {
+            null
+        }
+        val resolved = if (localUrl != null) {
+            Result.success(DesktopLiveResolution(DesktopStream(localUrl)))
+        } else if (isLocalRecord) {
+            Result.failure(IllegalStateException("Downloaded or local audio file no longer exists on disk"))
+        } else if (preCached != null) {
+            DesktopTrackLog.log("pre-cache hit: playing '${song.title}' from local cache")
+            Result.success(DesktopLiveResolution(preCached))
+        } else {
+            // Free bandwidth for immediate playback before starting a live resolve.
+            DesktopStreamPreCache.cancelActive()
+            DesktopMusicSources.resolveLive(song, audioQuality, excludedSourceId)
+        }
         resolved.fold(
             onSuccess = { live ->
                 val opened = openTrack(song, live.stream, startAtMs)
@@ -58,10 +70,17 @@ internal fun DesktopPlaybackEngine.loadInternal(
             },
             onFailure = { failure ->
                 val reported = priorFailure ?: failure
+                val mode = DesktopMusicSources.ceiling(audioQuality)
+                val isNotFound = reported is DesktopStrictQualityException &&
+                    reported.reason == DesktopStrictQualityException.Reason.SOURCE_NOT_FOUND
+                DesktopTrackLog.log(
+                    "playback failed for '${song.title}' (${mode.name}): ${reported.javaClass.simpleName}: ${reported.message}",
+                )
                 _state.value = DesktopPlaybackState(
                     song = song,
                     volume = volume,
-                    error = reported.message ?: "Playback failed",
+                    error = DesktopPlaybackErrorFormatter.format(reported, mode),
+                    errorIsSourceNotFound = isNotFound,
                 )
             },
         )
@@ -74,35 +93,80 @@ internal suspend fun DesktopPlaybackEngine.openTrack(
     stream: DesktopStream,
     startAtMs: Long,
 ): Result<DesktopPlaybackEngine.Track> = withContext(Dispatchers.IO) {
-    val decoder = DesktopAudioDecoder()
-    decoder.open(
-        url = stream.url,
-        headers = stream.headers,
-        // Float throughout: the processors work in it and the sink converts once, at the
-        // end.
-        requested = DesktopPcmFormat(44_100, 2, bytesPerSample = 4, isFloat = true),
-        windowed = stream.windowedReads,
-        transport = stream.transport,
-        preserveSourcePcm = bitPerfectMode.isEnabled && !stream.isDolbyAtmos,
-    ).map {
-        if (startAtMs > 0) decoder.seek(startAtMs * 1_000)
-        // From here the decoder belongs to its own read-ahead thread: the audio thread only
-        // ever takes what has already been decoded, so a slow network read is not a gap.
-        val ahead = DesktopDecodeAhead(
-            source = decoder,
-            outputFormat = decoder.outputFormat,
-            durationUs = decoder.durationUs,
-            measuredFormat = decoder.measuredFormat,
-            name = "BitChord-Decode ${song.title.take(24)}",
+    val isRemoteStream = stream.isRemoteHttp()
+    val qualityMode = DesktopMusicSources.ceiling(audioQuality)
+    val cacheSlot = if (isRemoteStream && stream.transport == null) {
+        DesktopStreamPreCache.openForPlayback(
+            videoId = song.videoId,
+            quality = qualityMode,
+            windowBytes = DesktopAudioDecoder.AUDIO_RANGE_WINDOW_BYTES,
+            meta = DesktopStreamPreCacheStore.EntryMeta.from(stream),
         )
-        val replayGain = resolveLocalReplayGain(song, stream)
-        DesktopPlaybackEngine.Track(song, ahead, stream, startAtMs * 1_000, replayGain = replayGain)
-    }.onFailure {
-        decoder.close()
-        if (stream.sourceId == "youtube" || stream.url.contains("googlevideo.com", ignoreCase = true)) {
-            StreamResolver.invalidate(stream.url)
+    } else {
+        null
+    }
+    val decoder = DesktopAudioDecoder()
+    var handedToDecoder = false
+    try {
+        decoder.open(
+            url = stream.url,
+            headers = stream.headers,
+            // Float throughout: the processors work in it and the sink converts once, at the
+            // end.
+            requested = DesktopPcmFormat(44_100, 2, bytesPerSample = 4, isFloat = true),
+            windowed = stream.windowedReads || cacheSlot != null,
+            transport = stream.transport,
+            preserveSourcePcm = bitPerfectMode.isEnabled && !stream.isDolbyAtmos,
+            cacheSlot = cacheSlot,
+        ).also {
+            handedToDecoder = true
+        }.map {
+            cacheSlot?.updateMeta(mergedCacheMeta(stream, decoder.measuredFormat))
+            if (startAtMs > 0) decoder.seek(startAtMs * 1_000)
+            // From here the decoder belongs to its own read-ahead thread: the audio thread only
+            // ever takes what has already been decoded, so a slow network read is not a gap.
+            val aheadSeconds = if (isRemoteStream) {
+                DesktopDecodeAhead.REMOTE_AHEAD_SECONDS
+            } else {
+                DesktopDecodeAhead.AHEAD_SECONDS
+            }
+            val ahead = DesktopDecodeAhead(
+                source = decoder,
+                outputFormat = decoder.outputFormat,
+                durationUs = decoder.durationUs,
+                measuredFormat = decoder.measuredFormat,
+                aheadSamples = decoder.outputFormat.sampleRate * decoder.outputFormat.channels * aheadSeconds,
+                name = "BitChord-Decode ${song.title.take(24)}",
+            )
+            val replayGain = resolveLocalReplayGain(song, stream)
+            DesktopPlaybackEngine.Track(song, ahead, stream, startAtMs * 1_000, replayGain = replayGain)
+        }.onFailure {
+            decoder.close()
+            if (stream.sourceId == "youtube" || stream.url.contains("googlevideo.com", ignoreCase = true)) {
+                StreamResolver.invalidate(stream.url)
+            }
+        }
+    } finally {
+        if (!handedToDecoder) {
+            runCatching { cacheSlot?.close() }
         }
     }
+}
+
+private fun mergedCacheMeta(
+    stream: DesktopStream,
+    measured: DesktopStreamFormat?,
+): DesktopStreamPreCacheStore.EntryMeta {
+    val declared = stream.format
+    val merged = DesktopStreamFormat(
+        codec = measured?.codec ?: declared.codec,
+        kbps = measured?.kbps ?: declared.kbps,
+        sampleRateHz = measured?.sampleRateHz ?: declared.sampleRateHz,
+        bitDepth = measured?.bitDepth ?: declared.bitDepth,
+        channels = measured?.channels ?: declared.channels,
+        container = measured?.container ?: declared.container,
+    )
+    return DesktopStreamPreCacheStore.EntryMeta.from(stream.copy(format = merged))
 }
 
 private fun resolveLocalReplayGain(song: Song, stream: DesktopStream): ReplayGainInfo? {
@@ -138,10 +202,17 @@ internal fun DesktopPlaybackEngine.retryAfterFailure(
         stream.sourceId?.let { refusedSources[song.videoId] = it }
         loadInternal(song, playWhenReady, excludedSourceId = stream.sourceId, priorFailure = failure)
     } else {
+        val mode = DesktopMusicSources.ceiling(audioQuality)
+        val isNotFound = failure is DesktopStrictQualityException &&
+            failure.reason == DesktopStrictQualityException.Reason.SOURCE_NOT_FOUND
+        DesktopTrackLog.log(
+            "exhausted playback retries for '${song.title}' (${mode.name}): ${failure.javaClass.simpleName}: ${failure.message}",
+        )
         _state.value = DesktopPlaybackState(
             song = song,
             volume = volume,
-            error = "Could not play this track: ${failure.message}",
+            error = DesktopPlaybackErrorFormatter.format(failure, mode),
+            errorIsSourceNotFound = isNotFound,
         )
     }
 }
@@ -162,7 +233,8 @@ internal fun DesktopPlaybackEngine.watchForUpgrade(song: Song, pending: Deferred
                 if (current.song?.videoId != song.videoId) return@launch
                 if (current.streamFormat?.isLossless == true) return@launch
                 if (current.streamFormat?.isDolbyAtmos == true) return@launch
-                if (DesktopMusicSources.ceiling(null) != DesktopAudioQuality.LOSSLESS) return@launch
+                val currentMode = DesktopMusicSources.ceiling(null)
+                if (currentMode != DesktopAudioQuality.AUTO && currentMode != DesktopAudioQuality.LOSSLESS) return@launch
                 val playing = DesktopStream(url = "", format = current.streamFormat ?: DesktopStreamFormat(), sourceId = current.streamSourceId)
                 if (take(song, DesktopMusicSources.upgradeFor(song, playing))) return@launch
             }

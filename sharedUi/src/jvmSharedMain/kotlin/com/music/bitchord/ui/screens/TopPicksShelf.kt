@@ -73,6 +73,7 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.GridCells
+import com.music.bitchord.ui.components.LocalVerticalScrollChrome
 import com.music.bitchord.ui.components.SHELF_CARD_WIDTH
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Spacer
@@ -1599,17 +1600,23 @@ fun MoodGridPage(
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val grid = libraryGrid(maxWidth - PAGE_GUTTER * 2)
+        LocalVerticalScrollChrome.current.WrapGrid(
+            state = gridState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+        ) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(grid.columns),
             state = gridState,
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
             verticalArrangement = Arrangement.spacedBy(20.dp),
-            modifier = Modifier.padding(horizontal = PAGE_GUTTER),
+            modifier = Modifier.fillMaxSize().padding(horizontal = PAGE_GUTTER),
         ) {
             gridItems(TopPickMood.entries, key = { it.name }) { mood ->
                 MoodTile(mood, onClick, Modifier.fillMaxWidth())
             }
+        }
         }
     }
 }

@@ -27,29 +27,70 @@ object DesktopDownloadManager {
     /** Keeps an interrupted transfer in place and resumes it when the user tries again. */
     suspend fun download(
         song: Song,
-        quality: String = DesktopPersistence().string("download_quality", "LOSSLESS"),
+        quality: String = DesktopPersistence().string("download_quality", "AUTO"),
+        preferredSourceId: String? = null,
+        resolvedSong: Song? = null,
+        excludedSourceIds: Set<String> = emptySet(),
+        allowQualitySwitchOverride: Boolean? = null,
+        allowProviderSwitchOverride: Boolean? = null,
         onProgress: (downloaded: Long, total: Long?) -> Unit = { _, _ -> },
     ): Result<Song> {
         val job = currentCoroutineContext()[Job]
         if (job != null) activeJobs[song.videoId] = job
         return try {
             require(song.localPath == null) { "This track is already local" }
-            val stream = DesktopMusicSources.resolve(song, quality, forDownload = true).getOrThrow()
-            val directory = Path.of(System.getProperty("user.home"), "Music", "BitChord")
+            val allowProviderSwitch = allowProviderSwitchOverride ?: DesktopPersistence().downloadAutoSwitch()
+            val allowQualitySwitch = allowQualitySwitchOverride ?: false
+            DesktopTrackLog.log(
+                "downloading '${song.title}' via ${preferredSourceId ?: "auto"} ($quality, providerSwitch=$allowProviderSwitch, qualityFallback=${allowQualitySwitch || quality.equals("AUTO", ignoreCase = true)})",
+            )
+            val stream = DesktopMusicSources.resolveForDownload(
+                song = song,
+                qualityOverride = quality,
+                preferredSourceId = preferredSourceId,
+                resolvedSong = resolvedSong,
+                allowAutoSwitch = allowQualitySwitch,
+                allowProviderSwitch = allowProviderSwitch,
+                excludedSourceIds = excludedSourceIds,
+                onProgress = onProgress,
+            ).getOrThrow()
+            val directory = downloadDirectory()
             Files.createDirectories(directory)
-            val safeName = buildString {
-                append(song.artist)
-                append(" - ")
-                append(song.title)
-            }.replace(ILLEGAL_FILENAME, "_").trim().take(180).ifBlank { song.videoId }
+            val safeName = safeFileStem(song)
             // A manifest is an index of the audio, not the audio: fetched as a file it saved a few
             // KB of XML as `.flac`. Its segments are fMP4, so it can only become FLAC or M4A.
             val manifest = DesktopManifestDownload.isManifest(stream)
-            val extension = stream.format.fileExtension().let { if (manifest && it != "flac") "m4a" else it }
+            val extension = if (stream.url.startsWith("file:", ignoreCase = true)) {
+                runCatching { Path.of(URI(stream.url)).extension.lowercase() }.getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: stream.format.fileExtension()
+            } else {
+                stream.format.fileExtension().let { if (manifest && it != "flac") "m4a" else it }
+            }
             val target = directory.resolve("$safeName.$extension")
             val temporary = directory.resolve(".$safeName.$extension.part")
             if (Files.isRegularFile(target) && Files.size(target) > 0L) {
-                return Result.success(completeDownload(song, target, stream.format))
+                return Result.success(completeDownload(song, target, stream.format, stream.metadata, resolvedSong))
+            }
+
+            if (stream.url.startsWith("file:", ignoreCase = true)) {
+                val localSource = Path.of(URI(stream.url))
+                check(Files.isRegularFile(localSource) && Files.size(localSource) > 0L) {
+                    "Local extension file missing or empty"
+                }
+                val size = Files.size(localSource)
+                onProgress(size, size)
+                Files.copy(localSource, temporary, StandardCopyOption.REPLACE_EXISTING)
+                runCatching {
+                    Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                }.getOrElse {
+                    Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING)
+                }
+                val workRoot = DesktopExtensionBridge.defaultWorkRoot().toPath().toAbsolutePath().normalize()
+                if (localSource.toAbsolutePath().normalize().startsWith(workRoot)) {
+                    runCatching { Files.deleteIfExists(localSource) }
+                }
+                return Result.success(completeDownload(song, target, stream.format, stream.metadata, resolvedSong))
             }
 
             if (manifest) {
@@ -66,7 +107,7 @@ object DesktopDownloadManager {
                 }
                 check(Files.size(temporary) > 0L) { "Download failed: nothing was sent" }
                 Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING)
-                return Result.success(completeDownload(song, target, stream.format))
+                return Result.success(completeDownload(song, target, stream.format, stream.metadata, resolvedSong))
             }
 
             val existing = if (Files.isRegularFile(temporary)) Files.size(temporary) else 0L
@@ -115,7 +156,7 @@ object DesktopDownloadManager {
             }.getOrElse {
                 Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING)
             }
-            Result.success(completeDownload(song, target, stream.format))
+            Result.success(completeDownload(song, target, stream.format, stream.metadata, resolvedSong))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Throwable) {
@@ -168,8 +209,26 @@ object DesktopDownloadManager {
         song: Song,
         target: Path,
         streamFormat: DesktopStreamFormat? = null,
+        streamMeta: DesktopStreamMetadata? = null,
+        resolvedSong: Song? = null,
     ): Song {
-        val completed = finishedSong(song, target, streamFormat)
+        val normalizedTarget = withTimeoutOrNull(15_000L) {
+            DesktopContainerRemuxer.normalizeContainer(target, streamFormat)
+        } ?: target
+        val fallbackResolved = resolvedSong ?: if (
+            song.albumName.isNullOrBlank() &&
+            streamMeta?.album.isNullOrBlank() &&
+            DesktopSearchClient.isVideoId(song.videoId)
+        ) {
+            withTimeoutOrNull(4_000L) { DesktopSearchClient.trackLinks(song.videoId).getOrNull() }
+        } else {
+            null
+        }
+        DesktopTrackLog.log("downloaded '${song.title}' -> ${normalizedTarget.fileName}")
+        val taggedSong = withTimeoutOrNull(12_000L) {
+            DesktopDownloadTagger.embedMetadata(normalizedTarget, song, fallbackResolved, streamMeta)
+        } ?: song
+        val completed = finishedSong(taggedSong, normalizedTarget, streamFormat)
         withTimeoutOrNull(8_000L) { DesktopArtworkCache.cacheForOffline(completed.thumbnailUrl) }
         return completed
     }
@@ -239,13 +298,51 @@ object DesktopDownloadManager {
         }
     }
 
-    /** Deletes the file saved for [song]. Returns whether there was one to delete. */
-    fun delete(song: Song): Boolean {
-        val file = savedFile(song) ?: return false
-        return runCatching { Files.deleteIfExists(file) }
-            .onFailure { DesktopTrackLog.log("could not delete the download of '${song.title}': ${it.message}") }
-            .getOrDefault(false)
+    /** Deletes the file saved for [song], falling back to the expected file in [directory]. Returns whether anything was deleted. */
+    fun delete(song: Song, directory: Path = downloadDirectory()): Boolean {
+        var deletedAny = false
+        val explicit = savedFile(song)
+        if (explicit != null) {
+            runCatching {
+                if (Files.deleteIfExists(explicit)) {
+                    deletedAny = true
+                    DesktopTrackLog.log("deleted download '${song.title}' -> ${explicit.fileName}")
+                }
+            }.onFailure {
+                DesktopTrackLog.log("could not delete the download of '${song.title}': ${it.message}")
+            }
+        }
+        val stem = safeFileStem(song)
+        if (stem.isNotBlank() && Files.isDirectory(directory)) {
+            val candidates = KNOWN_EXTENSIONS.flatMap { ext ->
+                listOf(directory.resolve("$stem.$ext"), directory.resolve(".$stem.$ext.part"))
+            }
+            for (candidate in candidates) {
+                if (explicit != null && candidate == explicit) continue
+                if (!Files.isRegularFile(candidate)) continue
+                runCatching {
+                    if (Files.deleteIfExists(candidate)) {
+                        deletedAny = true
+                        DesktopTrackLog.log("deleted download '${song.title}' -> ${candidate.fileName}")
+                    }
+                }.onFailure {
+                    DesktopTrackLog.log("could not delete the download of '${song.title}': ${it.message}")
+                }
+            }
+        }
+        return deletedAny
     }
+
+    internal fun downloadDirectory(): Path =
+        Path.of(System.getProperty("user.home"), "Music", "BitChord")
+
+    internal fun safeFileStem(song: Song): String = buildString {
+        append(song.artist)
+        append(" - ")
+        append(song.title)
+    }.replace(ILLEGAL_FILENAME, "_").trim().take(180).ifBlank { song.videoId }
+
+    private val KNOWN_EXTENSIONS = listOf("flac", "m4a", "opus", "ogg", "wav", "aac", "mp3", "webm")
 
     private fun DesktopStreamFormat.fileExtension(): String {
         val codec = codec.orEmpty().substringAfterLast('/').substringBefore(';').lowercase()

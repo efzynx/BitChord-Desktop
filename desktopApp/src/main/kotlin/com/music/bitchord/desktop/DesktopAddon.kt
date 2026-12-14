@@ -255,6 +255,20 @@ internal class DesktopAddonNotFound : DesktopAddonException("Not found")
 /** A transient outage rather than a configuration error; the row says so. */
 internal class DesktopAddonUnavailable(message: String) : DesktopAddonException(message)
 
+/** Daily quota exceeded (user track limit or server transfer budget); not a miss or outage. */
+internal class DesktopAddonQuota(
+    val reason: String,
+    val retryAfterSeconds: Long,
+    message: String,
+) : DesktopAddonException(message)
+
+@Serializable
+private data class DesktopAddonQuotaBody(
+    @SerialName("error") val error: String = "",
+    @SerialName("message") val message: String = "",
+    @SerialName("retryAfter") val retryAfter: Long? = null,
+)
+
 // ── Client ───────────────────────────────────────────────────────────────
 
 /** One addon server, and every question this app knows how to ask it. */
@@ -410,6 +424,22 @@ internal class DesktopAddonClient(rawBaseUrl: String) {
                 code in 200..299 -> return@withContext response.bodyAsText().takeIf { it.isNotBlank() }
                     ?: throw DesktopAddonException("Empty response")
                 code == 404 -> throw DesktopAddonNotFound()
+                code == 403 -> {
+                    val parsed = runCatching {
+                        json.decodeFromString<DesktopAddonQuotaBody>(response.bodyAsText())
+                    }.getOrNull()
+                    if (parsed != null && (parsed.error == "daily-tracks" || parsed.error == "daily-budget")) {
+                        val retry = parsed.retryAfter
+                            ?: response.headers["Retry-After"]?.trim()?.toLongOrNull()
+                            ?: 0L
+                        throw DesktopAddonQuota(
+                            reason = parsed.error,
+                            retryAfterSeconds = retry.coerceAtLeast(0L),
+                            message = parsed.message.ifBlank { parsed.error },
+                        )
+                    }
+                    throw DesktopAddonException("HTTP $code")
+                }
                 code >= 500 -> throw DesktopAddonUnavailable("HTTP $code")
                 code != 429 -> throw DesktopAddonException("HTTP $code")
                 attempt >= MAX_RETRIES -> throw DesktopAddonUnavailable("This addon is rate limiting BitChord")
@@ -457,7 +487,7 @@ internal class DesktopAddonClient(rawBaseUrl: String) {
         private const val MAX_RETRIES = 2
         private const val BACKOFF_BASE_MS = 500L
         private const val BACKOFF_CAP_MS = 8_000L
-        internal val USER_AGENT = "BitChord/v${System.getProperty("bitchord.version") ?: "1.10.2"}"
+        internal val USER_AGENT = "BitChord/v${System.getProperty("bitchord.version") ?: "1.10.3"}"
         private const val PROBE_QUERY = "music"
 
         private val LOSSLESS_WORDS = listOf("lossless", "flac", "hifi", "hi-res", "hires", "max", "best")
@@ -494,6 +524,10 @@ internal class DesktopAddonClient(rawBaseUrl: String) {
             val parsed = Url(url)
             "${parsed.protocol.name}://${parsed.host}/***"
         }.getOrDefault("***")
+
+        /** Redacts any HTTP(S) URLs embedded inside a status or exception message. */
+        fun redactUrlsInText(text: String): String =
+            text.replace(Regex("""https?://\S+""")) { match -> redact(match.value) }
     }
 }
 
@@ -515,6 +549,19 @@ internal object DesktopAddonSource {
 
     /** Search rows kept so a `/stream` miss can fall back to the row's own URL. */
     private val rows = ConcurrentHashMap<String, DesktopAddonTrack>()
+
+    /** Most recent non-404 transport/server failure per source, with wall-clock timestamp. */
+    private val lastErrors = ConcurrentHashMap<String, Pair<Long, Throwable>>()
+
+    fun recentNetworkFailure(sourceId: String, sinceMs: Long): Throwable? =
+        lastErrors[sourceId]?.takeIf { (at, err) ->
+            at >= sinceMs && DesktopPlaybackErrorFormatter.isNetworkFailure(err)
+        }?.second
+
+    private fun noteError(sourceId: String, failure: Throwable?) {
+        if (failure == null || failure is DesktopAddonNotFound) return
+        lastErrors[sourceId] = System.currentTimeMillis() to failure
+    }
 
     fun trackKey(sourceId: String, trackId: String): String =
         TRACK_PREFIX + sourceId + SEPARATOR + trackId
@@ -538,6 +585,7 @@ internal object DesktopAddonSource {
     /** Drops everything held for a source that was edited or removed. */
     fun forget(sourceId: String) {
         clients.remove(sourceId)?.clear()
+        lastErrors.remove(sourceId)
         rows.keys.removeIf { it.startsWith("$sourceId$SEPARATOR") }
     }
 
@@ -607,7 +655,10 @@ internal object DesktopAddonSource {
         refreshPolicy(config)
         val tracks = client(config)
             .search(query, DesktopAddonClient.TIER_LOSSLESS)
-            .getOrElse { return@runCatching emptyList() }
+            .getOrElse { failure ->
+                noteError(config.id, failure)
+                return@runCatching emptyList()
+            }
         tracks.asSequence()
             .filter { it.id.isNotBlank() && it.title.isNotBlank() }
             .take(limit)
@@ -671,6 +722,14 @@ internal object DesktopAddonSource {
         if (answer == null) {
             // A 404 is the addon saying it does not hold this one, which is a miss, not a fault.
             val failure = outcome.exceptionOrNull()
+            noteError(config.id, failure)
+            if (failure is DesktopAddonQuota) {
+                DesktopTrackLog.log(
+                    "${config.displayName}: quota exceeded for ${reference.trackId} — " +
+                        "${failure.reason} (retryAfter=${failure.retryAfterSeconds}s)",
+                )
+                throw failure
+            }
             if (failure !is DesktopAddonNotFound) {
                 DesktopTrackLog.log(
                     "${config.displayName}: stream failed for ${reference.trackId} — " +
@@ -803,6 +862,9 @@ internal sealed interface DesktopDetectedFormat {
     /** A module index: JS plugins listed under `category:*` keys. */
     data class ModuleIndex(val moduleCount: Int, val url: String) : DesktopDetectedFormat
 
+    /** A BYO extension repository (`registry.json`) listing downloadable packages. */
+    data class ExtensionRegistry(val registry: DesktopExtensionRegistry, val url: String) : DesktopDetectedFormat
+
     data class Unsupported(val reason: String) : DesktopDetectedFormat
 }
 
@@ -870,6 +932,16 @@ internal object DesktopSourceFormats {
             }
         }
 
+        // BYO extension repository (`registry.json`) listing `.sflx` / `.spotiflac-ext` packages.
+        if (obj["extensions"] is JsonArray) {
+            val parsed = parseExtensionRegistry(body).getOrElse { err ->
+                return DesktopDetectedFormat.Unsupported(
+                    err.message ?: "That extension registry listed no valid extensions",
+                )
+            }
+            return DesktopDetectedFormat.ExtensionRegistry(parsed, url)
+        }
+
         val looksLikeManifest = obj["resources"] is JsonArray ||
             (obj.containsKey("id") && (obj.containsKey("name") || obj.containsKey("version")))
         if (looksLikeManifest) {
@@ -896,6 +968,32 @@ internal object DesktopSourceFormats {
         }
         val keys = obj.keys.take(4).joinToString(", ").ifBlank { "nothing" }
         return DesktopDetectedFormat.Unsupported("Unrecognised JSON — it holds $keys")
+    }
+
+    private fun parseExtensionRegistry(body: String): Result<DesktopExtensionRegistry> {
+        if (DesktopExtensionBridge.available) {
+            return DesktopExtensionBridge.parseRegistry(body)
+        }
+        return runCatching {
+            val parsed = DesktopExtensionBridge.json.decodeFromString<DesktopExtensionRegistry>(body)
+            val valid = parsed.extensions.mapNotNull { entry ->
+                val resolvedId = entry.id.trim().ifBlank { entry.name.trim() }
+                val resolvedUrl = entry.downloadUrl.trim()
+                if (resolvedId.isBlank() || resolvedUrl.isBlank()) {
+                    null
+                } else {
+                    entry.copy(
+                        id = resolvedId,
+                        name = entry.name.trim().ifBlank { resolvedId },
+                        displayName = entry.displayName.trim().ifBlank { entry.name.trim().ifBlank { resolvedId } },
+                        downloadUrl = resolvedUrl,
+                        sha256 = entry.sha256.trim().lowercase(),
+                    )
+                }
+            }
+            check(valid.isNotEmpty()) { "That extension registry listed no valid extensions" }
+            parsed.copy(extensions = valid)
+        }
     }
 
     /** Stand-in for an addon that works but published nothing describing itself. */

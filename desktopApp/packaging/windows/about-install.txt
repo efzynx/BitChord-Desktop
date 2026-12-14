@@ -14,6 +14,6 @@ Upgrade & Data Notice:
 - Installing over an existing BitChord Desktop installation automatically replaces application binaries while preserving your playlists, listening history, local settings, and cache stored in your user profile directory (%LOCALAPPDATA%\BitChord and Windows User Preferences).
 - You can customize the installation directory in the upcoming step.
 
-Homepage: https://bitchord-desktop.efzyn.my.id
+Homepage: https://bitchord-desktop.my.id
 Repository: https://github.com/efzynx/BitChord-Desktop
 License: GNU General Public License v3.0 (GPLv3)

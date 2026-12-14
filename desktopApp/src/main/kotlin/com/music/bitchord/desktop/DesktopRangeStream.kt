@@ -16,6 +16,7 @@ internal class DesktopRangeStream(
     private val onHttpRefusal: (Int) -> Unit = { status -> StreamResolver.onPlaybackRefused(url, status) },
     private val prefetchNextWindow: Boolean = false,
     private val httpClient: OkHttpClient = Http.client,
+    private val cacheSlot: DesktopStreamPreCacheStore.PlaybackSlot? = null,
 ) : AutoCloseable {
 
     private data class FetchedWindow(
@@ -104,6 +105,14 @@ internal class DesktopRangeStream(
         if (position - wStart < wLen / 2) return
         val nextStart = wStart + wLen
         if (length >= 0L && nextStart >= length) return
+        val slot = cacheSlot
+        if (slot != null &&
+            slot.windowBytes == windowBytes &&
+            nextStart % windowBytes == 0L &&
+            slot.hasWindow((nextStart / windowBytes).toInt())
+        ) {
+            return
+        }
         val activeGen = synchronized(prefetchLock) {
             val cached = prefetched
             if (cached != null && nextStart >= cached.windowStart && nextStart < cached.windowStart + cached.body.size) {
@@ -120,6 +129,7 @@ internal class DesktopRangeStream(
                 if (stale) return@execute
                 val fetched = fetchRange(nextStart, reportRefusal = false) ?: return@execute
                 if (closed || fetched.body.isEmpty()) return@execute
+                cacheWindow(fetched, nextStart)
                 synchronized(prefetchLock) {
                     if (!closed && generation == activeGen && prefetchInFlightStart == nextStart) {
                         prefetched = fetched
@@ -135,7 +145,7 @@ internal class DesktopRangeStream(
         }
     }
 
-    /** Fetches the window containing [at], reusing a prefetched next window when ready. */
+    /** Fetches the window containing [at], reusing a prefetched or disk-cached window when ready. */
     private fun fetchWindowFor(at: Long): Boolean {
         val hit = synchronized(prefetchLock) {
             val cached = prefetched
@@ -155,12 +165,51 @@ internal class DesktopRangeStream(
         }
 
         val start = at - (at % windowBytes)
+        val slot = cacheSlot
+        if (slot != null && slot.windowBytes == windowBytes) {
+            val index = (start / windowBytes).toInt()
+            val diskBody = slot.readWindow(index)
+            if (diskBody != null && diskBody.isNotEmpty()) {
+                windowStart = start
+                window = diskBody
+                val slotTotal = slot.totalLength
+                if (slotTotal >= 0L) length = slotTotal
+                if (length < 0L) length = windowStart + diskBody.size
+                return true
+            }
+        }
+
         val fetched = fetchRange(start, reportRefusal = true) ?: return false
+        cacheWindow(fetched, start)
         windowStart = fetched.windowStart
         window = fetched.body
         if (fetched.totalLength >= 0L) length = fetched.totalLength
         if (length < 0L) length = windowStart + fetched.body.size
         return fetched.body.isNotEmpty()
+    }
+
+    private fun cacheWindow(fetched: FetchedWindow, expectedStart: Long) {
+        val slot = cacheSlot ?: return
+        if (fetched.body.isEmpty() || slot.windowBytes != windowBytes) return
+        if (fetched.windowStart == expectedStart &&
+            expectedStart % windowBytes == 0L &&
+            fetched.body.size <= windowBytes
+        ) {
+            val index = (expectedStart / windowBytes).toInt()
+            slot.writeWindow(index, fetched.body, fetched.totalLength)
+        } else if (fetched.windowStart == 0L &&
+            fetched.totalLength == fetched.body.size.toLong() &&
+            fetched.body.size > windowBytes
+        ) {
+            var offset = 0
+            var index = 0
+            while (offset < fetched.body.size) {
+                val end = minOf(offset + windowBytes, fetched.body.size)
+                slot.writeWindow(index, fetched.body.copyOfRange(offset, end), fetched.totalLength)
+                offset = end
+                index++
+            }
+        }
     }
 
     private fun fetchRange(start: Long, reportRefusal: Boolean): FetchedWindow? {

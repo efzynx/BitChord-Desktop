@@ -36,19 +36,38 @@ class DesktopPersistence(
 
     fun saveDislikedIdsAsync(ids: Set<String>) = enqueueWrite(KEY_DISLIKED_IDS) { saveDislikedIds(ids) }
 
-    /** Every lyric database, in the order they are asked. */
-    fun lyricsSourceOrder(): List<String> =
-        // The phone's rule for a saved order meeting a newer build: hidden sources drop out, a new
-        // one slots in beside its declared neighbour.
-        LyricsSource.ordered(readNames(DesktopLyricsClient.KEY_LYRICS_ORDER).mapNotNull(::lyricsSourceNamed))
-            .map { it.label }
+    /** Every lyric database, in the order they are asked (built-ins + enabled lyrics extensions). */
+    fun lyricsSourceOrder(): List<String> {
+        val extSources = DesktopExtensionSource.enabledLyricsExtensions()
+            .map(DesktopLyricsClient::extensionSourceName)
+        val saved = readNames(DesktopLyricsClient.KEY_LYRICS_ORDER)
+        val orderedBuiltIns = LyricsSource.ordered(saved.mapNotNull(::lyricsSourceNamed)).map { it.label }
+        if (extSources.isEmpty()) return orderedBuiltIns
+        val extSet = extSources.toSet()
+        val result = orderedBuiltIns.toMutableList()
+        val savedKnown = saved.filter { it in extSet || lyricsSourceNamed(it) != null }
+        for (extName in extSources) {
+            val savedIdx = savedKnown.indexOf(extName)
+            if (savedIdx >= 0) {
+                val nextBuiltIn = savedKnown.drop(savedIdx + 1)
+                    .firstOrNull { it !in extSet }
+                    ?.let(::lyricsSourceNamed)
+                    ?.label
+                val insertAt = nextBuiltIn?.let { result.indexOf(it) }?.takeIf { it >= 0 } ?: result.size
+                result.add(insertAt.coerceIn(0, result.size), extName)
+            } else {
+                result.add(extName)
+            }
+        }
+        return result.distinct()
+    }
 
     fun saveLyricsSourceOrder(names: List<String>) =
         saveString(DesktopLyricsClient.KEY_LYRICS_ORDER, names.joinToString(","))
 
     /** The ticked sources. */
     fun lyricsEnabledSources(): Set<String> {
-        val known = DesktopLyricsClient.sources.map { it.name }
+        val known = DesktopLyricsClient.allSources().map { it.name }
         val stored = string(DesktopLyricsClient.KEY_LYRICS_SOURCES, UNSET)
         if (stored == UNSET) return known.toSet()
         val ticked = stored.split(',').map(String::trim).filter(String::isNotBlank).toSet()
@@ -62,7 +81,7 @@ class DesktopPersistence(
         // unticked here is a decision rather than an omission.
         saveString(
             DesktopLyricsClient.KEY_LYRICS_SOURCES_SEEN,
-            DesktopLyricsClient.sources.joinToString(",") { it.name },
+            DesktopLyricsClient.allSources().joinToString(",") { it.name },
         )
     }
 
@@ -103,6 +122,10 @@ class DesktopPersistence(
     fun autoDownloadLiked(): Boolean = boolean(KEY_AUTO_DOWNLOAD_LIKED, false)
 
     fun saveAutoDownloadLiked(value: Boolean) = saveBoolean(KEY_AUTO_DOWNLOAD_LIKED, value)
+
+    fun downloadAutoSwitch(): Boolean = boolean(KEY_DOWNLOAD_AUTO_SWITCH, true)
+
+    fun saveDownloadAutoSwitch(value: Boolean) = saveBoolean(KEY_DOWNLOAD_AUTO_SWITCH, value)
 
     fun playlists(): List<DesktopPlaylist> = readLines(KEY_PLAYLISTS).mapNotNull(::decodePlaylist)
 
@@ -149,12 +172,12 @@ class DesktopPersistence(
             return listOf(
                 DesktopSourceConfig("jiosaavn", DesktopSourceKind.JIOSAAVN, enabled = sourceEnabled("jiosaavn")),
                 DesktopSourceConfig("youtube", DesktopSourceKind.YOUTUBE),
-            )
+            ).inSourceOrder()
         }
-        // A build-seeded module index is no longer carried, and the one this app used to ship has
-        // been withdrawn — it answers HTTP 404 now.
+        // A build-seeded module index and previously seeded built-in addon are no longer carried;
+        // drop any persisted legacy entries so only JioSaavn, YouTube, and user-added sources remain.
         val initial = (stored ?: migrateLegacySources())
-            .filterNot { it.kind == DesktopSourceKind.MODULE }
+            .filterNot { it.kind == DesktopSourceKind.MODULE || it.id == LEGACY_SEEDED_ADDON_ID }
         val withBuiltIns = initial.toMutableList().apply {
             if (none { it.kind == DesktopSourceKind.JIOSAAVN }) {
                 add(
@@ -185,13 +208,20 @@ class DesktopPersistence(
     }
 
     internal fun saveSourceConfigs(configs: List<DesktopSourceConfig>) {
-        val normalized = configs.map { config ->
-            if (config.kind == DesktopSourceKind.ADDON) {
-                config.copy(baseUrl = DesktopAddonClient.normalizeBase(config.baseUrl))
-            } else {
-                config
+        val normalized = configs
+            .filterNot { it.id == LEGACY_SEEDED_ADDON_ID }
+            .map { config ->
+                when (config.kind) {
+                    DesktopSourceKind.ADDON ->
+                        config.copy(baseUrl = DesktopAddonClient.normalizeBase(config.baseUrl))
+                    DesktopSourceKind.OPENSUBSONIC ->
+                        config.copy(
+                            baseUrl = DesktopOpenSubsonic.normalizeBaseUrl(config.baseUrl),
+                            username = config.username.trim(),
+                        )
+                    else -> config
+                }
             }
-        }
         val raw = sourceJson.encodeToString(normalized)
         if (DesktopPlatform.isWindows) {
             val sealed = DesktopWindowsCrypto.protect(raw.toByteArray(StandardCharsets.UTF_8))
@@ -229,6 +259,96 @@ class DesktopPersistence(
     /** A configured module index, when one is still set up. */
     fun moduleIndexUrl(): String =
         sourceConfigs().firstOrNull { it.kind == DesktopSourceKind.CUSTOM_MODULE }?.baseUrl.orEmpty()
+
+    /** BYO extension registry URLs added by the user (empty by default). */
+    fun extensionRepoUrls(): List<String> = readLines(KEY_EXTENSION_REPOS)
+
+    fun saveExtensionRepoUrls(urls: List<String>) {
+        writeLines(KEY_EXTENSION_REPOS, urls.map(String::trim).filter(String::isNotBlank).distinct())
+    }
+
+    fun addExtensionRepoUrl(url: String): Boolean {
+        val trimmed = url.trim()
+        if (trimmed.isBlank()) return false
+        val wanted = canonicalSourceUrl(trimmed)
+        val current = extensionRepoUrls()
+        if (current.any { canonicalSourceUrl(it) == wanted }) return false
+        saveExtensionRepoUrls(current + trimmed)
+        return true
+    }
+
+    fun removeExtensionRepoUrl(url: String) {
+        val wanted = canonicalSourceUrl(url.trim())
+        saveExtensionRepoUrls(extensionRepoUrls().filterNot { canonicalSourceUrl(it) == wanted })
+    }
+
+    fun extensionEnabled(extId: String): Boolean =
+        preferences.getBoolean("byo_ext_enabled_${extId.trim()}", true)
+
+    fun setExtensionEnabled(extId: String, enabled: Boolean) {
+        preferences.putBoolean("byo_ext_enabled_${extId.trim()}", enabled)
+        runCatching { preferences.flush() }
+    }
+
+    fun extensionCustomEndpoint(extId: String): String =
+        string("byo_ext_endpoint_${extId.trim()}")
+
+    fun extensionCustomEndpointApiKey(extId: String): String =
+        string("byo_ext_apikey_${extId.trim()}")
+
+    fun saveExtensionSettings(extId: String, customEndpoint: String, apiKey: String) {
+        val id = extId.trim()
+        saveString("byo_ext_endpoint_$id", customEndpoint.trim())
+        saveString("byo_ext_apikey_$id", apiKey.trim())
+        val updated = extensionSettingsMap(id).toMutableMap()
+        if (customEndpoint.isBlank()) updated.remove("customEndpoint") else updated["customEndpoint"] = customEndpoint.trim()
+        if (apiKey.isBlank()) updated.remove("customEndpointApiKey") else updated["customEndpointApiKey"] = apiKey.trim()
+        saveExtensionSettingsMap(id, updated)
+    }
+
+    fun extensionSettingsMap(extId: String): Map<String, String> {
+        val id = extId.trim()
+        val storedRaw = string("byo_ext_settings_$id")
+        val parsed = if (storedRaw.isNotBlank()) {
+            runCatching { sourceJson.decodeFromString<Map<String, String>>(storedRaw) }.getOrDefault(emptyMap())
+        } else {
+            emptyMap()
+        }
+        val merged = parsed.toMutableMap()
+        extensionCustomEndpoint(id).takeIf { it.isNotBlank() && "customEndpoint" !in merged }?.let {
+            merged["customEndpoint"] = it
+        }
+        extensionCustomEndpointApiKey(id).takeIf { it.isNotBlank() && "customEndpointApiKey" !in merged }?.let {
+            merged["customEndpointApiKey"] = it
+        }
+        return merged
+    }
+
+    fun saveExtensionSettingsMap(extId: String, values: Map<String, String>) {
+        val id = extId.trim()
+        val cleaned = values.entries
+            .mapNotNull { (k, v) -> k.trim().takeIf(String::isNotEmpty)?.let { key -> key to v } }
+            .toMap()
+        saveString("byo_ext_settings_$id", sourceJson.encodeToString(cleaned))
+        cleaned["customEndpoint"]?.let { saveString("byo_ext_endpoint_$id", it.trim()) }
+        cleaned["customEndpointApiKey"]?.let { saveString("byo_ext_apikey_$id", it.trim()) }
+    }
+
+    fun extensionSettingsJson(extId: String): String =
+        DesktopExtensionBridge.buildSettingsJson(
+            extensionCustomEndpoint(extId),
+            extensionCustomEndpointApiKey(extId),
+            extraSettings = extensionSettingsMap(extId),
+        )
+
+    /** Whether YouTube Music serves live streams directly instead of racing add-ons/extensions. */
+    fun streamPrimaryYouTube(): Boolean =
+        preferences.getBoolean(KEY_STREAM_PRIMARY_YOUTUBE, true)
+
+    fun setStreamPrimaryYouTube(enabled: Boolean) {
+        preferences.putBoolean(KEY_STREAM_PRIMARY_YOUTUBE, enabled)
+        runCatching { preferences.flush() }
+    }
 
     /** The single module URL older desktop builds stored, as a source entry. */
     private fun migrateLegacySources(): List<DesktopSourceConfig> {
@@ -394,6 +514,7 @@ class DesktopPersistence(
         const val KEY_QUEUE = "queue"
         const val KEY_DOWNLOADS = "downloads"
         const val KEY_AUTO_DOWNLOAD_LIKED = "auto_download_liked"
+        const val KEY_DOWNLOAD_AUTO_SWITCH = "download_auto_switch"
         const val KEY_PLAYLISTS = "playlists"
         const val KEY_MODULE_INDEX_URL = "module_index_url"
         private const val KEY_ORIGINAL_VERSIONS = "original_versions"
@@ -401,6 +522,9 @@ class DesktopPersistence(
         private const val KEY_AUDIO_QUALITY_RUNGS = "audio_quality_rungs"
         const val KEY_SOURCE_CONFIGS = "source_configs"
         const val KEY_SOURCE_CONFIGS_PROTECTED = "source_configs_dpapi_v1"
+        private const val LEGACY_SEEDED_ADDON_ID = "bitchord-desktop-addon"
+        const val KEY_EXTENSION_REPOS = "byo_extension_repos"
+        const val KEY_STREAM_PRIMARY_YOUTUBE = "stream_primary_youtube"
         const val MAX_HISTORY = 100
         const val MAX_QUEUE = 200
         const val DELIMITER = "|"

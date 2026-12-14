@@ -13,6 +13,16 @@ internal enum class DesktopSourceKind(
     val supportsLossless: Boolean,
     val rank: Int,
 ) {
+    /** An OpenSubsonic-compatible personal music server (Navidrome, Gonic, Airsonic, Ampache). */
+    OPENSUBSONIC(
+        label = "OpenSubsonic",
+        detail = "Navidrome, Gonic, Airsonic — search, browse albums, artists & playlists, Home shelves, and streaming.",
+        labels = listOf("FLAC", "Lossless", "Hi-Res", "Library"),
+        needsServer = true,
+        supportsLossless = true,
+        rank = 0,
+    ),
+
     /** An addon server the user pointed at themselves. */
     ADDON(
         label = "Addon",
@@ -61,36 +71,86 @@ internal enum class DesktopSourceKind(
     ),
 }
 
-/** The stream ceiling in force, as the rungs the settings sheet offers. */
+/** The stream quality policy in force, as the rungs the settings sheet offers. */
 internal enum class DesktopAudioQuality(
     /** Ceiling for the YouTube ladder. */
     val maxKbps: Int,
-    val label: String,
-    val detail: String,
+    /** Whether playback may step down automatically across tiers when higher quality fails or is slow. */
+    val isAuto: Boolean = false,
 ) {
-    LOW(64, "Low", "~64 kbps · smallest download"),
-    MEDIUM(Int.MAX_VALUE, "Medium", "Best available · ~171 kbps Opus"),
-    HIGH(Int.MAX_VALUE, "High", "JioSaavn up to 320kbps, YouTube fallback"),
-    LOSSLESS(Int.MAX_VALUE, "Lossless", "Your addons + JioSaavn, bit-exact where available"),
+    LOW(64),
+    MEDIUM(Int.MAX_VALUE),
+    HIGH(Int.MAX_VALUE),
+    LOSSLESS(Int.MAX_VALUE),
+    AUTO(Int.MAX_VALUE, isAuto = true),
     ;
 
-    /** Whether a stream started under this ceiling may be served by [kind]. */
+    val isStrict: Boolean get() = !isAuto
+
+    val label: String
+        get() = when (this) {
+            AUTO -> DesktopStrings["d_quality_auto", "Auto"]
+            LOSSLESS -> DesktopStrings["d_quality_lossless", "Lossless"]
+            HIGH -> DesktopStrings["d_quality_high", "High"]
+            MEDIUM -> DesktopStrings["d_quality_medium", "Medium"]
+            LOW -> DesktopStrings["d_quality_low", "Low"]
+        }
+
+    val detail: String
+        get() = when (this) {
+            AUTO -> DesktopStrings[
+                "d_stream_quality_auto_detail",
+                "Starts at the highest available quality and steps down automatically if unavailable or signal is weak",
+            ]
+            LOSSLESS -> DesktopStrings[
+                "d_stream_quality_lossless_detail",
+                "Strict Lossless / Hi-Res FLAC from addons & extensions only (no fallback)",
+            ]
+            HIGH -> DesktopStrings[
+                "d_stream_quality_high_detail",
+                "Strict High Quality up to 320 kbps (no fallback to lower tiers)",
+            ]
+            MEDIUM -> DesktopStrings[
+                "d_stream_quality_medium_detail",
+                "Strict Medium Quality ~171 kbps Opus (YouTube Music)",
+            ]
+            LOW -> DesktopStrings[
+                "d_stream_quality_low_detail",
+                "Strict Low Quality ~64 kbps (smallest data usage)",
+            ]
+        }
+
+    /** Whether a stream started under this mode may be served by [kind]. */
     fun permits(kind: DesktopSourceKind): Boolean = when (this) {
-        LOSSLESS -> true
-        // No lossless answer is wanted here, and a source that can serve one is the slow half of
-        // the list.
-        HIGH -> !kind.supportsLossless
+        AUTO -> true
+        LOSSLESS -> kind.supportsLossless
+        HIGH -> kind == DesktopSourceKind.JIOSAAVN
         MEDIUM, LOW -> kind == DesktopSourceKind.YOUTUBE
     }
 
+    /**
+     * Whether [format] fulfills this mode. In [AUTO] mode any playable format is accepted;
+     * in static modes the delivered stream must actually match the selected tier.
+     */
+    fun satisfiesFormat(format: DesktopStreamFormat): Boolean = when (this) {
+        AUTO -> true
+        LOSSLESS -> format.isLossless || format.isDolbyAtmos
+        HIGH -> !format.isLossless && (format.kbps == null || format.kbps >= STRICT_HIGH_MIN_KBPS)
+        MEDIUM -> !format.isLossless && (format.kbps == null || format.kbps > STRICT_LOW_MAX_KBPS)
+        LOW -> !format.isLossless && (format.kbps == null || format.kbps <= STRICT_LOW_MAX_KBPS)
+    }
+
     companion object {
-        /** The stored rung, migrating what older builds wrote. */
+        private const val STRICT_HIGH_MIN_KBPS = 240
+        private const val STRICT_LOW_MAX_KBPS = 96
+
+        /** The stored rung, defaulting to [AUTO] on fresh installs. */
         fun stored(raw: String?, hasFourRungs: Boolean): DesktopAudioQuality {
-            val value = raw?.trim()?.uppercase()?.takeIf { it.isNotBlank() } ?: return LOSSLESS
+            val value = raw?.trim()?.uppercase()?.takeIf { it.isNotBlank() } ?: return AUTO
             val parsed = entries.firstOrNull { it.name == value }
                 ?: if (value == "STANDARD") MEDIUM else null
-                ?: return LOSSLESS
-            return if (!hasFourRungs && parsed == HIGH) LOSSLESS else parsed
+                ?: return AUTO
+            return if (!hasFourRungs && parsed == HIGH) AUTO else parsed
         }
     }
 }
@@ -103,8 +163,11 @@ internal data class DesktopSourceConfig(
     val label: String = "",
     val baseUrl: String = "",
     val enabled: Boolean = true,
-    /** The addon manifest's `allowDownloads`, as last read. */
+    /** The addon manifest's `allowDownloads`, or OpenSubsonic `downloadRole`, as last read. */
     val allowDownloads: Boolean = true,
+    val username: String = "",
+    val password: String = "",
+    val useLegacyAuth: Boolean = false,
 ) {
     val displayName: String
         get() = label.ifBlank {
@@ -115,11 +178,17 @@ internal data class DesktopSourceConfig(
         }
 
     val isComplete: Boolean
-        get() = !kind.needsServer || baseUrl.isNotBlank()
+        get() = when (kind) {
+            DesktopSourceKind.OPENSUBSONIC ->
+                baseUrl.isNotBlank() && (username.isNotBlank() || password.isNotBlank())
+            else -> !kind.needsServer || baseUrl.isNotBlank()
+        }
 
-    /** Whether this entry exists because the user added it, and so can be removed. */
+    /** Whether this entry exists because the user added it, and so can be edited or removed. */
     val isUserAdded: Boolean
-        get() = kind == DesktopSourceKind.ADDON || kind == DesktopSourceKind.CUSTOM_MODULE
+        get() = kind == DesktopSourceKind.ADDON ||
+            kind == DesktopSourceKind.CUSTOM_MODULE ||
+            kind == DesktopSourceKind.OPENSUBSONIC
 }
 
 /**
@@ -148,10 +217,26 @@ internal fun canonicalSourceUrl(raw: String): String {
     }.getOrDefault(trimmed)
 }
 
-internal fun List<DesktopSourceConfig>.duplicateOf(url: String, exceptId: String? = null): DesktopSourceConfig? {
+internal fun List<DesktopSourceConfig>.duplicateOf(
+    url: String,
+    exceptId: String? = null,
+    kind: DesktopSourceKind? = null,
+    username: String = "",
+): DesktopSourceConfig? {
     val wanted = canonicalSourceUrl(url)
     if (wanted.isBlank()) return null
-    return firstOrNull { it.id != exceptId && canonicalSourceUrl(it.baseUrl) == wanted }
+    val normalizedUser = username.trim().lowercase()
+    return firstOrNull { existing ->
+        if (existing.id == exceptId) return@firstOrNull false
+        if (kind != null && existing.kind != kind) return@firstOrNull false
+        val urlMatches = canonicalSourceUrl(existing.baseUrl) == wanted
+        if (!urlMatches) return@firstOrNull false
+        if (existing.kind == DesktopSourceKind.OPENSUBSONIC || kind == DesktopSourceKind.OPENSUBSONIC) {
+            existing.username.trim().lowercase() == normalizedUser
+        } else {
+            true
+        }
+    }
 }
 
 /** Moves one user-added source within the priority group shared by addons and legacy indexes. */

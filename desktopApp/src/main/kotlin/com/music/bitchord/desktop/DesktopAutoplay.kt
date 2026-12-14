@@ -57,21 +57,59 @@ internal object DesktopAutoplay {
             ?.videoId
     }
 
+    private const val MAX_LOSSLESS_AUTOPLAY = 6
+
     /** One batch of station tracks to append after [existing]. */
     suspend fun tracksFor(
         existing: List<Song>,
         seedSong: Song,
         limit: Int = MAX_QUEUED_AUTOPLAY,
     ): Result<List<Song>> {
+        val strictLossless = DesktopPersistence().audioQuality() == DesktopAudioQuality.LOSSLESS
         val seed = youtubeSeedFor(seedSong)
-        if (seed == null) {
+        val related = if (seed != null) {
+            DesktopSearchClient.radio(seed).getOrElse { failure ->
+                if (!strictLossless) return Result.failure(failure)
+                emptyList()
+            }
+        } else {
             DesktopTrackLog.log("autoplay: no YouTube match to seed a station on for '${seedSong.title}'")
+            emptyList()
+        }
+        val candidates = if (related.isNotEmpty()) {
+            DesktopTrackLog.log("autoplay: station for '${seedSong.title}' offered ${related.size} tracks")
+            related
+        } else if (strictLossless) {
+            DesktopMusicSources.searchAddonStation(seedSong, limit)
+        } else {
             return Result.success(emptyList())
         }
-        val related = DesktopSearchClient.radio(seed).getOrElse { return Result.failure(it) }
-        DesktopTrackLog.log("autoplay: station for '${seedSong.title}' offered ${related.size} tracks")
-        val extra = QueueBuilder.extend(existing, related, limit)
-        if (extra.isEmpty()) return Result.success(emptyList())
-        return Result.success(extra.map { it.copy(queueTier = QueueTier.AUTOPLAY, radioName = seedSong.radioName) })
+
+        if (!strictLossless) {
+            val extra = QueueBuilder.extend(existing, candidates, limit)
+            if (extra.isEmpty()) return Result.success(emptyList())
+            return Result.success(extra.map { it.copy(queueTier = QueueTier.AUTOPLAY, radioName = seedSong.radioName) })
+        }
+
+        // Strict Lossless mode: verify candidates sequentially against enabled lossless addons so
+        // every queued autoplay track resolves cleanly without "lossless not found" errors.
+        val deduped = QueueBuilder.extend(existing, candidates, candidates.size)
+        val targetCount = minOf(limit, MAX_LOSSLESS_AUTOPLAY)
+        val maxChecks = minOf(deduped.size, targetCount * 3)
+        val verified = ArrayList<Song>(targetCount)
+        val seenIds = existing.mapTo(HashSet()) { it.videoId }
+        for (candidate in deduped.take(maxChecks)) {
+            if (verified.size >= targetCount) break
+            val matched = DesktopMusicSources.findStrictLosslessMatch(candidate) ?: continue
+            if (!seenIds.add(matched.videoId)) continue
+            verified += matched.copy(
+                queueTier = QueueTier.AUTOPLAY,
+                radioName = seedSong.radioName,
+            )
+        }
+        DesktopTrackLog.log(
+            "autoplay (lossless): verified ${verified.size} of $maxChecks candidates for '${seedSong.title}'",
+        )
+        return Result.success(verified)
     }
 }

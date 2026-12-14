@@ -1,6 +1,11 @@
 package com.music.bitchord.desktop
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -8,6 +13,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,12 +25,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -45,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
@@ -82,6 +92,7 @@ internal val LocalDesktopSubRowStandalone = staticCompositionLocalOf { false }
 @Composable
 internal fun DesktopSettingsTopHeader(
     title: String,
+    badge: String? = null,
     isMain: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
@@ -111,6 +122,18 @@ internal fun DesktopSettingsTopHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (!badge.isNullOrBlank()) {
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = badge.uppercase(Locale.ROOT),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = DesktopAccent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(DesktopInk.copy(alpha = 0.12f))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                )
+            }
         }
         if (isMain) {
             DesktopSearchField(
@@ -251,6 +274,193 @@ internal fun DesktopSettingsRow(
     }
 }
 
+/**
+ * A top-level settings row that stays collapsed by default and reveals nested controls
+ * underneath when clicked (or automatically while searching).
+ */
+@Composable
+internal fun DesktopExpandableSettingsBranch(
+    icon: ImageVector? = null,
+    title: String,
+    subtitle: String? = null,
+    value: String? = null,
+    badge: String? = null,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    enabled: Boolean = true,
+    insetStart: Dp = 0.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val chevronAngle by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "expandBranchChevron",
+    )
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .desktopRowClickable(enabled = enabled) { onToggleExpand() }
+                .alpha(if (enabled) 1f else 0.45f)
+                .heightIn(min = 52.dp)
+                .padding(start = DesktopRowPaddingH + insetStart, end = DesktopRowPaddingH, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(icon, null, tint = DesktopInk, modifier = Modifier.size(DesktopIconSize))
+                Spacer(Modifier.width(DesktopIconGap))
+            }
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = DesktopInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (badge != null) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = badge.uppercase(Locale.ROOT),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = DesktopAccent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(DesktopInk.copy(alpha = 0.12f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopSecondary,
+                        maxLines = 5,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            if (!value.isNullOrBlank()) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DesktopSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = DesktopSecondary.copy(alpha = 0.78f),
+                modifier = Modifier.size(20.dp).rotate(chevronAngle),
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded && enabled,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = DesktopDividerInset, end = DesktopRowPaddingH, bottom = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(DesktopInk.copy(alpha = if (DesktopIsDark) 0.045f else 0.04f))
+                    .border(0.5.dp, DesktopCardEdge, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content,
+            )
+        }
+    }
+}
+
+/**
+ * Compact indented sub-branch tucked underneath an enabled toggle setting (such as Liquid Glass
+ * or Ambient artwork glow). Collapsed by default so nested options stay out of the way until clicked.
+ */
+@Composable
+internal fun DesktopExpandableSubBranch(
+    title: String,
+    subtitle: String? = null,
+    value: String? = null,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    insetStart: Dp = DesktopDividerInset,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val chevronAngle by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "expandSubBranchChevron",
+    )
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .desktopRowClickable { onToggleExpand() }
+                .padding(start = insetStart, end = DesktopRowPaddingH, top = 8.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = DesktopInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopSecondary,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            if (!value.isNullOrBlank()) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = DesktopSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Icon(
+                imageVector = Icons.Rounded.KeyboardArrowDown,
+                contentDescription = null,
+                tint = DesktopSecondary,
+                modifier = Modifier.size(20.dp).rotate(chevronAngle),
+            )
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = insetStart, end = DesktopRowPaddingH, bottom = 12.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(DesktopInk.copy(alpha = if (DesktopIsDark) 0.045f else 0.04f))
+                    .border(0.5.dp, DesktopCardEdge, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content,
+            )
+        }
+    }
+}
+
 @Composable
 internal fun DesktopSettingsEffectNote(
     text: String,
@@ -325,6 +535,66 @@ internal fun DesktopLiquidGlassScaleSlider(
         DesktopAppearanceSettings.MIN_LIQUID_GLASS_SCALE,
         DesktopAppearanceSettings.MAX_LIQUID_GLASS_SCALE,
     )
+    DesktopLabeledScaleSlider(
+        title = title,
+        subtitle = subtitle,
+        badgeText = "$clamped / 10",
+        value = clamped.toFloat(),
+        valueRange = DesktopAppearanceSettings.MIN_LIQUID_GLASS_SCALE.toFloat()..
+            DesktopAppearanceSettings.MAX_LIQUID_GLASS_SCALE.toFloat(),
+        steps = 8,
+        minLabel = "1",
+        midLabel = "5",
+        maxLabel = "10",
+        onValueChange = { raw -> onValueChange(raw.roundToInt()) },
+    )
+}
+
+@Composable
+internal fun DesktopPercentScaleSlider(
+    title: String,
+    subtitle: String,
+    value: Float,
+    min: Float,
+    max: Float,
+    onValueChange: (Float) -> Unit,
+) {
+    val clamped = value.coerceIn(min, max)
+    val pct = (clamped * 100f).roundToInt()
+    val minPct = (min * 100f).roundToInt()
+    val maxPct = (max * 100f).roundToInt()
+    val midPct = ((minPct + maxPct) / 2f).roundToInt()
+    val steps = (((maxPct - minPct) / 5) - 1).coerceAtLeast(0)
+    DesktopLabeledScaleSlider(
+        title = title,
+        subtitle = subtitle,
+        badgeText = "$pct%",
+        value = clamped,
+        valueRange = min..max,
+        steps = steps,
+        minLabel = "$minPct%",
+        midLabel = "$midPct%",
+        maxLabel = "$maxPct%",
+        onValueChange = { raw ->
+            val stepped = ((raw * 100f).roundToInt() / 5) * 5 / 100f
+            onValueChange(stepped.coerceIn(min, max))
+        },
+    )
+}
+
+@Composable
+private fun DesktopLabeledScaleSlider(
+    title: String,
+    subtitle: String,
+    badgeText: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    minLabel: String,
+    midLabel: String,
+    maxLabel: String,
+    onValueChange: (Float) -> Unit,
+) {
     Column(Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -352,7 +622,7 @@ internal fun DesktopLiquidGlassScaleSlider(
                     .padding(horizontal = 9.dp, vertical = 4.dp),
             ) {
                 Text(
-                    text = "$clamped / 10",
+                    text = badgeText,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = DesktopInk,
@@ -361,20 +631,19 @@ internal fun DesktopLiquidGlassScaleSlider(
         }
         Spacer(Modifier.height(4.dp))
         DesktopBareSlider(
-            value = clamped.toFloat(),
-            onValueChange = { raw -> onValueChange(raw.roundToInt()) },
-            valueRange = DesktopAppearanceSettings.MIN_LIQUID_GLASS_SCALE.toFloat()..
-                DesktopAppearanceSettings.MAX_LIQUID_GLASS_SCALE.toFloat(),
-            steps = 8,
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            steps = steps,
             modifier = Modifier.fillMaxWidth().height(28.dp),
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("1", style = MaterialTheme.typography.labelSmall, color = DesktopSecondary)
-            Text("5", style = MaterialTheme.typography.labelSmall, color = DesktopSecondary)
-            Text("10", style = MaterialTheme.typography.labelSmall, color = DesktopSecondary)
+            Text(minLabel, style = MaterialTheme.typography.labelSmall, color = DesktopSecondary)
+            Text(midLabel, style = MaterialTheme.typography.labelSmall, color = DesktopSecondary)
+            Text(maxLabel, style = MaterialTheme.typography.labelSmall, color = DesktopSecondary)
         }
     }
 }
@@ -386,6 +655,8 @@ internal fun DesktopSettingsSubRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
+    insetStart: Dp = DesktopDividerInset,
+    endPadding: Dp = DesktopRowPaddingH,
 ) {
     Row(
         modifier = Modifier
@@ -393,10 +664,10 @@ internal fun DesktopSettingsSubRow(
             .desktopRowClickable(enabled = enabled) { onCheckedChange(!checked) }
             .alpha(if (enabled) 1f else 0.45f)
             .padding(
-                start = DesktopDividerInset,
-                end = DesktopRowPaddingH,
-                top = if (LocalDesktopSubRowStandalone.current) 10.dp else 2.dp,
-                bottom = 12.dp,
+                start = insetStart,
+                end = endPadding,
+                top = if (insetStart == 0.dp) 4.dp else if (LocalDesktopSubRowStandalone.current) 10.dp else 2.dp,
+                bottom = if (insetStart == 0.dp) 4.dp else 12.dp,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -543,6 +814,10 @@ internal fun DesktopSettingsFooter(onLicenses: () -> Unit, onUpdates: () -> Unit
                 append("GitHub")
             }
             append("  ")
+            withLink(LinkAnnotation.Url("https://ko-fi.com/efzynx", linkStyles)) {
+                append("Ko-fi")
+            }
+            append("  ")
             withLink(LinkAnnotation.Clickable("updates", linkStyles) { onUpdates() }) {
                 append(DesktopStrings["d_updates", "Updates"])
             }
@@ -550,7 +825,14 @@ internal fun DesktopSettingsFooter(onLicenses: () -> Unit, onUpdates: () -> Unit
             withLink(LinkAnnotation.Clickable("licenses", linkStyles) { onLicenses() }) {
                 append(DesktopStrings["d_licenses", "Licenses"])
             }
-            append("\n~YouTube Music Client")
+            append("\nDesktop port by ")
+            withLink(LinkAnnotation.Url("https://github.com/efzynx", linkStyles)) {
+                append("efzynx")
+            }
+            append(" · Based on BitChord by ")
+            withLink(LinkAnnotation.Url("https://github.com/kushagrasinghx/BitChord", linkStyles)) {
+                append("Kushagra Singh")
+            }
         },
         style = MaterialTheme.typography.labelSmall,
         color = DesktopSecondary,
@@ -581,6 +863,7 @@ internal fun DesktopSourceSettingsRow(
         Text("$position", color = DesktopSecondary, modifier = Modifier.width(20.dp).alpha(enabledAlpha))
         Icon(
             when (config.kind) {
+                DesktopSourceKind.OPENSUBSONIC -> Icons.Rounded.Dns
                 DesktopSourceKind.ADDON, DesktopSourceKind.CUSTOM_MODULE, DesktopSourceKind.MODULE -> Icons.Rounded.Extension
                 DesktopSourceKind.JIOSAAVN -> Icons.Rounded.GraphicEq
                 DesktopSourceKind.YOUTUBE -> Icons.Rounded.PlayCircle
@@ -676,6 +959,14 @@ internal fun DesktopSourceEditorDialog(
                             message = "Module index · ${detected.moduleCount} modules"
                             if (thenSave) onSave(asIndex)
                         }
+                        is DesktopDetectedFormat.ExtensionRegistry -> {
+                            val repoUrl = detected.url.ifBlank { candidate.baseUrl }
+                            val added = if (thenSave) DesktopPersistence().addExtensionRepoUrl(repoUrl) else false
+                            message = "Extension registry · ${detected.registry.extensions.size} extensions"
+                            if (thenSave) {
+                                if (added) onDismiss() else message = "Extension registry already saved"
+                            }
+                        }
                         is DesktopDetectedFormat.Unsupported -> message = detected.reason
                     }
                 },
@@ -766,9 +1057,242 @@ internal fun DesktopSourceEditorDialog(
     }
 }
 
+@Composable
+internal fun DesktopOpenSubsonicEditorDialog(
+    config: DesktopSourceConfig,
+    configuredSources: List<DesktopSourceConfig>,
+    isNew: Boolean,
+    status: String?,
+    onDismiss: () -> Unit,
+    onSave: (DesktopSourceConfig) -> Unit,
+    onRemove: () -> Unit,
+    onTest: (DesktopSourceConfig) -> Unit,
+) {
+    var baseUrl by remember(config.id) { mutableStateOf(config.baseUrl) }
+    var username by remember(config.id) { mutableStateOf(config.username) }
+    var password by remember(config.id) { mutableStateOf(config.password) }
+    var label by remember(config.id) { mutableStateOf(config.label) }
+    var useLegacyAuth by remember(config.id) { mutableStateOf(config.useLegacyAuth) }
+    var showPassword by remember(config.id) { mutableStateOf(false) }
+    var checking by remember(config.id) { mutableStateOf(false) }
+    var message by remember(config.id) { mutableStateOf<String?>(null) }
+    var isError by remember(config.id) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    fun currentCandidate(): DesktopSourceConfig = config.copy(
+        kind = DesktopSourceKind.OPENSUBSONIC,
+        baseUrl = DesktopOpenSubsonic.normalizeBaseUrl(baseUrl),
+        username = username.trim(),
+        password = password,
+        label = label.trim(),
+        useLegacyAuth = useLegacyAuth,
+    )
+
+    fun testAndOptionallySave(thenSave: Boolean) {
+        val candidate = currentCandidate()
+        if (candidate.baseUrl.isBlank() || (candidate.username.isBlank() && candidate.password.isBlank()) || checking) {
+            return
+        }
+        val duplicate = configuredSources.duplicateOf(
+            url = candidate.baseUrl,
+            exceptId = candidate.id,
+            kind = DesktopSourceKind.OPENSUBSONIC,
+            username = candidate.username,
+        )
+        if (thenSave && duplicate != null) {
+            isError = true
+            message = "Already added as ${duplicate.displayName}"
+            return
+        }
+        checking = true
+        isError = false
+        message = null
+        scope.launch {
+            val outcome = DesktopOpenSubsonic.health(candidate)
+            checking = false
+            outcome.fold(
+                onSuccess = { info ->
+                    isError = false
+                    message = info.summary
+                    if (thenSave) {
+                        val finalLabel = candidate.label.ifBlank { info.serverName }
+                        onSave(
+                            candidate.copy(
+                                label = finalLabel,
+                                allowDownloads = info.downloadAllowed,
+                            ),
+                        )
+                    } else {
+                        onTest(candidate.copy(allowDownloads = info.downloadAllowed))
+                    }
+                },
+                onFailure = { failure ->
+                    isError = true
+                    message = DesktopAddonClient.redactUrlsInText(
+                        failure.message ?: "Could not reach OpenSubsonic server",
+                    )
+                },
+            )
+        }
+    }
+
+    val canSubmit = baseUrl.isNotBlank() && (username.isNotBlank() || password.isNotBlank()) && !checking
+
+    DesktopDialogPanel(
+        onDismiss = onDismiss,
+        maxWidth = 480,
+        popup = true,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = if (isNew) {
+                    DesktopStrings["d_add_opensubsonic", "Add OpenSubsonic server"]
+                } else {
+                    config.displayName
+                },
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = DesktopInk,
+            )
+            Text(
+                text = DesktopStrings[
+                    "d_opensubsonic_desc",
+                    "Connect Navidrome, Gonic, Airsonic, or any OpenSubsonic server to search and browse artists, albums, playlists, Home shelves, and stream.",
+                ],
+                color = DesktopSecondary,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            DesktopGlassTextField(
+                value = baseUrl,
+                onValueChange = {
+                    baseUrl = it
+                    message = null
+                    isError = false
+                },
+                label = DesktopStrings["d_opensubsonic_url", "Server URL"],
+                placeholder = "https://music.example.com",
+            )
+            DesktopGlassTextField(
+                value = username,
+                onValueChange = {
+                    username = it
+                    message = null
+                    isError = false
+                },
+                label = DesktopStrings["d_opensubsonic_username", "Username (optional if using API key)"],
+                placeholder = "username",
+            )
+            Box(Modifier.fillMaxWidth()) {
+                DesktopGlassTextField(
+                    value = password,
+                    onValueChange = {
+                        password = it
+                        message = null
+                        isError = false
+                    },
+                    label = DesktopStrings["d_opensubsonic_password", "Password or API key"],
+                    placeholder = "••••••••",
+                    isPassword = !showPassword,
+                    onSubmit = { testAndOptionallySave(thenSave = true) },
+                )
+                IconButton(
+                    onClick = { showPassword = !showPassword },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 5.dp).size(32.dp),
+                ) {
+                    Icon(
+                        if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        contentDescription = null,
+                        tint = DesktopSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            DesktopGlassTextField(
+                value = label,
+                onValueChange = { label = it },
+                label = DesktopStrings["d_name_optional", "Name (optional)"],
+                placeholder = "Navidrome",
+                onSubmit = { testAndOptionallySave(thenSave = true) },
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = DesktopStrings["d_opensubsonic_legacy_auth", "Legacy password auth"],
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = DesktopInk,
+                    )
+                    Text(
+                        text = DesktopStrings[
+                            "d_opensubsonic_legacy_auth_subtitle",
+                            "Use enc:password instead of salted MD5 token for older servers",
+                        ],
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopSecondary,
+                    )
+                }
+                Switch(
+                    checked = useLegacyAuth,
+                    onCheckedChange = { useLegacyAuth = it },
+                    colors = desktopSwitchColors(),
+                )
+            }
+            (message ?: status)?.let { feedback ->
+                Text(
+                    text = feedback,
+                    color = if (isError) DesktopAccent else DesktopSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!isNew) {
+                        DesktopGlassPillButton(
+                            text = DesktopStrings["remove", "Remove"],
+                            destructive = true,
+                            enabled = !checking,
+                            onClick = onRemove,
+                        )
+                    }
+                    DesktopGlassPillButton(
+                        text = DesktopStrings["cancel", "Cancel"],
+                        onClick = onDismiss,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DesktopGlassPillButton(
+                        text = if (checking) DesktopStrings["d_checking", "Checking…"] else DesktopStrings["test", "Test"],
+                        enabled = canSubmit,
+                        onClick = { testAndOptionallySave(thenSave = false) },
+                    )
+                    DesktopGlassPillButton(
+                        text = DesktopStrings["save", "Save"],
+                        accent = true,
+                        enabled = canSubmit,
+                        onClick = { testAndOptionallySave(thenSave = true) },
+                    )
+                }
+            }
+        }
+    }
+}
+
 internal fun settingsPageTitle(page: DesktopSettingsPage): String = when (page) {
     DesktopSettingsPage.MAIN -> DesktopStrings["settings", "Settings"]
-    DesktopSettingsPage.SOURCES -> DesktopStrings["source", "Source"]
+    DesktopSettingsPage.SOURCES -> DesktopStrings["d_sources_and_extensions", "Sources and extensions"]
+    DesktopSettingsPage.EXTENSIONS -> DesktopStrings["d_extensions_title", "Extensions"]
+    DesktopSettingsPage.EXTENSION_REPO -> DesktopStrings["d_extensions_repo_title", "Extension repository"]
     DesktopSettingsPage.DOWNLOADS -> DesktopStrings["download_channel_name", "Downloads"]
     DesktopSettingsPage.PLAYBACK -> DesktopStrings["playback", "Playback"]
     DesktopSettingsPage.APPEARANCE -> DesktopStrings["appearance", "Appearance"]
@@ -790,6 +1314,8 @@ internal fun settingsPageTitle(page: DesktopSettingsPage): String = when (page) 
     DesktopSettingsPage.CHOICE_REPEAT_MODE -> DesktopStrings["d_repeat", "Repeat"]
     DesktopSettingsPage.CHOICE_PLAYBACK_SPEED -> DesktopStrings["d_playback_speed", "Playback speed"]
     DesktopSettingsPage.CHOICE_SLEEP_TIMER -> DesktopStrings["sleep_timer", "Sleep timer"]
+    DesktopSettingsPage.DISCORD -> DesktopStrings["discord", "Discord"]
+    DesktopSettingsPage.INTEGRATIONS -> DesktopStrings["account_integrations", "Account & integrations"]
     else -> DesktopStrings["settings", "Settings"]
 }
 
@@ -867,12 +1393,14 @@ internal fun desktopBitPerfectSubtitle(
 }
 
 internal fun downloadQualityLabel(value: String): String = when (value.uppercase()) {
+    "AUTO" -> DesktopStrings["d_quality_auto", "Auto"]
     "LOSSLESS" -> DesktopStrings["quality_lossless", "Lossless"]
     "HIGH" -> DesktopStrings["quality_high", "High"]
     else -> DesktopStrings["quality_standard", "Standard"]
 }
 
 internal fun downloadQualityDetail(value: String): String = when (value.uppercase()) {
+    "AUTO" -> DesktopStrings["d_quality_auto_detail", "Lossless by default; steps down automatically if unavailable"]
     "LOSSLESS" -> "FLAC / ALAC lossless · ~30 MB per track"
     "HIGH" -> "320 kbps AAC / Opus · ~7 MB per track"
     else -> "128–160 kbps · smallest download"

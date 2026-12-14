@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Language
@@ -122,6 +123,8 @@ internal data class DesktopSettingsUiState(
     val outputSummary: String,
     val downloadQuality: String,
     val onDownloadQualityChange: (String) -> Unit,
+    val downloadAutoSwitch: Boolean,
+    val onDownloadAutoSwitchChange: (Boolean) -> Unit,
     val autoDownloadLiked: Boolean,
     val onAutoDownloadLikedChange: (Boolean) -> Unit,
     val audioQuality: DesktopAudioQuality,
@@ -164,6 +167,7 @@ internal class SettingsSearchFilter(
     val pageTitle: String? = null,
 ) {
     private val needle = query.trim()
+    val isSearching: Boolean get() = needle.isNotEmpty()
     var anyMatch = false
         private set
 
@@ -243,11 +247,11 @@ internal fun DesktopSettingsRouter(
     var pendingConfirmPerformance by remember { mutableStateOf(false) }
 
     val sourceProbeKey = state.sourceConfigs
-        .filter { it.kind.needsServer && it.isComplete }
-        .joinToString { "${it.id}@${it.baseUrl}" }
+        .filter { it.enabled && it.kind.needsServer && it.isComplete }
+        .joinToString { "${it.id}@${it.baseUrl.hashCode()}" }
     LaunchedEffect(sourceProbeKey) {
         state.sourceConfigs
-            .filter { it.kind.needsServer && it.isComplete }
+            .filter { it.enabled && it.kind.needsServer && it.isComplete }
             .forEach(state.onTestSource)
     }
 
@@ -271,6 +275,7 @@ internal fun DesktopSettingsRouter(
         Column(Modifier.fillMaxSize()) {
             DesktopSettingsTopHeader(
                 title = settingsPageTitle(page),
+                badge = if (page == DesktopSettingsPage.SOURCES) DesktopStrings["d_ext_beta_badge", "BETA"] else null,
                 isMain = isMain,
                 query = state.query,
                 onQueryChange = state.onQueryChange,
@@ -286,7 +291,7 @@ internal fun DesktopSettingsRouter(
                     item(key = "main_account") {
                         DesktopSearchableGroup(search, topSpacing = 4.dp) {
                             val accountTitle = DesktopStrings["account_integrations", "Account & integrations"]
-                            row(accountTitle, "scrobbling", "last.fm", "listenbrainz", "spotify", "discord") {
+                            row(accountTitle, "scrobbling", "last.fm", "listenbrainz", "spotify", "discord", "rich presence", "rpc", "status", "activity", "token") {
                                 DesktopSettingsRow(
                                     icon = Icons.Rounded.Person,
                                     iconContent = state.accountAvatar?.let { avatarUrl ->
@@ -323,24 +328,32 @@ internal fun DesktopSettingsRouter(
                             val active = state.sourceConfigs.inSourceOrder()
                                 .filter { it.enabled && state.audioQuality.permits(it.kind) }
                                 .map { it.displayName }
-                            if (active.isEmpty()) DesktopStrings["source_none", "None"]
-                            else active.joinToString(" · ")
+                            val installedExts = if (state.audioQuality.permits(DesktopSourceKind.CUSTOM_MODULE)) {
+                                DesktopExtensionSource.enabledExtensions()
+                                    .map { it.displayName }
+                            } else {
+                                emptyList()
+                            }
+                            val combined = active + installedExts
+                            if (combined.isEmpty()) DesktopStrings["source_none", "None"]
+                            else combined.joinToString(" · ")
                         }
                         DesktopSearchableGroup(
                             search = search,
                             header = DesktopStrings["audio_quality", "Audio quality"],
                         ) {
-                            val sourceTitle = DesktopStrings["source", "Source"]
-                            row(sourceTitle, "sources", "addon", "module", "jiosaavn", "lossless") {
+                            val sourceTitle = DesktopStrings["d_sources_and_extensions", "Sources and extensions"]
+                            row(sourceTitle, "sources", "extensions", "addon", "module", "sflx", "jiosaavn", "lossless") {
                                 DesktopSettingsRow(
                                     icon = Icons.Rounded.Extension,
                                     title = sourceTitle,
+                                    badge = DesktopStrings["d_ext_beta_badge", "BETA"],
                                     subtitle = activeSourcesSummary,
                                     onClick = { state.onNavigate(DesktopSettingsPage.SOURCES) },
                                 )
                             }
                             val qualityTitle = DesktopStrings["audio_quality", "Audio quality"]
-                            row(qualityTitle, "bitrate", "lossless", "high", "medium", "low") {
+                            row(qualityTitle, "auto", "bitrate", "lossless", "high", "medium", "low") {
                                 DesktopSettingsRow(
                                     icon = Icons.Rounded.HighQuality,
                                     title = qualityTitle,
@@ -486,6 +499,25 @@ internal fun DesktopSettingsRouter(
                                     onClick = { state.onNavigate(DesktopSettingsPage.UPDATES) },
                                 )
                             }
+                            val maintainerTitle = DesktopStrings["d_maintainer_credit_title", "BitChord Desktop by efzynx"]
+                            row(maintainerTitle, "efzynx", "efzyn", "maintainer", "author", "credit", "donate", "ko-fi", "support", "kushagra") {
+                                DesktopSettingsRow(
+                                    icon = Icons.Rounded.Favorite,
+                                    title = maintainerTitle,
+                                    subtitle = DesktopStrings[
+                                        "d_maintainer_credit_desc",
+                                        "Community desktop port by efzynx, based on BitChord by Kushagra Singh. Support development on Ko-fi.",
+                                    ],
+                                    onClick = { DesktopExternalLinks.open("https://ko-fi.com/efzynx") },
+                                    trailing = {
+                                        DesktopGlassPillButton(
+                                            text = DesktopStrings["d_support_on_kofi", "Support on Ko-fi"],
+                                            accent = true,
+                                            onClick = { DesktopExternalLinks.open("https://ko-fi.com/efzynx") },
+                                        )
+                                    },
+                                )
+                            }
                         }
                     }
 
@@ -606,21 +638,40 @@ internal fun DesktopSettingsRouter(
     }
 
     editingSource?.let { config ->
-        DesktopSourceEditorDialog(
-            config = config,
-            configuredSources = state.sourceConfigs,
-            isNew = state.sourceConfigs.none { it.id == config.id },
-            status = state.sourceStatus[config.id],
-            onDismiss = { editingSource = null },
-            onSave = {
-                state.onSaveSource(it)
-                editingSource = null
-            },
-            onRemove = {
-                state.onRemoveSource(config)
-                editingSource = null
-            },
-            onTest = state.onTestSource,
-        )
+        if (config.kind == DesktopSourceKind.OPENSUBSONIC) {
+            DesktopOpenSubsonicEditorDialog(
+                config = config,
+                configuredSources = state.sourceConfigs,
+                isNew = state.sourceConfigs.none { it.id == config.id },
+                status = state.sourceStatus[config.id],
+                onDismiss = { editingSource = null },
+                onSave = {
+                    state.onSaveSource(it)
+                    editingSource = null
+                },
+                onRemove = {
+                    state.onRemoveSource(config)
+                    editingSource = null
+                },
+                onTest = state.onTestSource,
+            )
+        } else {
+            DesktopSourceEditorDialog(
+                config = config,
+                configuredSources = state.sourceConfigs,
+                isNew = state.sourceConfigs.none { it.id == config.id },
+                status = state.sourceStatus[config.id],
+                onDismiss = { editingSource = null },
+                onSave = {
+                    state.onSaveSource(it)
+                    editingSource = null
+                },
+                onRemove = {
+                    state.onRemoveSource(config)
+                    editingSource = null
+                },
+                onTest = state.onTestSource,
+            )
+        }
     }
 }

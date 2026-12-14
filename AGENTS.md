@@ -13,7 +13,7 @@ This document defines the architecture principles, workflow conventions, and str
 * **Target Platforms:** Linux (AppImage, DEB, RPM, local install), Windows (Portable ZIP, Installer EXE/MSI), and macOS.
 * **Scope Focus:** **Desktop only** (`desktopApp` module, `sharedUi`, and `shared`). Mobile (Android) and TV targets/workflows are intentionally omitted to maximize desktop performance, dedicated packaging, and focused maintenance.
 * **License:** GNU General Public License v3.0 (GPLv3). All contributions, modifications, and dependencies must strictly comply with GPLv3. Attribution to upstream creator Kushagra Singh must always be preserved.
-* **Support / Donations:** Pointed exclusively to the maintainer's personal link (`https://ko-fi.com/efzyn`) alongside credit to the base repository.
+* **Support / Donations:** Pointed exclusively to the maintainer's personal link (`https://ko-fi.com/efzynx`) alongside credit to the base repository.
 
 ---
 
@@ -31,7 +31,7 @@ When interacting with the repository maintainer (`efzyn`):
 ## 3. Git & Asset Management Rules
 
 ### 3.1. Zero Binary Bloat in Code Branches (The `assets` Branch Rule)
-* **NEVER commit binary media files** (screenshots, mockup PNGs, promotional banners, app icons, badges) directly into the `main` branch or feature branches (`feat/*`, `fix/*`).
+* **NEVER commit binary media files** (screenshots, mockup PNGs, promotional banners, app icons, badges) directly into `main`, version branches, `beta`, `rc`, or topic branches (`feat/*`, `fix/*`, `perf/*`).
 * All media assets must be stored exclusively on the dedicated orphan branch: **`assets`**.
 * Images referenced in `README.md` and documentation must use raw GitHub URLs pointing to the `assets` branch:
   ```markdown
@@ -40,16 +40,22 @@ When interacting with the repository maintainer (`efzyn`):
 * Media files must be compressed (e.g., WebP or optimized PNG) before uploading to the `assets` branch.
 
 ### 3.2. Branching & PR Workflows
-* **Target Remote:** Pull Requests must always target `efzynx/BitChord-Desktop` (`main`). Never submit or redirect pull requests to the upstream repository (`kushagrasinghx/BitChord`).
-* **Branch Strategy:**
-  * `main`: Protected production branch.
-  * `feat/**` or `fix/**`: Feature or update branches (e.g., `feat/desktop-v1.9.2`).
+* **Target Remote:** All Pull Requests and workflows target `efzynx/BitChord-Desktop`. Never submit or redirect pull requests to the upstream repository (`kushagrasinghx/BitChord`).
+* **Branch Strategy (`topic -> version -> beta -> rc -> main`):**
+  * `feat/**`, `fix/**`, `perf/**` (Topic branches): Every new feature, bugfix, or optimization must be started on its own dedicated branch created from the active version development branch (e.g., `1.10.3`). Once tested and confirmed by the maintainer, merge it into the active version branch.
+  * `<version>` (e.g., `1.10.3`): Active version development & alpha/integration branch. Collects approved topic branches for combined testing before beta promotion. Do not push or merge directly into `beta` until the maintainer confirms the version branch is ready.
+  * `beta`: Origin beta staging branch. Used for integrated beta testing and `desktop-preview.yml` (`Desktop Beta Preview Build`) artifacts **without publishing to GitHub Releases**.
+  * `rc`: Release-candidate hardening stage promoted only after extended validation on `beta`. Used for **GitHub Pre-releases** (`v*-rc.*` via `desktop-release.yml`) before final release.
+  * `main`: Protected production branch. Merging or pushing tagged commits here triggers `desktop-release.yml` and publishes **stable public releases** to GitHub Releases.
   * `assets`: Dedicated orphan branch for media assets.
-* **Commit Messages:** Follow Conventional Commits (`feat(desktop): ...`, `fix(desktop): ...`, `docs: ...`, `chore: ...`).
+* **CI Trigger Scope:** `.github/workflows/desktop-ci.yml` runs automatically on pushes to `main`, `rc`, `beta`, `feat/**`, and `fix/**`, as well as Pull Requests targeting `main`, `rc`, and `beta`. Version branches (`<version>`) and `perf/**` rely on local checks until promoted via PR or triggered manually via `workflow_dispatch` (extend the workflow later only if needed with maintainer approval).
+* **Commit Messages:** Follow Conventional Commits (`feat(desktop): ...`, `fix(desktop): ...`, `perf(desktop): ...`, `docs: ...`, `chore: ...`, `ci: ...`).
 
 ### 3.3. Phased Execution & Verification
-* Do not skip phases or prematurely bump versions without user testing and approval.
-* Confirm features locally before tagging or opening releases.
+* Never skip phases, merge unverified topic branches into the version branch, or bump versions prematurely without user testing and approval.
+* Keep each new feature, bugfix, or optimization isolated on its own topic branch until verified and explicitly approved for integration into the active version branch (e.g., `1.10.3`).
+* Never publish beta preview builds from `beta` into GitHub Releases; only `rc` (pre-releases) and `main` (stable releases) may publish to GitHub Releases.
+* Confirm integrated builds locally on the version branch and thoroughly on `beta` preview builds before promoting to `rc` or `main`.
 
 ---
 

@@ -75,4 +75,24 @@ class DesktopStreamFormatTest {
         assertEquals("Unknown format", DesktopStreamFormat().summary)
         assertEquals("Opus · 160 kbps", DesktopStreamFormat("opus", kbps = 160).summary)
     }
+
+    @Test
+    fun `mergedWith fills omitted bitrate without overriding decoded codec or leaking lossless depth`() {
+        val measured = DesktopStreamFormat(codec = "opus", sampleRateHz = 48_000, channels = 2)
+        val declared = DesktopStreamFormat(codec = "flac", kbps = 160, bitDepth = 24, container = "WebM")
+        val merged = measured.mergedWith(declared)
+        assertEquals("opus", merged.codec)
+        assertEquals(160, merged.kbps)
+        assertEquals(48_000, merged.sampleRateHz)
+        assertEquals(null, merged.bitDepth)
+        assertEquals("WebM", merged.container)
+    }
+
+    @Test
+    fun `nerdSnapshot falls back to decoded PCM bitrate when lossless container lacks kbps`() {
+        val snap = DesktopStreamFormat(codec = "flac", sampleRateHz = 44_100, bitDepth = 16, channels = 2)
+            .nerdSnapshot("addon-1")
+        assertEquals(1411, snap.bitrateKbps)
+        assertEquals(1411, snap.pcmDataRateKbps)
+    }
 }

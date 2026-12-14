@@ -27,19 +27,35 @@ internal object DesktopWindowsAudio {
     fun isOwner(ownerGeneration: Long): Boolean =
         ownerGeneration > 0L && generation.get() == ownerGeneration
 
-    fun open(device: String, format: DesktopPcmFormat): Result<Int> =
-        openOwned(device, format).map { it.first }
+    fun applyThreadPriority(realtime: Boolean): Boolean =
+        available && runCatching { nativeApplyAudioThreadPriority(realtime) }.getOrDefault(false)
 
-    fun openOwned(device: String, format: DesktopPcmFormat): Result<Pair<Int, Long>> = runCatching {
+    fun open(
+        device: String,
+        format: DesktopPcmFormat,
+        bufferMs: Int = DesktopAudioStability.bufferMs.value,
+        eventDriven: Boolean = DesktopAudioStability.wasapiMode.value.isEventDriven,
+    ): Result<Int> =
+        openOwned(device, format, bufferMs, eventDriven).map { it.first }
+
+    fun openOwned(
+        device: String,
+        format: DesktopPcmFormat,
+        bufferMs: Int = DesktopAudioStability.bufferMs.value,
+        eventDriven: Boolean = DesktopAudioStability.wasapiMode.value.isEventDriven,
+    ): Result<Pair<Int, Long>> = runCatching {
         check(available) { "native Windows audio is unavailable" }
         synchronized(lifecycleLock) {
             val nextGen = generation.incrementAndGet()
+            val clampedMs = DesktopAudioStability.normalizeBufferMs(bufferMs)
             val bytes = nativeOpen(
                 device,
                 format.sampleRate,
                 format.channels,
                 format.bytesPerSample,
                 format.isFloat,
+                clampedMs,
+                eventDriven,
             )
             if (bytes <= 0) {
                 generation.incrementAndGet()
@@ -68,8 +84,10 @@ internal object DesktopWindowsAudio {
         channels: Int,
         validBits: Int,
         containerBits: Int,
+        bufferMs: Int = DesktopAudioStability.bufferMs.value,
+        eventDriven: Boolean = DesktopAudioStability.wasapiMode.value.isEventDriven,
     ): Result<Int> =
-        openExclusiveOwned(device, sampleRate, channels, validBits, containerBits).map { it.first }
+        openExclusiveOwned(device, sampleRate, channels, validBits, containerBits, bufferMs, eventDriven).map { it.first }
 
     fun openExclusiveOwned(
         device: String,
@@ -77,11 +95,22 @@ internal object DesktopWindowsAudio {
         channels: Int,
         validBits: Int,
         containerBits: Int,
+        bufferMs: Int = DesktopAudioStability.bufferMs.value,
+        eventDriven: Boolean = DesktopAudioStability.wasapiMode.value.isEventDriven,
     ): Result<Pair<Int, Long>> = runCatching {
         check(available) { "native Windows audio is unavailable" }
         synchronized(lifecycleLock) {
             val nextGen = generation.incrementAndGet()
-            val bytes = nativeOpenExclusive(device, sampleRate, channels, validBits, containerBits)
+            val clampedMs = DesktopAudioStability.normalizeBufferMs(bufferMs)
+            val bytes = nativeOpenExclusive(
+                device,
+                sampleRate,
+                channels,
+                validBits,
+                containerBits,
+                clampedMs,
+                eventDriven,
+            )
             if (bytes <= 0) {
                 generation.incrementAndGet()
                 error(nativeLastError().ifBlank { "WASAPI exclusive could not open the audio endpoint" })
@@ -176,12 +205,16 @@ internal object DesktopWindowsAudio {
     @JvmStatic
     fun onDevicesChanged() = DesktopAudioDevices.systemChanged()
 
+    @JvmStatic private external fun nativeApplyAudioThreadPriority(realtime: Boolean): Boolean
+
     @JvmStatic private external fun nativeOpen(
         device: String,
         sampleRate: Int,
         channels: Int,
         bytesPerSample: Int,
         floatingPoint: Boolean,
+        bufferMs: Int,
+        eventDriven: Boolean,
     ): Int
 
     @JvmStatic private external fun nativeProbeExclusiveRates(
@@ -198,6 +231,8 @@ internal object DesktopWindowsAudio {
         channels: Int,
         validBits: Int,
         containerBits: Int,
+        bufferMs: Int,
+        eventDriven: Boolean,
     ): Int
 
     @JvmStatic private external fun nativeDevices(): Array<String>

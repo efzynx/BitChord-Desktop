@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import com.music.bitchord.ui.components.LocalVerticalScrollChrome
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -273,10 +274,16 @@ fun SearchScreen(
             }
         }
 
-        LazyColumn(
+        val searchListPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding())
+        LocalVerticalScrollChrome.current.WrapList(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
+            contentPadding = searchListPadding,
+        ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = searchListPadding,
         ) {
             when {
                 searchingLibrary || searchingAddons -> librarySearchResults(
@@ -424,6 +431,7 @@ fun SearchScreen(
                     }
                 }
             }
+        }
         }
     }
 }

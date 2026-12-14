@@ -94,6 +94,24 @@ class DesktopPlaybackEngine(
             replayGainMode = mode
         }
     }
+    private val audioBufferJob = scope.launch {
+        var lastBufferMs = DesktopAudioStability.bufferMs.value
+        DesktopAudioStability.bufferMs.collect { ms ->
+            if (ms != lastBufferMs) {
+                lastBufferMs = ms
+                commands += Command.Reconfigure
+            }
+        }
+    }
+    private val wasapiModeJob = scope.launch {
+        var lastMode = DesktopAudioStability.wasapiMode.value
+        DesktopAudioStability.wasapiMode.collect { mode ->
+            if (mode != lastMode) {
+                lastMode = mode
+                if (DesktopPlatform.isWindows) commands += Command.Reconfigure
+            }
+        }
+    }
 
     init {
         // Windows' endpoint watcher bumps the same signal from the OS's own push; Linux asks the
@@ -106,8 +124,10 @@ class DesktopPlaybackEngine(
             DesktopAudioDevices.changes.collect {
                 if (DesktopPlatform.isWindows) return@collect // its native side moves the stream itself
                 observedOutputDevice.let { chosen ->
-                    val hwExists = DesktopLinuxAudio.parseAlsaCard(chosen) != null &&
-                        DesktopLinuxAudio.devices().any { it.id == chosen }
+                    val chosenCoords = DesktopLinuxAudio.parseAlsaCardAndDevice(chosen)
+                    val hwExists = chosenCoords != null && DesktopLinuxAudio.devices().any {
+                        it.id == chosen || DesktopLinuxAudio.parseAlsaCardAndDevice(it.id) == chosenCoords
+                    }
                     if (chosen != DesktopAudioDevices.SYSTEM_DEFAULT &&
                         DesktopAudioDevices.mixerFor(chosen) == null &&
                         !hwExists
@@ -133,7 +153,7 @@ class DesktopPlaybackEngine(
     @Volatile internal var sinkPaused = false
     // Volatile, every one of them: these are set from the UI thread when a setting changes and read
     // from the audio thread on the next block.
-    @Volatile internal var audioQuality = "HIGH"
+    @Volatile internal var audioQuality = "AUTO"
     @Volatile internal var crossfadeSeconds = 0
     @Volatile internal var automixEnabled = false
     /**
@@ -486,6 +506,7 @@ class DesktopPlaybackEngine(
         if (song == null || transitionSecondsFor(song) == 0) return
         nextSong = song
         val local = DesktopDownloadManager.savedFile(song)?.toAbsolutePath()?.toString()?.let { DesktopStream(it) }
+            ?: DesktopStreamPreCache.cachedStreamFor(song, DesktopMusicSources.ceiling(audioQuality))
         nextLocalStream = local
         if (local == null && DesktopMusicSources.mayServeFromAddon(song)) {
             DesktopTrackLog.log("'${song.title}' may come from an addon, so it is not read ahead")
@@ -511,6 +532,7 @@ class DesktopPlaybackEngine(
     fun shutdown(timeoutMs: Long = 2_000) {
         release()
         runCatching { thread.join(timeoutMs) }
+        DesktopStreamPreCache.shutdown()
     }
 
     /** Android's "Smart audio alignment": align playback time when swapping renditions. */
@@ -557,18 +579,7 @@ class DesktopPlaybackEngine(
         val track = current
         val measured = track?.decoder?.measuredFormat
         val declared = track?.stream?.format
-        val sourceFormat = if (measured != null || declared != null) {
-            DesktopStreamFormat(
-                codec = measured?.codec ?: declared?.codec,
-                kbps = measured?.kbps ?: declared?.kbps,
-                sampleRateHz = measured?.sampleRateHz ?: declared?.sampleRateHz,
-                bitDepth = measured?.bitDepth ?: declared?.bitDepth,
-                channels = measured?.channels ?: declared?.channels,
-                container = measured?.container ?: declared?.container,
-            )
-        } else {
-            null
-        }
+        val sourceFormat = measured?.mergedWith(declared) ?: declared
         val decoded = track?.decoder?.outputFormat
         val out = sink.format
         return DesktopAudioPipeline(

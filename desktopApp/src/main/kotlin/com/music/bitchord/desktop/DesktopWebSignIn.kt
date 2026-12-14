@@ -4,6 +4,7 @@ import java.net.CookieHandler
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
+import javafx.animation.PauseTransition
 import javafx.application.Platform
 import javafx.concurrent.Worker
 import javafx.geometry.Insets
@@ -16,8 +17,10 @@ import javafx.scene.layout.BorderPane
 import javafx.scene.layout.HBox
 import javafx.scene.layout.Priority
 import javafx.scene.layout.Region
+import javafx.scene.web.WebEngine
 import javafx.scene.web.WebView
 import javafx.stage.Stage
+import javafx.util.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 
@@ -45,6 +48,11 @@ internal object DesktopWebSignIn {
             "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F",
             "https://open.spotify.com/",
         ),
+        DISCORD(
+            "Sign in to Discord",
+            "https://discord.com/login",
+            "https://discord.com/",
+        ),
     }
 
     /** Whether a sign-in window can be shown at all: it needs the JavaFX toolkit. */
@@ -55,6 +63,9 @@ internal object DesktopWebSignIn {
 
     /** The `sp_dc` cookie's value, taken as soon as Spotify sets it. */
     suspend fun captureSpotify(): String = capture(Service.SPOTIFY)
+
+    /** The Discord account token captured from `localStorage.token` after signing in. */
+    suspend fun captureDiscord(): String = capture(Service.DISCORD)
 
     private suspend fun capture(service: Service): String {
         check(available) { "This desktop cannot show a sign-in window (JavaFX did not start)." }
@@ -70,6 +81,20 @@ internal object DesktopWebSignIn {
     }
 
     private const val SPOTIFY_COOKIE = "sp_dc"
+    private const val MAX_DISCORD_TOKEN_ATTEMPTS = 20
+    private const val DISCORD_TOKEN_SNIPPET = """
+        (function () {
+          try {
+            var frame = document.createElement('iframe');
+            document.body.appendChild(frame);
+            var token = frame.contentWindow.localStorage.token;
+            document.body.removeChild(frame);
+            return typeof token === 'string' ? token : '';
+          } catch (e) {
+            return '';
+          }
+        })()
+    """
 
     /** The cookies [service] would send, as a `Cookie` header value. */
     private fun cookies(service: Service): String = runCatching {
@@ -99,6 +124,8 @@ internal object DesktopWebSignIn {
         }
         private var view: WebView? = null
         private var storage: Path? = null
+        private var discordPoll: PauseTransition? = null
+        private var discordAttempts = 0
         private var done = false
 
         init {
@@ -190,7 +217,21 @@ internal object DesktopWebSignIn {
             val next = WebView().also { view = it }
             val engine = next.engine
             engine.userDataDirectory = folder.toFile()
-            engine.locationProperty().addListener { _, _, url -> where.text = hostOf(url) }
+            if (service == Service.DISCORD) {
+                // Discord flags JavaFX WebView tokens cleanly if left stripped to standard WebKit/Safari.
+                engine.userAgent = engine.userAgent
+                    ?.replace(Regex("""JavaFX/\S+\s*"""), "")
+                    ?.replace("  ", " ")
+                    ?.trim()
+                    .orEmpty()
+            }
+            discordAttempts = 0
+            engine.locationProperty().addListener { _, _, url ->
+                where.text = hostOf(url)
+                if (service == Service.DISCORD && view === next) {
+                    onPage(url.orEmpty())
+                }
+            }
             engine.loadWorker.stateProperty().addListener { _, _, state ->
                 if (state == Worker.State.SUCCEEDED && view === next) onPage(engine.location.orEmpty())
             }
@@ -208,6 +249,42 @@ internal object DesktopWebSignIn {
                 Service.SPOTIFY -> if (url.startsWith("https://open.spotify.com")) {
                     spotifySession()?.let { complete(Result.success(it)) }
                 }
+                Service.DISCORD -> if (isDiscordSignedIn(url)) {
+                    harvestDiscordToken()
+                }
+            }
+        }
+
+        private fun isDiscordSignedIn(url: String): Boolean =
+            url.startsWith("https://discord.com/") &&
+                !url.contains("/login") &&
+                !url.contains("/register") &&
+                !url.contains("/handoff") &&
+                !url.contains("/oauth2")
+
+        private fun harvestDiscordToken() {
+            if (done) return
+            val activeView = view ?: return
+            val engine: WebEngine = activeView.engine
+            val raw = runCatching { engine.executeScript(DISCORD_TOKEN_SNIPPET)?.toString() }.getOrNull()
+            val token = raw
+                ?.trim()
+                ?.removeSurrounding("\"")
+                ?.takeIf { it.isNotBlank() && it != "null" && it != "undefined" }
+            if (token != null) {
+                complete(Result.success(token))
+                return
+            }
+            if (discordAttempts >= MAX_DISCORD_TOKEN_ATTEMPTS) return
+            discordAttempts++
+            discordPoll?.stop()
+            discordPoll = PauseTransition(Duration.millis(450.0)).apply {
+                setOnFinished {
+                    if (!done && view === activeView && isDiscordSignedIn(engine.location.orEmpty())) {
+                        harvestDiscordToken()
+                    }
+                }
+                play()
             }
         }
 
@@ -244,6 +321,8 @@ internal object DesktopWebSignIn {
 
         /** Stops the current page and deletes its storage. */
         private fun discard() {
+            discordPoll?.stop()
+            discordPoll = null
             view?.engine?.load("about:blank")
             view = null
             storage?.toFile()?.let { folder ->

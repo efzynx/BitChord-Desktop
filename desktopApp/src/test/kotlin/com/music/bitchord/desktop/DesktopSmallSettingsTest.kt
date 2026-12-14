@@ -56,4 +56,19 @@ class DesktopSmallSettingsTest {
         }
     }
 
+    @Test
+    fun `download auto-switch defaults to on and saves preference`() {
+        val node = java.util.prefs.Preferences.userRoot().node("com.music.bitchord.desktop.test.${java.util.UUID.randomUUID()}")
+        try {
+            val persistence = DesktopPersistence(node)
+            assertTrue(persistence.downloadAutoSwitch())
+            persistence.saveDownloadAutoSwitch(false)
+            assertFalse(persistence.downloadAutoSwitch())
+            persistence.saveDownloadAutoSwitch(true)
+            assertTrue(persistence.downloadAutoSwitch())
+        } finally {
+            runCatching { node.removeNode() }
+        }
+    }
+
 }

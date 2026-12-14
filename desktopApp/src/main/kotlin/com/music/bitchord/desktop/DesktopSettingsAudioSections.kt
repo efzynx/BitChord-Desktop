@@ -3,27 +3,37 @@ package com.music.bitchord.desktop
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.music.bitchord.ui.components.PillSegmentedControl
@@ -48,7 +58,7 @@ internal fun LazyListScope.desktopSettingsSourcesSection(
             footer = DesktopStrings["d_sources_footer", "Lossless add-ons are tried in order above JioSaavn and YouTube Music when quality allows."],
         ) {
             state.sourceConfigs.inSourceOrder().forEach { config ->
-                row(config.displayName, config.kind.detail, "source", "addon", "module") {
+                row(config.displayName, config.kind.detail, "source", "addon", "module", "opensubsonic", "subsonic", "navidrome") {
                     Box(Modifier.padding(horizontal = DesktopRowPaddingH)) {
                         DesktopSourceSettingsRow(
                             position = state.sourceConfigs.inSourceOrder().indexOf(config) + 1,
@@ -88,6 +98,81 @@ internal fun LazyListScope.desktopSettingsSourcesSection(
                     },
                 )
             }
+            val addSubsonicTitle = DesktopStrings["d_add_opensubsonic", "Add OpenSubsonic server"]
+            row(addSubsonicTitle, "opensubsonic", "subsonic", "navidrome", "gonic", "airsonic") {
+                DesktopSettingsRow(
+                    icon = Icons.Rounded.Dns,
+                    title = addSubsonicTitle,
+                    subtitle = DesktopStrings[
+                        "d_add_opensubsonic_subtitle",
+                        "Navidrome, Gonic, Airsonic — full search, artist/album browse, Home shelves, and lossless streaming",
+                    ],
+                    onClick = {
+                        onEditSource(
+                            DesktopSourceConfig(
+                                id = UUID.randomUUID().toString(),
+                                kind = DesktopSourceKind.OPENSUBSONIC,
+                            ),
+                        )
+                    },
+                )
+            }
+            val streamPrimaryTitle = DesktopStrings["d_stream_primary_youtube", "YouTube Music primary stream"]
+            row(streamPrimaryTitle, "stream", "youtube", "primary") {
+                val persistence = remember { DesktopPersistence() }
+                var primaryYouTube by remember { mutableStateOf(persistence.streamPrimaryYouTube()) }
+                DesktopSettingsRow(
+                    icon = Icons.Rounded.PlayCircle,
+                    title = streamPrimaryTitle,
+                    subtitle = DesktopStrings[
+                        "d_stream_primary_youtube_subtitle",
+                        "Stream directly from YouTube Music; choose installed platforms and formats when downloading",
+                    ],
+                    trailing = {
+                        Switch(
+                            checked = primaryYouTube,
+                            onCheckedChange = { checked ->
+                                primaryYouTube = checked
+                                persistence.setStreamPrimaryYouTube(checked)
+                            },
+                            colors = desktopSwitchColors(),
+                        )
+                    },
+                )
+            }
+        }
+    }
+    item(key = "cat_byo_extensions_entry") {
+        val persistence = remember { DesktopPersistence() }
+        val repoCount = remember(state.sourceConfigs) { persistence.extensionRepoUrls().size }
+        val installedCount = remember(state.sourceConfigs) { DesktopExtensionSource.installedExtensions().size }
+        val betaBadge = DesktopStrings["d_ext_beta_badge", "BETA"]
+        val extTitle = DesktopStrings["d_extensions_title", "Extensions"]
+        val extSubtitle = when {
+            repoCount > 0 || installedCount > 0 -> DesktopStrings.format(
+                "d_extensions_entry_summary",
+                repoCount,
+                installedCount,
+                fallback = "%1\$d repositories · %2\$d installed",
+            )
+            else -> DesktopStrings[
+                "d_extensions_entry_empty",
+                "Add extension repositories or local .sflx packages",
+            ]
+        }
+        DesktopSearchableGroup(
+            search = search,
+            header = extTitle,
+        ) {
+            row(extTitle, "extension", "mornye", "sflx", "repository", "registry", "qobuz", "tidal", "spotify", "apple music", "deezer") {
+                DesktopSettingsRow(
+                    icon = Icons.Rounded.Extension,
+                    title = extTitle,
+                    badge = betaBadge,
+                    subtitle = extSubtitle,
+                    onClick = { state.onNavigate(DesktopSettingsPage.EXTENSIONS) },
+                )
+            }
         }
     }
 }
@@ -100,14 +185,41 @@ internal fun LazyListScope.desktopSettingsDownloadsSection(
         DesktopSearchableGroup(
             search = search,
             header = DesktopStrings["download_channel_name", "Downloads"],
+            footer = DesktopStrings[
+                "d_downloads_section_footer",
+                "Downloads save to your BitChord music folder for offline playback. Auto-switch provider lets BitChord change sources or queue batch downloads without asking first.",
+            ],
         ) {
             val dlTitle = DesktopStrings["download_quality", "Download quality"]
             row(dlTitle, "offline", "lossless", "download") {
                 DesktopSettingsRow(
                     icon = Icons.Rounded.Download,
                     title = dlTitle,
+                    subtitle = DesktopStrings[
+                        "d_download_quality_desc",
+                        "Auto tries Lossless first and steps down automatically. Other choices stay strict to that quality tier.",
+                    ],
                     value = downloadQualityLabel(state.downloadQuality),
                     onClick = { state.onNavigate(DesktopSettingsPage.CHOICE_DOWNLOAD_QUALITY) },
+                )
+            }
+            val autoSwitchTitle = DesktopStrings["d_download_auto_switch_title", "Auto-switch download provider"]
+            row(autoSwitchTitle, "auto switch", "fallback", "provider", "source", "download") {
+                DesktopSettingsRow(
+                    icon = Icons.Rounded.SwapHoriz,
+                    title = autoSwitchTitle,
+                    subtitle = DesktopStrings[
+                        "d_download_auto_switch_desc",
+                        "Automatically switch to other installed extensions or sources when a provider fails, is unavailable, or lacks a track. Turn off to pick one provider before Download All.",
+                    ],
+                    trailing = {
+                        Switch(
+                            checked = state.downloadAutoSwitch,
+                            onCheckedChange = state.onDownloadAutoSwitchChange,
+                            colors = desktopSwitchColors(),
+                        )
+                    },
+                    onClick = { state.onDownloadAutoSwitchChange(!state.downloadAutoSwitch) },
                 )
             }
             val autoDlTitle = DesktopStrings["d_auto_download_liked_title", "Auto-download liked songs"]
@@ -141,6 +253,11 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
     bitPerfectVolumeMode: DesktopBitPerfectVolumeMode,
 ) {
     item(key = "cat_playback_output") {
+        var dacOptionsOpen by remember { mutableStateOf(false) }
+        var stabilityOpen by remember { mutableStateOf(false) }
+        val bufferMs by DesktopAudioStability.bufferMs.collectAsState()
+        val realtimePriority by DesktopAudioStability.realtimePriority.collectAsState()
+        val wasapiMode by DesktopAudioStability.wasapiMode.collectAsState()
         val footer = if (bitPerfectReady) {
             DesktopStrings[
                 "bit_perfect_bypassed_footer",
@@ -167,32 +284,46 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
             }
             if (bitPerfectMode.isEnabled && bitPerfectSupported) {
                 val convTitle = DesktopStrings["convert_for_limited_dac", "Convert for lower-spec DACs"]
-                row(convTitle, "convert", "resample", "dac", "bitperfect") {
-                    DesktopSettingsSubRow(
-                        title = convTitle,
-                        subtitle = DesktopStrings[
-                            "convert_for_limited_dac_subtitle",
-                            "Converts tracks above your DAC's limit to its highest format. Tracks may take longer to start and won't be bit-perfect to the original.",
-                        ],
-                        checked = convertForLimitedDac,
-                        onCheckedChange = DesktopBitPerfect::setConvertForLimitedDac,
-                    )
-                }
                 val fixedVolTitle = DesktopStrings["bit_perfect_fixed_volume", "Fixed 100% volume (0 dB)"]
-                row(fixedVolTitle, "volume", "fixed", "100%", "0 db", "dac", "hardware", "bitperfect", divided = false) {
-                    DesktopSettingsSubRow(
-                        title = fixedVolTitle,
-                        subtitle = DesktopStrings[
-                            "bit_perfect_fixed_volume_subtitle",
-                            "Keeps app and DAC mixer volume locked at 100% (0 dB) for external DACs with a physical knob. Turn off to use the in-app slider for laptop or buttonless DACs.",
-                        ],
-                        checked = bitPerfectVolumeMode == DesktopBitPerfectVolumeMode.FIXED_FULL,
-                        onCheckedChange = { fixed ->
-                            DesktopBitPerfect.setVolumeMode(
-                                if (fixed) DesktopBitPerfectVolumeMode.FIXED_FULL else DesktopBitPerfectVolumeMode.HARDWARE_DAC,
-                            )
-                        },
-                    )
+                row(
+                    DesktopStrings["d_dac_options_title", "DAC & conversion options"],
+                    convTitle, fixedVolTitle,
+                    "convert", "resample", "dac", "volume", "fixed", "100%", "0 db", "hardware", "bitperfect",
+                    divided = false,
+                ) {
+                    DesktopExpandableSubBranch(
+                        title = DesktopStrings["d_dac_options_title", "DAC & conversion options"],
+                        expanded = dacOptionsOpen || search.isSearching,
+                        onToggleExpand = { dacOptionsOpen = !dacOptionsOpen },
+                    ) {
+                        DesktopSettingsSubRow(
+                            title = convTitle,
+                            subtitle = DesktopStrings[
+                                "convert_for_limited_dac_subtitle",
+                                "Converts tracks above your DAC's limit to its highest format. Tracks may take longer to start and won't be bit-perfect to the original.",
+                            ],
+                            checked = convertForLimitedDac,
+                            onCheckedChange = DesktopBitPerfect::setConvertForLimitedDac,
+                            insetStart = 0.dp,
+                            endPadding = 0.dp,
+                        )
+                        HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                        DesktopSettingsSubRow(
+                            title = fixedVolTitle,
+                            subtitle = DesktopStrings[
+                                "bit_perfect_fixed_volume_subtitle",
+                                "Keeps app and DAC mixer volume locked at 100% (0 dB) for external DACs with a physical knob. Turn off to use the in-app slider for laptop or buttonless DACs.",
+                            ],
+                            checked = bitPerfectVolumeMode == DesktopBitPerfectVolumeMode.FIXED_FULL,
+                            onCheckedChange = { fixed ->
+                                DesktopBitPerfect.setVolumeMode(
+                                    if (fixed) DesktopBitPerfectVolumeMode.FIXED_FULL else DesktopBitPerfectVolumeMode.HARDWARE_DAC,
+                                )
+                            },
+                            insetStart = 0.dp,
+                            endPadding = 0.dp,
+                        )
+                    }
                 }
             }
             val deviceTitle = DesktopStrings["pipeline_output_device", "Output device"]
@@ -213,6 +344,125 @@ internal fun LazyListScope.desktopSettingsPlaybackSection(
                         value = if (state.outputPrecision.uppercase() == "FLOAT_32") "32-bit float" else "16-bit PCM",
                         onClick = { state.onNavigate(DesktopSettingsPage.CHOICE_OUTPUT_PRECISION) },
                     )
+                }
+            }
+            val stabilityTitle = DesktopStrings["d_audio_stability_branch", "Audio buffer & stability"]
+            val realtimeTitle = DesktopStrings["d_audio_realtime_priority", "High-priority audio thread"]
+            val bufferTitle = DesktopStrings["d_audio_buffer_size", "Audio buffer size"]
+            val wasapiTitle = DesktopStrings["d_wasapi_mode", "WASAPI transfer mode"]
+            val stabilitySummary = buildString {
+                append("$bufferMs ms")
+                if (DesktopPlatform.isWindows) {
+                    append(" · ")
+                    append(
+                        if (wasapiMode.isEventDriven) {
+                            DesktopStrings["d_wasapi_mode_event", "Event-Driven"]
+                        } else {
+                            DesktopStrings["d_wasapi_mode_push", "Push (Stable)"]
+                        },
+                    )
+                }
+            }
+            row(
+                stabilityTitle,
+                realtimeTitle,
+                bufferTitle,
+                wasapiTitle,
+                "buffer", "latency", "crackling", "stutter", "mmcss", "pro audio", "wasapi", "push", "event", "priority", "alsa", "xrun",
+                divided = false,
+            ) {
+                DesktopExpandableSubBranch(
+                    title = stabilityTitle,
+                    subtitle = DesktopStrings[
+                        "d_audio_stability_branch_subtitle",
+                        "Thread priority, buffer size, and driver transfer mode",
+                    ],
+                    value = stabilitySummary,
+                    expanded = stabilityOpen || search.isSearching,
+                    onToggleExpand = { stabilityOpen = !stabilityOpen },
+                ) {
+                    DesktopSettingsSubRow(
+                        title = realtimeTitle,
+                        subtitle = if (DesktopPlatform.isWindows) {
+                            DesktopStrings[
+                                "d_audio_realtime_priority_windows",
+                                "Uses Windows MMCSS Pro Audio and high-resolution timing to prevent crackles",
+                            ]
+                        } else {
+                            DesktopStrings[
+                                "d_audio_realtime_priority_linux",
+                                "Elevates the audio render thread priority to reduce xruns and stuttering",
+                            ]
+                        },
+                        checked = realtimePriority,
+                        onCheckedChange = DesktopAudioStability::setRealtimePriority,
+                        insetStart = 0.dp,
+                        endPadding = 0.dp,
+                    )
+                    HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                    var pendingBufferMs by remember(bufferMs) { mutableIntStateOf(bufferMs) }
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(bufferTitle, style = MaterialTheme.typography.bodyLarge, color = DesktopInk)
+                                Text(
+                                    text = DesktopStrings[
+                                        "d_audio_buffer_size_subtitle",
+                                        "Larger buffers (100–200 ms) resist CPU spikes and GC pauses; smaller buffers reduce seek delay",
+                                    ],
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopSecondary,
+                                )
+                            }
+                            Text(
+                                text = "$pendingBufferMs ms",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = DesktopAccent,
+                            )
+                        }
+                        DesktopBareSlider(
+                            value = pendingBufferMs.toFloat(),
+                            onValueChange = { raw ->
+                                pendingBufferMs = DesktopAudioStability.normalizeBufferMs(raw.roundToInt())
+                            },
+                            onValueChangeFinished = {
+                                DesktopAudioStability.setBufferMs(pendingBufferMs)
+                            },
+                            valueRange = DesktopAudioStability.MIN_BUFFER_MS.toFloat()..DesktopAudioStability.MAX_BUFFER_MS.toFloat(),
+                            steps = ((DesktopAudioStability.MAX_BUFFER_MS - DesktopAudioStability.MIN_BUFFER_MS) /
+                                DesktopAudioStability.STEP_BUFFER_MS) - 1,
+                        )
+                    }
+                    if (DesktopPlatform.isWindows) {
+                        HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column {
+                                Text(wasapiTitle, style = MaterialTheme.typography.bodyLarge, color = DesktopInk)
+                                Text(
+                                    text = DesktopStrings[
+                                        "d_wasapi_mode_subtitle",
+                                        "Push is more resilient to JVM pauses; Event-Driven follows hardware DAC interrupts directly",
+                                    ],
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = DesktopSecondary,
+                                )
+                            }
+                            val modes = listOf(DesktopWasapiMode.PUSH, DesktopWasapiMode.EVENT)
+                            val modeLabels = listOf(
+                                DesktopStrings["d_wasapi_mode_push", "Push (Stable)"],
+                                DesktopStrings["d_wasapi_mode_event", "Event-Driven"],
+                            )
+                            PillSegmentedControl(
+                                options = modeLabels,
+                                selectedIndex = modes.indexOf(wasapiMode).coerceAtLeast(0),
+                                onSelect = { idx -> DesktopAudioStability.setWasapiMode(modes[idx]) },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -535,7 +785,10 @@ internal fun LazyListScope.desktopSettingsChoiceSubPage(
                 selected = state.audioQuality,
                 label = { it.label },
                 detail = { it.detail },
-                footer = DesktopStrings["d_audio_quality_footer", "Controls which source tiers may answer when starting or upgrading a track."],
+                footer = DesktopStrings[
+                    "d_audio_quality_footer",
+                    "Auto selects the highest available quality and steps down automatically if unavailable or unstable. Fixed tiers strictly require that quality without falling back.",
+                ],
                 onSelect = {
                     state.onAudioQualityChange(it)
                     state.onBack()
@@ -543,13 +796,16 @@ internal fun LazyListScope.desktopSettingsChoiceSubPage(
             )
         }
         DesktopSettingsPage.CHOICE_DOWNLOAD_QUALITY -> item(key = "choice_dq") {
-            val options = listOf("LOSSLESS", "HIGH", "STANDARD")
+            val options = listOf("AUTO", "LOSSLESS", "HIGH", "STANDARD")
             DesktopChoiceGroup(
                 options = options,
                 selected = state.downloadQuality,
                 label = { downloadQualityLabel(it) },
                 detail = { downloadQualityDetail(it) },
-                footer = DesktopStrings["download_quality_dialog_subtitle", "Higher quality takes more storage space per downloaded track."],
+                footer = DesktopStrings[
+                    "d_download_quality_choice_footer",
+                    "Auto downloads Lossless by default and falls back only when Lossless is unavailable anywhere. Fixed tiers prompt before downgrading quality.",
+                ],
                 onSelect = {
                     state.onDownloadQualityChange(it)
                     state.onBack()
