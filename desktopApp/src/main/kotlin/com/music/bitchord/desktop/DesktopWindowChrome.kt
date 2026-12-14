@@ -41,13 +41,28 @@ import java.awt.MouseInfo
 
 // The window's own frame, drawn by the application rather than by the system.
 
+/** Whether the custom borderless caption controls should render on the current window state. */
+@Composable
+internal fun rememberInlineCaptionEnabled(): Boolean {
+    val enabled by DesktopTitleBarSetting.enabled.collectAsState()
+    val fullScreen by DesktopWindowMode.fullScreen.collectAsState()
+    return resolveInlineCaptionEnabled(DesktopPlatform.drawsOwnWindowFrame, enabled, fullScreen)
+}
+
+internal fun resolveInlineCaptionEnabled(
+    drawsOwnWindowFrame: Boolean,
+    titleBarEnabled: Boolean,
+    fullScreen: Boolean,
+): Boolean = drawsOwnWindowFrame && !titleBarEnabled && !fullScreen
+
 /** The strip where the system's title bar would have been. */
 @Composable
 internal fun DesktopTitleBar() {
     // Collected rather than read: [DesktopTitleBarSetting.active] is a plain call, so a composable
     // that only asks it never learns the answer changed.
     val enabled by DesktopTitleBarSetting.enabled.collectAsState()
-    if (!DesktopPlatform.drawsOwnWindowFrame || !enabled) return
+    val fullScreen by DesktopWindowMode.fullScreen.collectAsState()
+    if (!DesktopPlatform.drawsOwnWindowFrame || !enabled || fullScreen) return
     DesktopTitleBarDragArea(
         Modifier
             .fillMaxWidth()
@@ -113,7 +128,8 @@ internal fun DesktopTitleBarDragArea(
 /** The caption buttons. In the title bar when there is one, otherwise on the toolbar. */
 @Composable
 internal fun DesktopWindowButtons(modifier: Modifier = Modifier) {
-    if (!DesktopPlatform.drawsOwnWindowFrame) return
+    val fullScreen by DesktopWindowMode.fullScreen.collectAsState()
+    if (!DesktopPlatform.drawsOwnWindowFrame || fullScreen) return
     val actions = LocalDesktopWindowActions.current ?: return
     val maximized by DesktopWindowMode.maximized.collectAsState()
     val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
