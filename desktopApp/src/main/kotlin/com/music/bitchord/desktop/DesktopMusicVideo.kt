@@ -1347,6 +1347,7 @@ internal object DesktopVersionSwitcher {
     private var switchJob: Job? = null
 
     fun showsVideoPicture(videoId: String): Boolean {
+        if (DesktopAppearanceSettings.mainPlayerStyle.value == DesktopMainPlayerStyle.TURNTABLE) return false
         if (videoId in _audioOnlyVideos.value) return false
         return DesktopAppearanceSettings.autoMusicVideo.value || videoId in _explicitlySwitchedVideos.value
     }
@@ -1358,12 +1359,23 @@ internal object DesktopVersionSwitcher {
     fun canOfferSwitch(song: Song): Boolean =
         song.localUri == null && DesktopSearchClient.isVideoId(song.videoId)
 
+    internal fun canToggleVideoInPlayerStyle(
+        style: DesktopMainPlayerStyle,
+        isCurrentlyShowingVideo: Boolean = false,
+    ): Boolean = style != DesktopMainPlayerStyle.TURNTABLE || isCurrentlyShowingVideo
+
     fun toggleCurrentTrack(
         song: Song,
         engine: DesktopPlaybackEngine,
         onReplaced: (oldVideoId: String, newSong: Song) -> Unit,
     ) {
         if (!canOfferSwitch(song)) return
+        if (!canToggleVideoInPlayerStyle(DesktopAppearanceSettings.mainPlayerStyle.value)) {
+            DesktopPlayerHost.showMessage(
+                DesktopStrings["d_turntable_no_video", "Turntable mode cannot switch to video"],
+            )
+            return
+        }
         if (DesktopListenTogether.state.value.inParty) {
             DesktopPlayerHost.showMessage(
                 DesktopStrings["d_version_switch_in_party", "Everyone in Listen Together hears the same version"],
