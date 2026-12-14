@@ -5953,8 +5953,7 @@ fun BitChordDesktopApp() {
                     }
                 },
             ) { contentPadding ->
-                val titleBarEnabledForPadding by DesktopTitleBarSetting.enabled.collectAsState()
-                val inlineCaptionForPadding = DesktopPlatform.drawsOwnWindowFrame && !titleBarEnabledForPadding
+                val inlineCaptionForPadding = rememberInlineCaptionEnabled()
                 val sharedPageTopPadding = resolveSharedPageTopPadding(inlineCaptionForPadding)
                 // Preserve clean top breathing room aligned with the floating sidebar and room for the
                 // floating player/navigation bar at the bottom.

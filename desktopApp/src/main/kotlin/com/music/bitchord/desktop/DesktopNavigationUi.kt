@@ -444,8 +444,7 @@ internal fun DesktopTopBar(
     val prevNudge = remember { Animatable(0f) }
     val nextNudge = remember { Animatable(0f) }
 
-    val titleBarEnabled by DesktopTitleBarSetting.enabled.collectAsState()
-    val inlineCaption = DesktopPlatform.drawsOwnWindowFrame && !titleBarEnabled
+    val inlineCaption = rememberInlineCaptionEnabled()
     // The same claim the player's scrubber runs through an Automix blend, but breathing slowly and
     // gently rather than strobing on the beat — the desktop's calm reading of a mix.
     val mixBlend = DesktopPlayerSettings.smartMixBlend.collectAsState()
@@ -874,8 +873,7 @@ internal fun DesktopSidebar(
         }
     }
 
-    val titleBarEnabled by DesktopTitleBarSetting.enabled.collectAsState()
-    val inlineCaption = DesktopPlatform.drawsOwnWindowFrame && !titleBarEnabled
+    val inlineCaption = rememberInlineCaptionEnabled()
     // Rows the listener has tucked away; keyed the same way the sidebar lists them.
     val hiddenSidebar by DesktopSidebarVisibility.hidden.collectAsState()
     val liquidGlass by DesktopAppearanceSettings.liquidGlass.collectAsState()
@@ -899,6 +897,10 @@ internal fun DesktopSidebar(
         label = "desktopSidebarWidth",
     )
 
+    val effectiveMaterial = rememberEffectiveWindowBackdrop()
+    val appBackground by DesktopWindowBackdrop.appBackground.collectAsState()
+    val glassOverOpaqueOrMesh = effectiveMaterial == DesktopBackdrop.OFF || appBackground
+
     Box(
         Modifier
             .width(animatedSidebarWidth)
@@ -906,8 +908,13 @@ internal fun DesktopSidebar(
             .then(
                 if (floatingSidebarGlass) {
                     Modifier
-                        .padding(start = 10.dp, top = if (inlineCaption) 8.dp else 10.dp, bottom = 10.dp)
-                        .shadow(14.dp, sidebarShape)
+                        .padding(
+                            start = 10.dp,
+                            top = if (inlineCaption) 8.dp else 10.dp,
+                            end = 4.dp,
+                            bottom = 10.dp,
+                        )
+                        .then(if (glassOverOpaqueOrMesh) Modifier.shadow(12.dp, sidebarShape) else Modifier)
                         .clip(sidebarShape)
                         .desktopSidebarGlass(sidebarShape)
                 } else {

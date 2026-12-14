@@ -456,7 +456,8 @@ internal fun Modifier.desktopBarGlass(
 /** The frosted or Liquid Glass pane for the sidebar over window backdrop or OS material. */
 @Composable
 internal fun Modifier.desktopSidebarGlass(shape: Shape): Modifier {
-    val material by DesktopWindowBackdrop.active.collectAsState()
+    val material = rememberEffectiveWindowBackdrop()
+    val appBackground by DesktopWindowBackdrop.appBackground.collectAsState()
     val liquidGlass by DesktopAppearanceSettings.liquidGlass.collectAsState()
     val reduceDynamicBlur by DesktopAppearanceSettings.reduceDynamicBlur.collectAsState()
     val chromeBackdrop = LocalDesktopChromeBackdrop.current
@@ -465,7 +466,7 @@ internal fun Modifier.desktopSidebarGlass(shape: Shape): Modifier {
     val isDark = DesktopIsDark
     val windowGlassTintColor = if (isDark) Color.Black.copy(alpha = WINDOW_GLASS_TINT) else Color.White.copy(alpha = 0.42f)
     return when {
-        useGlass && !glass && chromeBackdrop != null -> desktopLiquidGlass(
+        useGlass && (!glass || appBackground) && chromeBackdrop != null -> desktopLiquidGlass(
             shape = shape,
             backdrop = chromeBackdrop,
             tintAlpha = 0.42f,
@@ -527,7 +528,7 @@ internal fun Modifier.desktopWindowGlass(
     edge: DesktopChromeEdge = DesktopChromeEdge.NONE,
     fade: Float = 0.2f,
 ): Modifier {
-    val backdrop by DesktopWindowBackdrop.active.collectAsState()
+    val backdrop = rememberEffectiveWindowBackdrop()
     val isDark = DesktopIsDark
     val tintColor = if (isDark) Color.Black.copy(alpha = WINDOW_GLASS_TINT) else Color.White.copy(alpha = 0.42f)
     return if (backdrop == DesktopBackdrop.OFF) {
@@ -558,7 +559,7 @@ private const val WINDOW_GLASS_TINT = 0.28f
  */
 @Composable
 internal fun desktopChromeDivider(): Color {
-    val backdrop by DesktopWindowBackdrop.active.collectAsState()
+    val backdrop = rememberEffectiveWindowBackdrop()
     val ink = DesktopInk
     return when {
         backdrop == DesktopBackdrop.ACRYLIC -> ink.copy(alpha = 0.14f)
