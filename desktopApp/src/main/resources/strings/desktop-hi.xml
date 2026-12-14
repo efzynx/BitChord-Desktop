@@ -879,4 +879,8 @@
     <string name="d_wasapi_mode_subtitle">Push JVM पॉज़ के प्रति अधिक सहनशील है; Event-Driven सीधे DAC हार्डवेयर इंटरप्ट का पालन करता है</string>
     <string name="d_wasapi_mode_push">Push (स्थिर)</string>
     <string name="d_wasapi_mode_event">Event-Driven</string>
+    <string name="d_turntable_no_video">Turntable मोड वीडियो पर स्विच नहीं कर सकता</string>
+    <string name="d_party_cross_platform_notice_title">क्रॉस-प्लेटफ़ॉर्म संगतता सूचना</string>
+    <string name="d_party_cross_platform_notice_body">BitChord Mobile के साथ बेहतर क्रॉस-प्लेटफ़ॉर्म Listen Together प्लेबैक के लिए OpenSubsonic या एक्सटेंशन प्रदाताओं के बजाय YouTube Music ट्रैक का उपयोग करें। मोबाइल हमेशा आपके OpenSubsonic सर्वर या डेस्कटॉप एक्सटेंशन तक नहीं पहुँच सकता और सीमाओं के साथ अपने ऐड-ऑन में अलग से ट्रैक खोजने का प्रयास करेगा।</string>
+    <string name="d_party_non_ytm_active">वर्तमान ट्रैक %s का उपयोग कर रहा है। BitChord Mobile शायद OpenSubsonic या एक्सटेंशन प्रदाताओं तक न पहुँच सके और सीमाओं के साथ अपने ऐड-ऑन में अलग से खोजेगा।</string>
 </resources>

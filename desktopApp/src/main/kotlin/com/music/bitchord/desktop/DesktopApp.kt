@@ -5293,7 +5293,6 @@ fun BitChordDesktopApp() {
                                     }
                                 },
                                 onOpenListenTogether = {
-                                    overlays.nowPlaying = false
                                     overlays.listenTogether = true
                                 },
                             )
@@ -5410,7 +5409,6 @@ fun BitChordDesktopApp() {
                                 }
                             },
                             onListenTogether = {
-                                overlays.nowPlaying = false
                                 overlays.listenTogether = true
                             },
                             lyrics = sharedLyrics,
@@ -5533,7 +5531,10 @@ fun BitChordDesktopApp() {
                                                 playbackEngine.reloadCurrent(forceSourceRefresh = true)
                                             }.takeIf { DesktopOriginalVersion.isPinned(current.videoId) },
                                             onToggleAudioVideo = { toggleCurrentAudioVideo(current) }
-                                                .takeIf { DesktopVersionSwitcher.canOfferSwitch(current) },
+                                                .takeIf {
+                                                    mainPlayerStyle != DesktopMainPlayerStyle.TURNTABLE &&
+                                                        DesktopVersionSwitcher.canOfferSwitch(current)
+                                                },
                                             isShowingVideo = playerShowingVideo,
                                             audioVersionMissing = playerVideoMissing,
                                             audioVersionSwitching = versionSwitching,
@@ -5541,6 +5542,9 @@ fun BitChordDesktopApp() {
                                                 .takeIf { current.localUri != null || current.localPath != null },
                                             onToggleMiniPlayer = DesktopMiniPlayer::toggle,
                                             miniPlayerOpen = miniPlayerOpen,
+                                            onOpenListenTogether = { overlays.listenTogether = true },
+                                            listenTogetherActive = partyState.inParty,
+                                            listenTogetherCode = partyState.code,
                                             onSwitchLyricsQueue = {
                                                 playerMenuOpen = false
                                                 playerQueueToggle.value = true
@@ -5785,10 +5789,17 @@ fun BitChordDesktopApp() {
                         DesktopDiscordTokenDialog(onDismiss = { overlays.discordToken = false })
                     }
                     if (overlays.listenTogether) {
-                        DesktopListenTogetherDialog(
-                            autoplayEnabled = autoplay,
-                            onDismiss = { overlays.listenTogether = false },
-                        )
+                        CompositionLocalProvider(
+                            LocalDesktopHaze provides activeOverlayHaze,
+                            LocalDesktopBackdrop provides activeOverlayBackdrop,
+                        ) {
+                            DesktopListenTogetherDialog(
+                                autoplayEnabled = autoplay,
+                                currentPlaybackSong = playback.song,
+                                currentStreamSourceId = playback.streamSourceId,
+                                onDismiss = { overlays.listenTogether = false },
+                            )
+                        }
                     }
                     if (overlays.audioOutput) {
                         DesktopAudioOutputDialog(
@@ -6148,6 +6159,8 @@ fun BitChordDesktopApp() {
                                 DesktopSettingsPage.AUDIO_OUTPUT -> DesktopAudioOutputDialog(onDismiss = ::goBack)
                                 DesktopSettingsPage.LISTEN_TOGETHER -> DesktopListenTogetherDialog(
                                     autoplayEnabled = autoplay,
+                                    currentPlaybackSong = playback.song,
+                                    currentStreamSourceId = playback.streamSourceId,
                                     onDismiss = ::goBack,
                                 )
                                 DesktopSettingsPage.LYRICS_SOURCES -> DesktopLyricsSourcesDialog(

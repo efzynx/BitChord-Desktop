@@ -66,6 +66,28 @@ class DesktopImprovementsTest {
     }
 
     @Test
+    fun `DesktopVersionSwitcher blocks video mode in turntable style`() {
+        val prevAutoVideo = DesktopAppearanceSettings.autoMusicVideo.value
+        val prevStyle = DesktopAppearanceSettings.mainPlayerStyle.value
+        try {
+            assertTrue(DesktopVersionSwitcher.canToggleVideoInPlayerStyle(DesktopMainPlayerStyle.DEFAULT))
+            assertFalse(DesktopVersionSwitcher.canToggleVideoInPlayerStyle(DesktopMainPlayerStyle.TURNTABLE))
+
+            DesktopAppearanceSettings.setAutoMusicVideo(true)
+            val videoId = "turntable-video-guard"
+
+            DesktopAppearanceSettings.setMainPlayerStyle(DesktopMainPlayerStyle.DEFAULT)
+            assertTrue(DesktopVersionSwitcher.showsVideoPicture(videoId))
+
+            DesktopAppearanceSettings.setMainPlayerStyle(DesktopMainPlayerStyle.TURNTABLE)
+            assertFalse(DesktopVersionSwitcher.showsVideoPicture(videoId))
+        } finally {
+            DesktopAppearanceSettings.setAutoMusicVideo(prevAutoVideo)
+            DesktopAppearanceSettings.setMainPlayerStyle(prevStyle)
+        }
+    }
+
+    @Test
     fun `resolveWelcomeGreeting produces expected time-of-day headings and toggle works`() {
         assertEquals("Good morning, Budi", resolveWelcomeGreeting(9, "Budi Santoso"))
         assertEquals("Good afternoon", resolveWelcomeGreeting(14, null))
