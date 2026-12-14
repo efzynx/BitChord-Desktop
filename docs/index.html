@@ -756,6 +756,8 @@
       flex-direction: column;
       gap: 8px;
       flex: 1;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
     .changelog-body h4 {
       margin-top: 6px;
@@ -1479,7 +1481,7 @@
 
       function renderReleaseUI(release, totalDownloads) {
         const dict = translations[currentLang] || translations.en;
-        const version = release ? (release.tag_name || release.name || "v1.10.0") : "v1.10.0";
+        const version = release ? (release.tag_name || release.name || "v1.10.3") : "v1.10.3";
         const isPrerelease = release ? !!release.prerelease : false;
 
         document.getElementById("version-badge").textContent =
@@ -1633,11 +1635,18 @@
 
         let currentList = null;
         let renderedBlocks = 0;
-        const maxBlocks = 40;
+        let inCodeFence = false;
+        const maxBlocks = 60;
 
         for (const rawLine of lines) {
           if (renderedBlocks >= maxBlocks) break;
           let line = rawLine.trim();
+          if (/^```/.test(line)) {
+            currentList = null;
+            inCodeFence = !inCodeFence;
+            continue;
+          }
+          if (inCodeFence) continue;
           if (!line || /^[-*_]{3,}$/.test(line)) {
             currentList = null;
             continue;
@@ -1682,6 +1691,10 @@
 
           const headingMatch = remaining.match(/^#{1,4}\s+(.+)$/);
           if (headingMatch) {
+            const headingLabel = headingMatch[1].replace(/[*_`]/g, "").trim().toLowerCase();
+            if (/^(downloads\s*(&|and)\s*packages|key\s+desktop\s+features|verification\b|checksums?\b|what'?s\s+changed\b)/.test(headingLabel)) {
+              break;
+            }
             currentList = null;
             const h4 = document.createElement("h4");
             appendInlineMarkdown(h4, headingMatch[1]);
@@ -1773,7 +1786,7 @@
 
           const versionPill = document.createElement("span");
           versionPill.className = "changelog-version";
-          versionPill.textContent = rel.tag_name || rel.name || "v1.10.0";
+          versionPill.textContent = rel.tag_name || rel.name || "v1.10.3";
           badges.appendChild(versionPill);
 
           if (index === 0) {

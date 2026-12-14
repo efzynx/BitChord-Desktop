@@ -879,4 +879,8 @@
     <string name="d_wasapi_mode_subtitle">Push 對 JVM 停頓更具韌性；Event-Driven 直接依循 DAC 硬體中斷</string>
     <string name="d_wasapi_mode_push">Push (穩定)</string>
     <string name="d_wasapi_mode_event">Event-Driven</string>
+    <string name="d_turntable_no_video">Turntable 模式無法切換至影片</string>
+    <string name="d_party_cross_platform_notice_title">跨平台相容性提示</string>
+    <string name="d_party_cross_platform_notice_body">為了與 BitChord Mobile 達到最佳的跨平台 Listen Together 同步播放體驗，請使用 YouTube Music 曲目，而非 OpenSubsonic 或擴充來源。行動版不一定能存取您的 OpenSubsonic 伺服器或桌面版擴充功能，並會自動嘗試透過其自身外掛單獨搜尋曲目（具有部分限制）。</string>
+    <string name="d_party_non_ytm_active">目前曲目使用 %s。BitChord Mobile 可能無法存取 OpenSubsonic 或擴充來源，將改為在其自身外掛中單獨搜尋（具有部分限制）。</string>
 </resources>

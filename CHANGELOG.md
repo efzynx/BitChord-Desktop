@@ -6,20 +6,30 @@ All notable changes to **BitChord Desktop** will be documented in this file.
 
 ## [1.10.3] - 2026-12-14
 
-BitChord Desktop v1.10.3 introduces native **OpenSubsonic** library and streaming integration, a selectable **Turntable** main player layout, **Discord Account & Rich Presence** with live audio telemetry, **Vertical Scrollbars & A-Z Quick-Jump Scrubber**, expandable nested Settings, **Song Detail** metadata inspection, custom share/party domain routing, and major audio & windowing reliability fixes across Linux and Windows.
+BitChord Desktop v1.10.3 brings your personal **OpenSubsonic** music servers directly into the app, introduces a brand-new **Turntable** player style, connects your **Discord** account with live audio quality details, adds smooth **scrollbars & A-Z quick-jump bars**, and delivers major sound quality and window fixes across Windows and Linux.
 
 ### What's New
-- **Native OpenSubsonic Integration:** Add OpenSubsonic servers in Sources & Extensions, browse synced server libraries under **Library -> Subsonic**, search tracks, albums, and artists, and explore OpenSubsonic shelves on Home.
-- **Turntable Main Player & Appearance Controls:** Added a **Turntable** Main Player style alongside the Default layout, independent Ambient Art Glow intensity controls for the player and main views, lossless/Hi-Res queue badges, and collapsible nested Settings branches.
-- **Discord Rich Presence & Account Sync:** Link your Discord account in **Account & integrations** with a live presence card preview showing sample rate, bitrate, and Bit-Perfect output status.
-- **Vertical Scrollbars & Alphabetical Scrubber:** Added desktop vertical scrollbars across scrollable pages and an interactive A-Z quick-jump scrubber for alphabetized lists.
-- **Extensions, Metadata & Offline Resilience:** Expanded the Rust extension runtime (`Mornye` extensions), added Song Detail metadata/barcode inspection, provider switching in Search, deeper disk pre-caching and 35s remote decode-ahead, and automatic offline navigation fallback when disconnected.
-- **Dedicated Party & Share Links:** Migrated Listen Together (`party.bitchord-desktop.my.id`) and share links (`share.bitchord-desktop.my.id`) with `bitchord://` deep-link routing.
+- **Your Own Music Server (OpenSubsonic):** Connect Navidrome, Subsonic, or Airsonic servers in Sources & Extensions to browse your full library under **Library -> Subsonic**, search artists and albums, and see server picks on Home.
+- **New Turntable Player Style:** Switch between the classic layout and a vinyl-inspired **Turntable** view for the main player, complete with size controls for the spinning disc, deck, and artist text.
+- **Customize Glow & Expandable Settings:** Adjust **Ambient Art Glow** brightness independently for the main player and other pages, spot **Lossless / Hi-Res** badges right inside your queue, and unfold extra options cleanly inside nested Settings sections.
+- **Improved Listen Together & Share Links:** Start or join a **Listen Together** room right from the main player's menu without closing the player screen, using the new `party.bitchord-desktop.my.id` and `share.bitchord-desktop.my.id` links that open straight into the desktop app.
+- **Discord Account Sync & Audio Details:** Sign in to Discord inside **Account & integrations**, preview how your status card looks, and share live audio quality details (such as sample rate, bitrate, and Bit-Perfect mode) with friends.
+- **Expanded Extensions, Addons & Source Switching:** Install and verify community extensions (including Bring-Your-Own extension support), switch music providers right from the search bar, pick your download source, and keep track of all downloads with a single queue button.
+- **Detailed Song Info Page:** View full track credits, audio quality details, and release barcodes from the new **Song Detail** dialog.
+- **Desktop Scrollbars & Quick A-Z Jump:** Navigate long playlists, albums, and libraries faster with native-feeling vertical scrollbars and an alphabetical **A-Z** jump bar on the side.
+- **Automatic Offline Mode:** When your internet drops, BitChord Desktop smoothly switches to offline mode and hides online-only playlists so you can keep listening to local and downloaded tracks without interruption.
 
-### Improvements & Fixes
-- **Linux PipeWire Shared Playback & D-Bus Handoff:** Routed Linux shared-mode audio (`Bit-Perfect` off) natively through PipeWire/PulseAudio (`libpulse.so.0`) without seizing D-Bus `ReserveDevice1`, restoring OS volume/mute control, simultaneous browser playback, and cleaner ALSA Direct D-Bus handoffs.
-- **Windows Audio Buffer & WASAPI Stability:** Added configurable buffer sizing, Event-Driven vs. Push WASAPI mode options, packet-aligned exclusive priming, and improved USB DAC detection.
-- **True Windows Fullscreen & Liquid Glass Polish:** Fixed `F11`/fullscreen to cover the Windows taskbar and auto-hide caption controls, removed right-edge sidebar shadow seams over Mica backdrops, and sharpened dark-mode contrast over bright ambient covers.
+### Improvements & Optimizations
+- **Smoother Streaming & Faster Track Starts:** Pre-loads more of the upcoming song to disk ahead of time, including lossless autoplay lookahead, so tracks start quickly and play steadily.
+- **Clearer Cross-Platform Listen Together Tips:** Displays a helpful reminder inside Listen Together recommending YouTube Music songs when listening with friends on BitChord Mobile, since phones cannot always reach private servers or desktop extensions.
+- **Polished Player & Menu Layout:** Moved the Turntable fullscreen volume slider closer to the deck, fixed bottom-bar popups so they always open upward cleanly, enabled quick audio status checks from the player badge, and tidied up Settings spacing.
+
+### Bug Fixes
+- **Linux Volume Controls & Multi-App Audio:** Fixed an issue when Bit-Perfect mode is off where laptop volume keys stopped working or blocked browser audio — normal Linux playback now shares sound smoothly while keeping exclusive DAC mode reliable.
+- **Cleaner Audio & Fewer Crackles on Windows and Linux:** Improved audio buffering, added selectable Windows transfer modes and buffer sizes, and fixed occasional clicking or crackling noises during playback and USB DAC switching.
+- **True Fullscreen on Windows:** Fixed `F11` and fullscreen mode so it properly covers the Windows taskbar and automatically hides the top window buttons.
+- **Cleaner Frosted Glass & Dark Mode Contrast:** Removed a dark vertical seam along the right edge of the sidebar on Windows and sharpened text and button contrast over bright album covers in dark mode.
+- **Clearer Download Messages & Addon Limits:** Replaced confusing download errors with clearer notices (including daily addon limit alerts) and made sure deleting local or downloaded songs cleans up cleanly.
 
 ---
 

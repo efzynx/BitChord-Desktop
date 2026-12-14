@@ -879,4 +879,8 @@
     <string name="d_wasapi_mode_subtitle">Push, JVM duraksamalarına karşı daha dayanıklıdır; Event-Driven doğrudan DAC kesmelerini izler</string>
     <string name="d_wasapi_mode_push">Push (Kararlı)</string>
     <string name="d_wasapi_mode_event">Event-Driven</string>
+    <string name="d_turntable_no_video">Turntable modu videoya geçemez</string>
+    <string name="d_party_cross_platform_notice_title">Platformlar arası uyumluluk bildirimi</string>
+    <string name="d_party_cross_platform_notice_body">BitChord Mobile ile en iyi platformlar arası Listen Together deneyimi için OpenSubsonic veya uzantı sağlayıcıları yerine YouTube Music parçalarını kullanın. Mobil uygulama OpenSubsonic sunucunuza veya masaüstü uzantılarına her zaman erişemeyebilir ve parçayı kendi eklentilerinde sınırlamalarla ayrı olarak aramayı dener.</string>
+    <string name="d_party_non_ytm_active">Geçerli parça %s kullanıyor. BitChord Mobile, OpenSubsonic veya uzantı sağlayıcılarına erişemeyebilir ve sınırlamalarla kendi eklentilerinde ayrı aramaya geçecektir.</string>
 </resources>

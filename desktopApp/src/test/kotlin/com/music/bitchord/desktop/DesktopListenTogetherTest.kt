@@ -1,5 +1,6 @@
 package com.music.bitchord.desktop
 
+import com.music.bitchord.data.model.Song
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -31,5 +32,22 @@ class DesktopListenTogetherTest {
                 "$address should not be accepted",
             )
         }
+    }
+
+    @Test
+    fun `non YouTube Music stream sources are flagged for cross-platform compatibility notice`() {
+        val ytSong = Song(videoId = "dQw4w9WgXcQ", title = "Song", artist = "Artist", thumbnailUrl = null)
+        assertEquals(null, desktopListenTogetherNonYouTubeLabel(ytSong, "youtube"))
+        assertEquals(null, desktopListenTogetherNonYouTubeLabel(ytSong, null))
+        assertEquals("jiosaavn", desktopListenTogetherNonYouTubeLabel(ytSong, "jiosaavn"))
+
+        val subsonicSong = Song(
+            videoId = DesktopOpenSubsonic.trackId("navidrome", "42"),
+            title = "Subsonic Track",
+            artist = "Artist",
+            thumbnailUrl = null,
+        )
+        assertEquals("OpenSubsonic", desktopListenTogetherNonYouTubeLabel(subsonicSong, "youtube"))
+        assertEquals(null, desktopListenTogetherNonYouTubeLabel(null, "youtube"))
     }
 }

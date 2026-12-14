@@ -73,6 +73,8 @@ import com.music.bitchord.data.listentogether.JamInvite
 import com.music.bitchord.data.listentogether.PartyActivity
 import com.music.bitchord.data.listentogether.PartyMember
 import com.music.bitchord.data.listentogether.PartyPreview
+import com.music.bitchord.data.listentogether.PartyTrack
+import com.music.bitchord.data.model.Song
 import com.music.bitchord.ui.components.PillSegmentedControl
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -81,7 +83,12 @@ import java.util.Locale
 
 /** Desktop counterpart of Android's complete Listen Together page. */
 @Composable
-internal fun DesktopListenTogetherDialog(autoplayEnabled: Boolean, onDismiss: () -> Unit) {
+internal fun DesktopListenTogetherDialog(
+    autoplayEnabled: Boolean,
+    currentPlaybackSong: Song? = null,
+    currentStreamSourceId: String? = null,
+    onDismiss: () -> Unit,
+) {
     val state by DesktopListenTogether.state.collectAsState()
     val activity by DesktopListenTogether.activity.collectAsState()
     val partyMode by DesktopListenTogether.partyMode.collectAsState()
@@ -167,6 +174,8 @@ internal fun DesktopListenTogetherDialog(autoplayEnabled: Boolean, onDismiss: ()
                     state = state,
                     activity = activity,
                     busy = busy,
+                    currentPlaybackSong = currentPlaybackSong,
+                    currentStreamSourceId = currentStreamSourceId,
                     onLeave = {
                         busy = true
                         scope.launch {
@@ -731,6 +740,8 @@ private fun PartyLanding(
         }
         error?.takeIf(String::isNotBlank)?.let { item { Notice(it, true) } }
 
+        item { CrossPlatformCompatibilityNotice() }
+
         // 4. Action Cards: Start a party & Join a party
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -1203,11 +1214,34 @@ private fun JoinConfirmation(
 }
 
 @Composable
-private fun PartyRoom(state: DesktopListenTogether.State, activity: List<PartyActivity>, busy: Boolean, onLeave: () -> Unit) {
+private fun PartyRoom(
+    state: DesktopListenTogether.State,
+    activity: List<PartyActivity>,
+    busy: Boolean,
+    currentPlaybackSong: Song? = null,
+    currentStreamSourceId: String? = null,
+    onLeave: () -> Unit,
+) {
+    val nonYtmSourceLabel = remember(currentPlaybackSong?.videoId, currentStreamSourceId) {
+        desktopListenTogetherNonYouTubeLabel(currentPlaybackSong, currentStreamSourceId)
+    }
     Row(Modifier.fillMaxSize().padding(horizontal = panelInset(24.dp), vertical = 24.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         LazyColumn(Modifier.weight(1.15f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item { RoomHero(state) }
             item { NowPlayingCard(state) }
+            if (nonYtmSourceLabel != null) {
+                item {
+                    CrossPlatformCompatibilityNotice(
+                        bodyOverride = DesktopStrings.format(
+                            "d_party_non_ytm_active",
+                            nonYtmSourceLabel,
+                            fallback = "Current track uses %s. BitChord Mobile may not be able to access OpenSubsonic or extension providers and will fall back to searching its own add-ons separately with limitations.",
+                        ),
+                    )
+                }
+            } else {
+                item { CrossPlatformCompatibilityNotice() }
+            }
             item { QueueCard(state) }
         }
         LazyColumn(Modifier.weight(.85f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -1601,6 +1635,60 @@ private fun connectionLine(state: DesktopListenTogether.State): String = when {
     state.connection == DesktopListenTogether.Connection.OFFLINE -> "Offline"
     !state.clockSynced -> "Syncing clocks…"
     else -> "In sync · ${state.roundTripMs} ms"
+}
+
+@Composable
+private fun CrossPlatformCompatibilityNotice(
+    bodyOverride: String? = null,
+) {
+    val isDark = DesktopIsDark
+    val ink = DesktopInk
+    val palette = LocalDesktopPalette.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xFFFFB300).copy(alpha = if (isDark) 0.08f else 0.12f))
+            .border(1.dp, Color(0xFFFFB300).copy(alpha = if (isDark) 0.22f else 0.35f), RoundedCornerShape(10.dp))
+            .padding(12.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Rounded.Info,
+                    contentDescription = null,
+                    tint = palette.warningIcon,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    DesktopStrings["d_party_cross_platform_notice_title", "Cross-platform compatibility notice"],
+                    color = palette.warningText,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.5.sp,
+                )
+            }
+            Text(
+                bodyOverride ?: DesktopStrings[
+                    "d_party_cross_platform_notice_body",
+                    "For optimal cross-platform Listen Together playback with BitChord Mobile, use YouTube Music tracks rather than OpenSubsonic or extension providers. Mobile cannot always access your OpenSubsonic server or desktop extensions and will automatically try matching the track separately using its own add-ons with limitations.",
+                ],
+                color = ink.copy(alpha = 0.88f),
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
+            )
+        }
+    }
+}
+
+internal fun desktopListenTogetherNonYouTubeLabel(
+    song: Song?,
+    streamSourceId: String?,
+): String? {
+    if (song == null) return null
+    if (DesktopOpenSubsonic.parseTrack(song.videoId) != null) return "OpenSubsonic"
+    val source = streamSourceId?.takeIf { it.isNotBlank() && it != "youtube" } ?: return null
+    return source
 }
 
 private fun serverStatusLine(status: DesktopListenTogether.ServerStatus): String = when {
