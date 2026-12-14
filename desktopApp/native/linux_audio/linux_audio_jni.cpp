@@ -10,7 +10,9 @@
 #include <atomic>
 #include <cctype>
 #include <cerrno>
+#include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdint>
 #include <cstring>
 #include <limits>
@@ -446,6 +448,274 @@ uint64_t played_frames_locked() {
         if (played > g_last_played) g_last_played = played;
     }
     return g_last_played;
+}
+
+// Minimal PulseAudio client ABI loaded dynamically from libpulse.so.0 at runtime so Linux shared
+// playback routes through PipeWire / PulseAudio (with working OS volume, mute, and multi-app mixing)
+// without compile-time header dependencies across Linux distros.
+struct pa_threaded_mainloop;
+struct pa_mainloop_api;
+struct pa_proplist;
+struct pa_context;
+struct pa_stream;
+struct pa_operation;
+
+struct PaSampleSpec {
+    int32_t format;
+    uint32_t rate;
+    uint8_t channels;
+};
+
+struct PaBufferAttr {
+    uint32_t maxlength;
+    uint32_t tlength;
+    uint32_t prebuf;
+    uint32_t minreq;
+    uint32_t fragsize;
+};
+
+constexpr int32_t kPaSampleS16Le = 3;
+constexpr int32_t kPaSampleFloat32Le = 5;
+constexpr int32_t kPaSampleS32Le = 7;
+
+constexpr int kPaContextReady = 4;
+constexpr int kPaContextFailed = 5;
+constexpr int kPaContextTerminated = 6;
+
+constexpr int kPaStreamReady = 2;
+constexpr int kPaStreamFailed = 3;
+constexpr int kPaStreamTerminated = 4;
+
+constexpr int kPaOperationRunning = 0;
+constexpr uint32_t kPaInvalidIndex = static_cast<uint32_t>(-1);
+constexpr int kPaSeekRelative = 0;
+
+constexpr uint32_t kPaStreamInterpolateTiming = 0x0002U;
+constexpr uint32_t kPaStreamAutoTimingUpdate = 0x0008U;
+constexpr uint32_t kPaStreamAdjustLatency = 0x2000U;
+
+using PaContextNotifyCb = void (*)(pa_context*, void*);
+using PaStreamNotifyCb = void (*)(pa_stream*, void*);
+using PaStreamRequestCb = void (*)(pa_stream*, size_t, void*);
+using PaStreamSuccessCb = void (*)(pa_stream*, int, void*);
+
+struct PulseApi {
+    void* handle = nullptr;
+    bool loaded = false;
+
+    pa_threaded_mainloop* (*mainloop_new)() = nullptr;
+    void (*mainloop_free)(pa_threaded_mainloop*) = nullptr;
+    int (*mainloop_start)(pa_threaded_mainloop*) = nullptr;
+    void (*mainloop_stop)(pa_threaded_mainloop*) = nullptr;
+    void (*mainloop_lock)(pa_threaded_mainloop*) = nullptr;
+    void (*mainloop_unlock)(pa_threaded_mainloop*) = nullptr;
+    void (*mainloop_wait)(pa_threaded_mainloop*) = nullptr;
+    void (*mainloop_signal)(pa_threaded_mainloop*, int) = nullptr;
+    pa_mainloop_api* (*mainloop_get_api)(pa_threaded_mainloop*) = nullptr;
+
+    pa_proplist* (*proplist_new)() = nullptr;
+    void (*proplist_free)(pa_proplist*) = nullptr;
+    int (*proplist_sets)(pa_proplist*, const char*, const char*) = nullptr;
+
+    pa_context* (*context_new_with_proplist)(pa_mainloop_api*, const char*, const pa_proplist*) = nullptr;
+    void (*context_unref)(pa_context*) = nullptr;
+    int (*context_connect)(pa_context*, const char*, uint32_t, const void*) = nullptr;
+    void (*context_disconnect)(pa_context*) = nullptr;
+    int (*context_get_state)(const pa_context*) = nullptr;
+    void (*context_set_state_callback)(pa_context*, PaContextNotifyCb, void*) = nullptr;
+    int (*context_errno)(const pa_context*) = nullptr;
+    const char* (*strerror_fn)(int) = nullptr;
+
+    pa_stream* (*stream_new_with_proplist)(
+        pa_context*, const char*, const PaSampleSpec*, const void*, const pa_proplist*) = nullptr;
+    void (*stream_unref)(pa_stream*) = nullptr;
+    int (*stream_disconnect)(pa_stream*) = nullptr;
+    int (*stream_get_state)(const pa_stream*) = nullptr;
+    void (*stream_set_state_callback)(pa_stream*, PaStreamNotifyCb, void*) = nullptr;
+    void (*stream_set_write_callback)(pa_stream*, PaStreamRequestCb, void*) = nullptr;
+    int (*stream_connect_playback)(
+        pa_stream*, const char*, const PaBufferAttr*, uint32_t, const void*, pa_stream*) = nullptr;
+    size_t (*stream_writable_size)(const pa_stream*) = nullptr;
+    int (*stream_write)(pa_stream*, const void*, size_t, void (*)(void*), int64_t, int) = nullptr;
+    pa_operation* (*stream_cork)(pa_stream*, int, PaStreamSuccessCb, void*) = nullptr;
+    pa_operation* (*stream_flush)(pa_stream*, PaStreamSuccessCb, void*) = nullptr;
+    pa_operation* (*stream_drain)(pa_stream*, PaStreamSuccessCb, void*) = nullptr;
+    int (*stream_get_latency)(pa_stream*, uint64_t*, int*) = nullptr;
+    const PaBufferAttr* (*stream_get_buffer_attr)(pa_stream*) = nullptr;
+    const char* (*stream_get_device_name)(const pa_stream*) = nullptr;
+
+    int (*operation_get_state)(const pa_operation*) = nullptr;
+    void (*operation_unref)(pa_operation*) = nullptr;
+
+    template <typename T>
+    bool sym(T& fn, const char* name) {
+        fn = reinterpret_cast<T>(dlsym(handle, name));
+        return fn != nullptr;
+    }
+
+    bool init() {
+        if (loaded) return handle != nullptr;
+        loaded = true;
+        handle = dlopen("libpulse.so.0", RTLD_LAZY | RTLD_LOCAL);
+        if (handle == nullptr) handle = dlopen("libpulse.so", RTLD_LAZY | RTLD_LOCAL);
+        if (handle == nullptr) return false;
+
+        const bool ok =
+            sym(mainloop_new, "pa_threaded_mainloop_new") &&
+            sym(mainloop_free, "pa_threaded_mainloop_free") &&
+            sym(mainloop_start, "pa_threaded_mainloop_start") &&
+            sym(mainloop_stop, "pa_threaded_mainloop_stop") &&
+            sym(mainloop_lock, "pa_threaded_mainloop_lock") &&
+            sym(mainloop_unlock, "pa_threaded_mainloop_unlock") &&
+            sym(mainloop_wait, "pa_threaded_mainloop_wait") &&
+            sym(mainloop_signal, "pa_threaded_mainloop_signal") &&
+            sym(mainloop_get_api, "pa_threaded_mainloop_get_api") &&
+            sym(proplist_new, "pa_proplist_new") &&
+            sym(proplist_free, "pa_proplist_free") &&
+            sym(proplist_sets, "pa_proplist_sets") &&
+            sym(context_new_with_proplist, "pa_context_new_with_proplist") &&
+            sym(context_unref, "pa_context_unref") &&
+            sym(context_connect, "pa_context_connect") &&
+            sym(context_disconnect, "pa_context_disconnect") &&
+            sym(context_get_state, "pa_context_get_state") &&
+            sym(context_set_state_callback, "pa_context_set_state_callback") &&
+            sym(context_errno, "pa_context_errno") &&
+            sym(strerror_fn, "pa_strerror") &&
+            sym(stream_new_with_proplist, "pa_stream_new_with_proplist") &&
+            sym(stream_unref, "pa_stream_unref") &&
+            sym(stream_disconnect, "pa_stream_disconnect") &&
+            sym(stream_get_state, "pa_stream_get_state") &&
+            sym(stream_set_state_callback, "pa_stream_set_state_callback") &&
+            sym(stream_set_write_callback, "pa_stream_set_write_callback") &&
+            sym(stream_connect_playback, "pa_stream_connect_playback") &&
+            sym(stream_writable_size, "pa_stream_writable_size") &&
+            sym(stream_write, "pa_stream_write") &&
+            sym(stream_cork, "pa_stream_cork") &&
+            sym(stream_flush, "pa_stream_flush") &&
+            sym(stream_drain, "pa_stream_drain") &&
+            sym(stream_get_latency, "pa_stream_get_latency") &&
+            sym(stream_get_buffer_attr, "pa_stream_get_buffer_attr") &&
+            sym(stream_get_device_name, "pa_stream_get_device_name") &&
+            sym(operation_get_state, "pa_operation_get_state") &&
+            sym(operation_unref, "pa_operation_unref");
+        if (!ok) {
+            dlclose(handle);
+            handle = nullptr;
+            return false;
+        }
+        return true;
+    }
+};
+
+PulseApi g_pulse;
+std::mutex g_shared_mutex;
+std::condition_variable g_shared_cv;
+int g_shared_active_ops = 0;
+
+struct SharedPulseState {
+    pa_threaded_mainloop* mainloop = nullptr;
+    pa_context* context = nullptr;
+    pa_stream* stream = nullptr;
+    uint32_t sample_rate = 0;
+    uint32_t frame_bytes = 0;
+    uint64_t written_frames = 0;
+    uint64_t last_played = 0;
+    bool paused = false;
+    bool closing = false;
+    std::string device_name;
+    std::string last_error;
+};
+
+SharedPulseState g_shared;
+
+void pulse_context_state_cb(pa_context*, void* userdata) {
+    auto* ml = static_cast<pa_threaded_mainloop*>(userdata);
+    if (ml != nullptr) g_pulse.mainloop_signal(ml, 0);
+}
+
+void pulse_stream_state_cb(pa_stream*, void* userdata) {
+    auto* ml = static_cast<pa_threaded_mainloop*>(userdata);
+    if (ml != nullptr) g_pulse.mainloop_signal(ml, 0);
+}
+
+void pulse_stream_write_cb(pa_stream*, size_t, void* userdata) {
+    auto* ml = static_cast<pa_threaded_mainloop*>(userdata);
+    if (ml != nullptr) g_pulse.mainloop_signal(ml, 0);
+}
+
+void pulse_stream_success_cb(pa_stream*, int, void* userdata) {
+    auto* ml = static_cast<pa_threaded_mainloop*>(userdata);
+    if (ml != nullptr) g_pulse.mainloop_signal(ml, 0);
+}
+
+void wait_pulse_operation_locked(pa_threaded_mainloop* ml, pa_stream* stream, pa_operation* op) {
+    if (op == nullptr) return;
+    while (g_pulse.operation_get_state(op) == kPaOperationRunning &&
+           !g_shared.closing &&
+           g_pulse.stream_get_state(stream) == kPaStreamReady) {
+        g_pulse.mainloop_wait(ml);
+    }
+    g_pulse.operation_unref(op);
+}
+
+void close_shared_locked(std::unique_lock<std::mutex>& guard) {
+    pa_threaded_mainloop* ml = g_shared.mainloop;
+    g_shared.closing = true;
+    if (ml != nullptr) {
+        guard.unlock();
+        g_pulse.mainloop_lock(ml);
+        g_pulse.mainloop_signal(ml, 0);
+        g_pulse.mainloop_unlock(ml);
+        guard.lock();
+    }
+    g_shared_cv.wait(guard, [] { return g_shared_active_ops == 0; });
+
+    ml = g_shared.mainloop;
+    pa_context* ctx = g_shared.context;
+    pa_stream* stm = g_shared.stream;
+    g_shared.stream = nullptr;
+    g_shared.context = nullptr;
+    g_shared.mainloop = nullptr;
+    g_shared.sample_rate = 0;
+    g_shared.frame_bytes = 0;
+    g_shared.written_frames = 0;
+    g_shared.last_played = 0;
+    g_shared.paused = false;
+    g_shared.closing = false;
+    g_shared.device_name.clear();
+
+    if (ml != nullptr) {
+        g_pulse.mainloop_lock(ml);
+        if (stm != nullptr) {
+            g_pulse.stream_set_state_callback(stm, nullptr, nullptr);
+            g_pulse.stream_set_write_callback(stm, nullptr, nullptr);
+            g_pulse.stream_disconnect(stm);
+            g_pulse.stream_unref(stm);
+        }
+        if (ctx != nullptr) {
+            g_pulse.context_set_state_callback(ctx, nullptr, nullptr);
+            g_pulse.context_disconnect(ctx);
+            g_pulse.context_unref(ctx);
+        }
+        g_pulse.mainloop_unlock(ml);
+        g_pulse.mainloop_stop(ml);
+        g_pulse.mainloop_free(ml);
+    }
+}
+
+uint64_t shared_played_frames_locked(pa_threaded_mainloop* ml, pa_stream* stm) {
+    if (stm == nullptr || ml == nullptr || g_shared.sample_rate == 0) return g_shared.last_played;
+    uint64_t lat_usec = 0;
+    int neg = 0;
+    if (g_pulse.stream_get_latency(stm, &lat_usec, &neg) == 0) {
+        const uint64_t buffered = neg != 0
+            ? 0ULL
+            : (lat_usec * static_cast<uint64_t>(g_shared.sample_rate)) / 1000000ULL;
+        const uint64_t clamped = std::min<uint64_t>(buffered, g_shared.written_frames);
+        const uint64_t played = g_shared.written_frames - clamped;
+        if (played > g_shared.last_played) g_shared.last_played = played;
+    }
+    return g_shared.last_played;
 }
 
 }  // namespace
@@ -923,6 +1193,416 @@ Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeEnsureHardwareUnityDb(
         false);
     g_alsa.mixer_close(selected.mixer);
     return static_cast<jdouble>(settled);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeSharedAvailable(JNIEnv*, jclass) {
+    return g_pulse.init() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeSharedOpen(
+    JNIEnv* env,
+    jclass,
+    jstring sink_name,
+    jint sample_rate,
+    jint channels,
+    jint bytes_per_sample,
+    jboolean is_float,
+    jint buffer_ms) {
+    if (!g_pulse.init()) {
+        std::unique_lock<std::mutex> guard(g_shared_mutex);
+        g_shared.last_error = "libpulse.so.0 is unavailable";
+        return 0;
+    }
+    if (sample_rate <= 0 || channels <= 0) {
+        std::unique_lock<std::mutex> guard(g_shared_mutex);
+        g_shared.last_error = "invalid shared PulseAudio stream parameters";
+        return 0;
+    }
+
+    int32_t pa_format = -1;
+    if (is_float == JNI_TRUE && bytes_per_sample == 4) {
+        pa_format = kPaSampleFloat32Le;
+    } else if (bytes_per_sample == 4) {
+        pa_format = kPaSampleS32Le;
+    } else if (bytes_per_sample == 2) {
+        pa_format = kPaSampleS16Le;
+    }
+    if (pa_format < 0) {
+        std::unique_lock<std::mutex> guard(g_shared_mutex);
+        g_shared.last_error = "unsupported shared PulseAudio sample format";
+        return 0;
+    }
+
+    std::string target_sink;
+    if (sink_name != nullptr) {
+        const char* raw_sink = env->GetStringUTFChars(sink_name, nullptr);
+        if (raw_sink != nullptr) {
+            target_sink = raw_sink;
+            env->ReleaseStringUTFChars(sink_name, raw_sink);
+        }
+    }
+
+    std::unique_lock<std::mutex> guard(g_shared_mutex);
+    close_shared_locked(guard);
+    g_shared.last_error.clear();
+
+    pa_threaded_mainloop* ml = g_pulse.mainloop_new();
+    if (ml == nullptr) {
+        g_shared.last_error = "pa_threaded_mainloop_new failed";
+        return 0;
+    }
+
+    pa_proplist* ctx_props = g_pulse.proplist_new();
+    if (ctx_props != nullptr) {
+        g_pulse.proplist_sets(ctx_props, "application.name", "BitChord");
+        g_pulse.proplist_sets(ctx_props, "media.role", "music");
+    }
+    pa_context* ctx = g_pulse.context_new_with_proplist(g_pulse.mainloop_get_api(ml), "BitChord", ctx_props);
+    if (ctx_props != nullptr) g_pulse.proplist_free(ctx_props);
+    if (ctx == nullptr) {
+        g_pulse.mainloop_free(ml);
+        g_shared.last_error = "pa_context_new_with_proplist failed";
+        return 0;
+    }
+
+    g_pulse.context_set_state_callback(ctx, pulse_context_state_cb, ml);
+    if (g_pulse.context_connect(ctx, nullptr, 0U, nullptr) < 0) {
+        const int err = g_pulse.context_errno(ctx);
+        const char* msg = err != 0 ? g_pulse.strerror_fn(err) : nullptr;
+        g_shared.last_error = msg ? msg : "pa_context_connect failed";
+        g_pulse.context_set_state_callback(ctx, nullptr, nullptr);
+        g_pulse.context_unref(ctx);
+        g_pulse.mainloop_free(ml);
+        return 0;
+    }
+
+    if (g_pulse.mainloop_start(ml) < 0) {
+        g_pulse.context_set_state_callback(ctx, nullptr, nullptr);
+        g_pulse.context_disconnect(ctx);
+        g_pulse.context_unref(ctx);
+        g_pulse.mainloop_free(ml);
+        g_shared.last_error = "pa_threaded_mainloop_start failed";
+        return 0;
+    }
+
+    g_pulse.mainloop_lock(ml);
+    while (true) {
+        const int state = g_pulse.context_get_state(ctx);
+        if (state == kPaContextReady) break;
+        if (state == kPaContextFailed || state == kPaContextTerminated) {
+            const int err = g_pulse.context_errno(ctx);
+            const char* msg = err != 0 ? g_pulse.strerror_fn(err) : nullptr;
+            g_shared.last_error = msg ? msg : "PulseAudio/PipeWire server unavailable";
+            g_pulse.context_set_state_callback(ctx, nullptr, nullptr);
+            g_pulse.context_disconnect(ctx);
+            g_pulse.context_unref(ctx);
+            g_pulse.mainloop_unlock(ml);
+            g_pulse.mainloop_stop(ml);
+            g_pulse.mainloop_free(ml);
+            return 0;
+        }
+        g_pulse.mainloop_wait(ml);
+    }
+
+    PaSampleSpec ss{};
+    ss.format = pa_format;
+    ss.rate = static_cast<uint32_t>(sample_rate);
+    ss.channels = static_cast<uint8_t>(channels);
+
+    const uint32_t frame_bytes = static_cast<uint32_t>(channels * bytes_per_sample);
+    const int clamped_ms = std::clamp(static_cast<int>(buffer_ms), 40, 500);
+    uint64_t target_bytes_raw =
+        (static_cast<uint64_t>(sample_rate) * frame_bytes * static_cast<uint64_t>(clamped_ms)) / 1000ULL;
+    target_bytes_raw = std::max<uint64_t>(target_bytes_raw, frame_bytes * 64ULL);
+    target_bytes_raw -= target_bytes_raw % frame_bytes;
+    const uint32_t target_bytes = static_cast<uint32_t>(
+        std::min<uint64_t>(target_bytes_raw, static_cast<uint64_t>(1024U * 1024U)));
+
+    uint32_t minreq = std::max<uint32_t>(frame_bytes * 16U, (target_bytes / 4U) - ((target_bytes / 4U) % frame_bytes));
+    uint32_t prebuf = minreq;
+
+    PaBufferAttr attr{};
+    attr.maxlength = target_bytes * 2U;
+    attr.tlength = target_bytes;
+    attr.prebuf = prebuf;
+    attr.minreq = minreq;
+    attr.fragsize = kPaInvalidIndex;
+
+    pa_proplist* stm_props = g_pulse.proplist_new();
+    if (stm_props != nullptr) {
+        g_pulse.proplist_sets(stm_props, "media.role", "music");
+    }
+    pa_stream* stm = g_pulse.stream_new_with_proplist(ctx, "Playback", &ss, nullptr, stm_props);
+    if (stm_props != nullptr) g_pulse.proplist_free(stm_props);
+    if (stm == nullptr) {
+        const int err = g_pulse.context_errno(ctx);
+        const char* msg = err != 0 ? g_pulse.strerror_fn(err) : nullptr;
+        g_shared.last_error = msg ? msg : "pa_stream_new_with_proplist failed";
+        g_pulse.context_set_state_callback(ctx, nullptr, nullptr);
+        g_pulse.context_disconnect(ctx);
+        g_pulse.context_unref(ctx);
+        g_pulse.mainloop_unlock(ml);
+        g_pulse.mainloop_stop(ml);
+        g_pulse.mainloop_free(ml);
+        return 0;
+    }
+
+    g_pulse.stream_set_state_callback(stm, pulse_stream_state_cb, ml);
+    g_pulse.stream_set_write_callback(stm, pulse_stream_write_cb, ml);
+
+    const char* sink_arg = target_sink.empty() ? nullptr : target_sink.c_str();
+    const uint32_t flags = kPaStreamInterpolateTiming | kPaStreamAutoTimingUpdate | kPaStreamAdjustLatency;
+    if (g_pulse.stream_connect_playback(stm, sink_arg, &attr, flags, nullptr, nullptr) < 0) {
+        const int err = g_pulse.context_errno(ctx);
+        const char* msg = err != 0 ? g_pulse.strerror_fn(err) : nullptr;
+        g_shared.last_error = msg ? msg : "pa_stream_connect_playback failed";
+        g_pulse.stream_set_state_callback(stm, nullptr, nullptr);
+        g_pulse.stream_set_write_callback(stm, nullptr, nullptr);
+        g_pulse.stream_unref(stm);
+        g_pulse.context_set_state_callback(ctx, nullptr, nullptr);
+        g_pulse.context_disconnect(ctx);
+        g_pulse.context_unref(ctx);
+        g_pulse.mainloop_unlock(ml);
+        g_pulse.mainloop_stop(ml);
+        g_pulse.mainloop_free(ml);
+        return 0;
+    }
+
+    while (true) {
+        const int s_state = g_pulse.stream_get_state(stm);
+        if (s_state == kPaStreamReady) break;
+        if (s_state == kPaStreamFailed || s_state == kPaStreamTerminated) {
+            const int err = g_pulse.context_errno(ctx);
+            const char* msg = err != 0 ? g_pulse.strerror_fn(err) : nullptr;
+            g_shared.last_error = msg ? msg : "PulseAudio/PipeWire stream failed to connect";
+            g_pulse.stream_set_state_callback(stm, nullptr, nullptr);
+            g_pulse.stream_set_write_callback(stm, nullptr, nullptr);
+            g_pulse.stream_disconnect(stm);
+            g_pulse.stream_unref(stm);
+            g_pulse.context_set_state_callback(ctx, nullptr, nullptr);
+            g_pulse.context_disconnect(ctx);
+            g_pulse.context_unref(ctx);
+            g_pulse.mainloop_unlock(ml);
+            g_pulse.mainloop_stop(ml);
+            g_pulse.mainloop_free(ml);
+            return 0;
+        }
+        g_pulse.mainloop_wait(ml);
+    }
+
+    const PaBufferAttr* negotiated = g_pulse.stream_get_buffer_attr(stm);
+    const uint32_t active_buf_bytes =
+        (negotiated != nullptr && negotiated->tlength > 0 && negotiated->tlength != kPaInvalidIndex)
+            ? negotiated->tlength
+            : target_bytes;
+    const char* resolved_dev = g_pulse.stream_get_device_name(stm);
+    std::string active_dev_name = resolved_dev ? resolved_dev : target_sink;
+    g_pulse.mainloop_unlock(ml);
+
+    g_shared.mainloop = ml;
+    g_shared.context = ctx;
+    g_shared.stream = stm;
+    g_shared.sample_rate = static_cast<uint32_t>(sample_rate);
+    g_shared.frame_bytes = frame_bytes;
+    g_shared.written_frames = 0;
+    g_shared.last_played = 0;
+    g_shared.paused = false;
+    g_shared.closing = false;
+    g_shared.device_name = std::move(active_dev_name);
+
+    return static_cast<jint>(active_buf_bytes);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeSharedWrite(
+    JNIEnv* env,
+    jclass,
+    jbyteArray bytes,
+    jint length) {
+    if (bytes == nullptr || length <= 0) return 0;
+
+    pa_threaded_mainloop* ml = nullptr;
+    pa_stream* stm = nullptr;
+    uint32_t frame_bytes = 0;
+    {
+        std::unique_lock<std::mutex> guard(g_shared_mutex);
+        if (g_shared.closing || g_shared.mainloop == nullptr || g_shared.stream == nullptr || g_shared.frame_bytes == 0) {
+            return -1;
+        }
+        ml = g_shared.mainloop;
+        stm = g_shared.stream;
+        frame_bytes = g_shared.frame_bytes;
+        g_shared_active_ops++;
+    }
+
+    const size_t total = static_cast<size_t>(length) - (static_cast<size_t>(length) % frame_bytes);
+    if (total == 0) {
+        std::unique_lock<std::mutex> guard(g_shared_mutex);
+        g_shared_active_ops--;
+        g_shared_cv.notify_all();
+        return 0;
+    }
+
+    std::vector<uint8_t> buf(total);
+    env->GetByteArrayRegion(bytes, 0, static_cast<jsize>(total), reinterpret_cast<jbyte*>(buf.data()));
+
+    size_t offset = 0;
+    int result = 0;
+    g_pulse.mainloop_lock(ml);
+    while (offset < total) {
+        if (g_shared.closing || g_pulse.stream_get_state(stm) != kPaStreamReady) {
+            if (offset == 0) result = -1;
+            break;
+        }
+        const size_t writable = g_pulse.stream_writable_size(stm);
+        if (writable == static_cast<size_t>(-1)) {
+            if (offset == 0) result = -1;
+            break;
+        }
+        const size_t remaining = total - offset;
+        size_t chunk = std::min(writable, remaining);
+        chunk -= chunk % frame_bytes;
+        if (chunk == 0) {
+            g_pulse.mainloop_wait(ml);
+            continue;
+        }
+        if (g_pulse.stream_write(stm, buf.data() + offset, chunk, nullptr, 0, kPaSeekRelative) < 0) {
+            if (offset == 0) result = -1;
+            break;
+        }
+        offset += chunk;
+        g_shared.written_frames += static_cast<uint64_t>(chunk / frame_bytes);
+    }
+    g_pulse.mainloop_unlock(ml);
+
+    {
+        std::unique_lock<std::mutex> guard(g_shared_mutex);
+        g_shared_active_ops--;
+        g_shared_cv.notify_all();
+    }
+    return result < 0 ? -1 : static_cast<jint>(offset);
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeSharedFramesPlayed(JNIEnv*, jclass) {
+    std::unique_lock<std::mutex> guard(g_shared_mutex);
+    if (g_shared.closing || g_shared.mainloop == nullptr || g_shared.stream == nullptr) {
+        return static_cast<jlong>(g_shared.last_played);
+    }
+    pa_threaded_mainloop* ml = g_shared.mainloop;
+    pa_stream* stm = g_shared.stream;
+    g_shared_active_ops++;
+    guard.unlock();
+
+    g_pulse.mainloop_lock(ml);
+    const uint64_t played = shared_played_frames_locked(ml, stm);
+    g_pulse.mainloop_unlock(ml);
+
+    guard.lock();
+    g_shared_active_ops--;
+    g_shared_cv.notify_all();
+    return static_cast<jlong>(played);
+}
+
+JNIEXPORT void JNICALL
+Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeSharedPause(JNIEnv*, jclass) {
+    std::unique_lock<std::mutex> guard(g_shared_mutex);
+    if (g_shared.closing || g_shared.mainloop == nullptr || g_shared.stream == nullptr) return;
+    pa_threaded_mainloop* ml = g_shared.mainloop;
+    pa_stream* stm = g_shared.stream;
+    g_shared.paused = true;
+    g_shared_active_ops++;
+    guard.unlock();
+
+    g_pulse.mainloop_lock(ml);
+    pa_operation* op = g_pulse.stream_cork(stm, 1, pulse_stream_success_cb, ml);
+    wait_pulse_operation_locked(ml, stm, op);
+    g_pulse.mainloop_unlock(ml);
+
+    guard.lock();
+    g_shared_active_ops--;
+    g_shared_cv.notify_all();
+}
+
+JNIEXPORT void JNICALL
+Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeSharedResume(JNIEnv*, jclass) {
+    std::unique_lock<std::mutex> guard(g_shared_mutex);
+    if (g_shared.closing || g_shared.mainloop == nullptr || g_shared.stream == nullptr) return;
+    pa_threaded_mainloop* ml = g_shared.mainloop;
+    pa_stream* stm = g_shared.stream;
+    g_shared.paused = false;
+    g_shared_active_ops++;
+    guard.unlock();
+
+    g_pulse.mainloop_lock(ml);
+    pa_operation* op = g_pulse.stream_cork(stm, 0, pulse_stream_success_cb, ml);
+    wait_pulse_operation_locked(ml, stm, op);
+    g_pulse.mainloop_unlock(ml);
+
+    guard.lock();
+    g_shared_active_ops--;
+    g_shared_cv.notify_all();
+}
+
+JNIEXPORT void JNICALL
+Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeSharedFlush(JNIEnv*, jclass) {
+    std::unique_lock<std::mutex> guard(g_shared_mutex);
+    if (g_shared.closing || g_shared.mainloop == nullptr || g_shared.stream == nullptr) return;
+    pa_threaded_mainloop* ml = g_shared.mainloop;
+    pa_stream* stm = g_shared.stream;
+    g_shared_active_ops++;
+    guard.unlock();
+
+    g_pulse.mainloop_lock(ml);
+    const uint64_t played = shared_played_frames_locked(ml, stm);
+    pa_operation* op = g_pulse.stream_flush(stm, pulse_stream_success_cb, ml);
+    wait_pulse_operation_locked(ml, stm, op);
+    g_shared.written_frames = played;
+    g_shared.last_played = played;
+    g_pulse.mainloop_unlock(ml);
+
+    guard.lock();
+    g_shared_active_ops--;
+    g_shared_cv.notify_all();
+}
+
+JNIEXPORT void JNICALL
+Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeSharedDrain(JNIEnv*, jclass) {
+    std::unique_lock<std::mutex> guard(g_shared_mutex);
+    if (g_shared.closing || g_shared.paused || g_shared.mainloop == nullptr || g_shared.stream == nullptr) return;
+    pa_threaded_mainloop* ml = g_shared.mainloop;
+    pa_stream* stm = g_shared.stream;
+    g_shared_active_ops++;
+    guard.unlock();
+
+    g_pulse.mainloop_lock(ml);
+    pa_operation* op = g_pulse.stream_drain(stm, pulse_stream_success_cb, ml);
+    wait_pulse_operation_locked(ml, stm, op);
+    g_pulse.mainloop_unlock(ml);
+
+    guard.lock();
+    g_shared_active_ops--;
+    g_shared_cv.notify_all();
+}
+
+JNIEXPORT void JNICALL
+Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeSharedClose(JNIEnv*, jclass) {
+    std::unique_lock<std::mutex> guard(g_shared_mutex);
+    close_shared_locked(guard);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeSharedDeviceName(JNIEnv* env, jclass) {
+    std::unique_lock<std::mutex> guard(g_shared_mutex);
+    return env->NewStringUTF(g_shared.device_name.c_str());
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_music_bitchord_desktop_DesktopLinuxAudio_nativeSharedLastError(JNIEnv* env, jclass) {
+    std::unique_lock<std::mutex> guard(g_shared_mutex);
+    return env->NewStringUTF(g_shared.last_error.c_str());
 }
 
 }  // extern "C"

@@ -467,4 +467,72 @@ class DesktopBitPerfectTest {
             merged.map { it.id },
         )
     }
+
+    @Test
+    fun `resolveSharedPulseTarget routes System default and ALSA hardware choices through PipeWire sinks`() {
+        val pactlSinks = """
+            Sink #48
+                State: SUSPENDED
+                Name: alsa_output.pci-0000_00_1f.3.analog-stereo
+                Description: Built-in Audio Analog Stereo
+                Properties:
+                    alsa.card = "1"
+                    alsa.device = "0"
+            Sink #1074
+                State: RUNNING
+                Name: alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo.18
+                Description: JadeAudio JA11 Analog Stereo
+                Properties:
+                    alsa.card = "0"
+                    alsa.device = "0"
+        """.trimIndent()
+
+        val sysDefault = DesktopLinuxAudio.resolveSharedPulseTarget(DesktopAudioDevices.SYSTEM_DEFAULT, pactlSinks).getOrThrow()
+        assertNull(sysDefault.first)
+
+        val alsaPlaybackDefault = DesktopLinuxAudio.resolveSharedPulseTarget("alsa_playback.BitChord [default]", pactlSinks).getOrThrow()
+        assertNull(alsaPlaybackDefault.first)
+
+        val ja11Plughw = DesktopLinuxAudio.resolveSharedPulseTarget("JA11 [plughw:0,0]", pactlSinks).getOrThrow()
+        assertEquals("alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo.18", ja11Plughw.first)
+        assertEquals("JadeAudio JA11 Analog Stereo", ja11Plughw.second)
+
+        val ja11Hw = DesktopLinuxAudio.resolveSharedPulseTarget("hw:0,0", pactlSinks).getOrThrow()
+        assertEquals("alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo.18", ja11Hw.first)
+
+        val pchPlughw = DesktopLinuxAudio.resolveSharedPulseTarget("PCH [plughw:1,0]", pactlSinks).getOrThrow()
+        assertEquals("alsa_output.pci-0000_00_1f.3.analog-stereo", pchPlughw.first)
+        assertEquals("Built-in Audio Analog Stereo", pchPlughw.second)
+
+        val missing = DesktopLinuxAudio.resolveSharedPulseTarget("PCH [plughw:1,9]", pactlSinks)
+        assertTrue(missing.isFailure)
+    }
+
+    @Test
+    fun `Linux shared PulseAudio playback opens active PipeWire sink without acquiring ALSA D-Bus lock`() {
+        if (!DesktopPlatform.isLinux || !DesktopLinuxAudio.sharedAvailable) return
+        val devices = DesktopLinuxAudio.devices()
+        val sampleDevice = devices.firstOrNull() ?: return
+        val target = DesktopLinuxAudio.resolveSharedPulseTarget(sampleDevice.id).getOrNull() ?: return
+        assertNotNull(target.first)
+
+        val fmt = DesktopPcmFormat(sampleRate = 48_000, channels = 2, bytesPerSample = 2, isFloat = false)
+        val opened = DesktopLinuxAudio.openSharedPulse(sampleDevice.id, fmt, bufferMs = 100)
+        try {
+            assertTrue(opened.isSuccess, "expected PipeWire shared open to succeed: ${opened.exceptionOrNull()?.message}")
+            assertNull(
+                DesktopLinuxAudioReservation.heldCard(),
+                "shared PipeWire mode must not acquire exclusive D-Bus ALSA reservation",
+            )
+            val silence = ByteArray(1920)
+            val written = DesktopLinuxAudio.writeSharedPulse(silence, silence.size)
+            assertEquals(silence.size, written)
+            assertTrue(DesktopLinuxAudio.framesPlayedSharedPulse() >= 0L)
+            DesktopLinuxAudio.pauseSharedPulse()
+            DesktopLinuxAudio.resumeSharedPulse()
+            DesktopLinuxAudio.flushSharedPulse()
+        } finally {
+            DesktopLinuxAudio.closeSharedPulse()
+        }
+    }
 }
