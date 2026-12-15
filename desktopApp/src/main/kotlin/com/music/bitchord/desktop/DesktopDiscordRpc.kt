@@ -2,7 +2,6 @@ package com.music.bitchord.desktop
 
 import com.music.bitchord.data.discord.DiscordApplication
 import com.music.bitchord.data.model.Song
-import com.music.bitchord.data.model.artworkAt
 import com.my.kizzy.rpc.KizzyRPC
 import com.my.kizzy.rpc.RpcImage
 import com.my.kizzy.rpc.UserInfo
@@ -24,6 +23,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.util.Base64
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Publishes what is playing to Discord as a Rich Presence activity.
@@ -61,6 +61,7 @@ internal object DesktopDiscordRpc {
     private var ipc: DesktopDiscordIpc? = null
     private var lastKey: String? = null
     private var lastProbeAt = 0L
+    private val pushGeneration = AtomicLong(0L)
 
     private val _localClient = MutableStateFlow(false)
 
@@ -217,6 +218,7 @@ internal object DesktopDiscordRpc {
         val resolvedWatchUrl = resolveWatchUrl(song)
         val key = buildString {
             append(song.videoId).append('|')
+            append(song.thumbnailUrl.orEmpty()).append('|')
             append(state.durationMs).append('|')
             append(speed).append('|')
             append(quality.orEmpty()).append('|')
@@ -234,10 +236,11 @@ internal object DesktopDiscordRpc {
         }
         val position = state.positionMs
         val duration = state.durationMs.takeIf { it > 0 } ?: 0L
+        val generation = pushGeneration.incrementAndGet()
         scope.launch {
             // Only marked sent once a push lands, so a failed one is tried again
             // on the next change instead of being skipped as a duplicate.
-            if (key == lastKey) return@launch
+            if (key == lastKey || pushGeneration.get() != generation) return@launch
             val now = System.currentTimeMillis()
             val elapsed = (position / speed).toLong()
             val remaining = ((duration - position).coerceAtLeast(0L) / speed).toLong()
@@ -246,9 +249,11 @@ internal object DesktopDiscordRpc {
             } else {
                 song.title
             }
+            val artworkUrl = DesktopDiscordArtwork.resolvePublicArtworkUrl(song)
+            if (pushGeneration.get() != generation) return@launch
             // The socket first, and the gateway only if there is no socket:
             // publishing through both would put the same presence up twice.
-            val activity = ipcActivity(song, title, now - elapsed, now + remaining, quality)
+            val activity = ipcActivity(song, title, now - elapsed, now + remaining, quality, artworkUrl = artworkUrl)
             val held = ipc
             val local = held ?: reconnect("track")
             if (local != null) {
@@ -285,9 +290,7 @@ internal object DesktopDiscordRpc {
                     detailsUrl = resolvedWatchUrl,
                     // No usable artwork sends none, and Discord draws the
                     // BitChord application's icon instead.
-                    largeImage = song.artworkAt(ART_PX)
-                        ?.takeIf { it.startsWith("http") }
-                        ?.let(RpcImage::ExternalImage),
+                    largeImage = artworkUrl?.let(RpcImage::ExternalImage),
                     smallImage = null,
                     largeText = quality,
                     buttons = buttonLabels(song).takeIf { it.isNotEmpty() },
@@ -314,6 +317,7 @@ internal object DesktopDiscordRpc {
     }
 
     fun clear() {
+        pushGeneration.incrementAndGet()
         scope.launch {
             lastKey = null
             runCatching { ipc?.setActivity(null) }
@@ -337,6 +341,7 @@ internal object DesktopDiscordRpc {
         endMs: Long,
         quality: String?,
         streamMeta: DesktopStreamMetadata? = null,
+        artworkUrl: String? = DesktopDiscordArtwork.resolveDirectArtworkUrl(song),
     ): JsonObject = buildJsonObject {
         put("type", DesktopDiscordSettings.activityNumber(DesktopDiscordSettings.activityType.value))
         DesktopDiscordSettings.activityName.value.takeIf(String::isNotBlank)?.let { put("name", it) }
@@ -350,7 +355,7 @@ internal object DesktopDiscordRpc {
             put("end", endMs)
         }
         putJsonObject("assets") {
-            song.artworkAt(ART_PX)?.takeIf { it.startsWith("http") }?.let { put("large_image", it) }
+            artworkUrl?.let { put("large_image", it) }
             quality?.let { put("large_text", it) }
         }
         val labels = buttonLabels(song, streamMeta)
@@ -456,7 +461,6 @@ internal object DesktopDiscordRpc {
     /** How long a scan that found no local Discord holds off the next one. */
     private const val PROBE_BACKOFF_MS = 10_000L
     private val PROJECT_URL: String get() = DesktopSystemInfo.repoUrl
-    private const val ART_PX = 480
     private const val CLIENT_VERSION = "0.0.83"
     private const val CLIENT_BUILD = "352675"
     private const val USER_AGENT =

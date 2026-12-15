@@ -1481,7 +1481,7 @@
 
       function renderReleaseUI(release, totalDownloads) {
         const dict = translations[currentLang] || translations.en;
-        const version = release ? (release.tag_name || release.name || "v1.10.3") : "v1.10.3";
+        const version = release ? (release.tag_name || release.name || "v1.10.4") : "v1.10.4";
         const isPrerelease = release ? !!release.prerelease : false;
 
         document.getElementById("version-badge").textContent =
@@ -1786,7 +1786,7 @@
 
           const versionPill = document.createElement("span");
           versionPill.className = "changelog-version";
-          versionPill.textContent = rel.tag_name || rel.name || "v1.10.3";
+          versionPill.textContent = rel.tag_name || rel.name || "v1.10.4";
           badges.appendChild(versionPill);
 
           if (index === 0) {
