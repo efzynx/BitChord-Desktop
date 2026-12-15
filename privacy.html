@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <title id="docTitle">Privacy Policy — BitChord Desktop</title>
+    <meta
+      name="description"
+      content="BitChord Desktop Privacy Policy and Google API Services User Data Policy (Limited Use) compliance statement."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23ff2d55'/%3E%3Cpath fill='%23fff' d='M13.6 39.8c.7-1.2 2.3-1.6 3.5-.9 8.7 5.2 23.1 5.7 31.4 3.1 1.3-.4 2.7.4 3.1 1.7.4 1.3-.4 2.7-1.7 3.1-9.5 2.9-25.4 2.3-35.4-3.6-1.2-.7-1.6-2.3-.9-3.4zm3.7-8.6c.6-1 1.9-1.3 2.9-.7 7.3 4.5 18.4 5.8 27 3.2 1.1-.3 2.3.3 2.6 1.4.3 1.1-.3 2.3-1.4 2.6-9.8 3-22 1.5-30.4-3.6-1-.6-1.3-1.9-.7-2.9zm3.3-7.3c.5-.8 1.5-1.1 2.3-.6 6.4 3.9 14.4 4.8 23.8 2.6.9-.2 1.8.4 2 1.3.2.9-.4 1.8-1.3 2-10.3 2.4-19.1 1.3-26.2-3-.8-.5-1.1-1.5-.6-2.3z'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="root" data-page="privacy">
+      <main style="max-width:780px;margin:0 auto;padding:48px 20px;font-family:system-ui,sans-serif;color:#f5f5f7;background:#000">
+        <h1 style="font-size:2.25rem;line-height:1.15;margin:0 0 0.5rem">Privacy Policy — BitChord Desktop</h1>
+        <p style="font-size:1rem;line-height:1.65;color:#a1a1aa">Last updated: November 27, 2026</p>
+        <section>
+          <h2 style="font-size:1.35rem;line-height:1.3;margin:1.75rem 0 0.5rem">1. Overview &amp; Local-First Design</h2>
+          <p>BitChord Desktop is a free, open-source desktop music player licensed under the GNU General Public License v3.0 (GPLv3). The application runs locally on your computer without centralized tracking servers, behavioral telemetry, or advertising SDKs.</p>
+        </section>
+        <section>
+          <h2 style="font-size:1.35rem;line-height:1.3;margin:1.75rem 0 0.5rem">2. Google Drive Backup &amp; User Data</h2>
+          <p>When you connect Google Drive under Settings &gt; Backup and Restore, BitChord Desktop uses OAuth 2.0 with PKCE to request only the <code>https://www.googleapis.com/auth/drive.appdata</code> scope, granting access solely to a hidden application-specific folder in Google Drive.</p>
+        </section>
+        <section>
+          <h2 style="font-size:1.35rem;line-height:1.3;margin:1.75rem 0 0.5rem">3. Google API Services User Data Policy (Limited Use)</h2>
+          <p>BitChord Desktop&apos;s use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. OAuth tokens remain encrypted or stored locally on your machine (Windows DPAPI on Windows, local OS preferences on Linux/macOS).</p>
+        </section>
+        <section>
+          <h2 style="font-size:1.35rem;line-height:1.3;margin:1.75rem 0 0.5rem">4. Custom OAuth (BYO) &amp; Data Control</h2>
+          <p>BitChord Desktop supports Bring Your Own (BYO) Google Cloud Desktop OAuth Client IDs and direct access tokens, and lets you disconnect Google Drive or delete cloud backups at any time.</p>
+        </section>
+        <section>
+          <h2 style="font-size:1.35rem;line-height:1.3;margin:1.75rem 0 0.5rem">5. Third-Party Services</h2>
+          <p>Optional music and metadata features communicate directly from your computer with the third-party services you choose to enable (YouTube / YouTube Music, LRCLIB, Musixmatch, Last.fm, ListenBrainz, Discord local IPC, Spotify Canvas, and Listen Together party servers).</p>
+        </section>
+        <section>
+          <h2 style="font-size:1.35rem;line-height:1.3;margin:1.75rem 0 0.5rem">6. Contact</h2>
+          <p>Contact: <a href="mailto:me@efzyn.my.id">me@efzyn.my.id</a> or <a href="https://github.com/efzynx/BitChord-Desktop/issues">GitHub Issues</a>.</p>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/src/legal-entry.tsx"></script>
+  </body>
+</html>
