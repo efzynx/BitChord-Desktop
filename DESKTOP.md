@@ -74,6 +74,7 @@ Install BitChord Desktop directly via your distribution's package manager (`http
   ```bash
   sudo curl -fsSL https://pkg-bitchord.efzyn.my.id/bitchord.repo -o /etc/yum.repos.d/bitchord-desktop.repo
   sudo dnf install bitchord
+  # Upgrade: sudo dnf upgrade --refresh bitchord
   # Uninstall: sudo dnf remove bitchord
   ```
 

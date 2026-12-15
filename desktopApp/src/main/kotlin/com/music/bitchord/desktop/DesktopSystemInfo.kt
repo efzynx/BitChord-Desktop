@@ -22,7 +22,7 @@ enum class InstallType {
     val upgradeCommand: String?
         get() = when (this) {
             DEB -> "sudo apt update && sudo apt upgrade"
-            RPM -> "sudo dnf upgrade bitchord"
+            RPM -> "sudo dnf upgrade --refresh bitchord"
             ARCH -> "yay -Syu  # or sudo pacman -Syu"
             else -> null
         }
