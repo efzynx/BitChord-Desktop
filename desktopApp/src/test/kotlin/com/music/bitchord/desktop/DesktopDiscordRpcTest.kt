@@ -6,6 +6,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -152,5 +153,62 @@ class DesktopDiscordRpcTest {
             DesktopDiscordSettings.setButton1Visible(beforeBtn1Vis)
             DesktopDiscordSettings.setButton2Visible(beforeBtn2Vis)
         }
+    }
+
+    @Test
+    fun discordArtworkFilterRejectsLocalPrivateSubsonicAndOversizedUrls() {
+        assertTrue(DesktopDiscordArtwork.isPublicDiscordUrl("https://lh3.googleusercontent.com/abc=w480-h480-l90-rj", "6OQVAxV9DhM"))
+        assertFalse(DesktopDiscordArtwork.isPublicDiscordUrl("file:///home/efzyn/.cache/bitchord/art.jpg", "local:/tmp/a.flac"))
+        assertFalse(DesktopDiscordArtwork.isPublicDiscordUrl("http://192.168.1.50:4533/rest/getCoverArt.view?id=1", "subsonic:srv::1"))
+        assertFalse(DesktopDiscordArtwork.isPublicDiscordUrl("https://navidrome.example.com/rest/getCoverArt.view?u=me&t=abc&s=xyz&id=1", "subsonic:srv::1"))
+        assertFalse(DesktopDiscordArtwork.isPublicDiscordUrl("http://localhost:4533/cover.jpg", "ext:x::1"))
+        assertFalse(DesktopDiscordArtwork.isPublicDiscordUrl("https://example.com/${"a".repeat(250)}.jpg", "ext:x::1"))
+
+        val localSong = Song(
+            videoId = "local:/music/burn.flac",
+            title = "&burn",
+            artist = "Billie Eilish, Vince Staples",
+            thumbnailUrl = "file:///tmp/burn.jpg",
+            localPath = "/music/burn.flac",
+        )
+        assertNull(DesktopDiscordArtwork.resolveDirectArtworkUrl(localSong))
+    }
+
+    @Test
+    fun itunesArtworkMatcherSelectsVerifiedAlbumArtAndRejectsMismatches() {
+        val sampleJson = """
+            {
+              "resultCount": 2,
+              "results": [
+                {
+                  "trackName": "BILLIE EILISH.",
+                  "artistName": "Armani White",
+                  "collectionName": "BILLIE EILISH. - Single",
+                  "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/wrong/100x100bb.jpg"
+                },
+                {
+                  "trackName": "&burn",
+                  "artistName": "Billie Eilish & Vince Staples",
+                  "collectionName": "dont smile at me",
+                  "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/right/100x100bb.jpg"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val matched = DesktopDiscordArtwork.selectBestItunesArtwork(
+            responseJson = sampleJson,
+            trackTitle = "&burn",
+            trackArtist = "Billie Eilish, Vince Staples",
+            albumName = "dont smile at me",
+        )
+        assertEquals("https://is1-ssl.mzstatic.com/image/thumb/right/512x512bb.jpg", matched)
+
+        val mismatched = DesktopDiscordArtwork.selectBestItunesArtwork(
+            responseJson = sampleJson,
+            trackTitle = "Completely Different Song",
+            trackArtist = "Billie Eilish",
+        )
+        assertNull(mismatched)
     }
 }

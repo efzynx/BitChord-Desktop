@@ -4,6 +4,16 @@ All notable changes to **BitChord Desktop** will be documented in this file.
 
 ---
 
+## [1.10.4] - 2026-12-15 (Hotfix for v1.10.3)
+
+BitChord Desktop v1.10.4 is a targeted hotfix release built on **v1.10.3**. It keeps all v1.10.3 features intact while resolving missing cover art on Discord Rich Presence and stale repository cache behavior on Fedora.
+
+### Bug Fixes
+- **Discord Cover Art for Local, OpenSubsonic & YouTube Tracks:** Resolved missing album covers on Discord status cards by looking up public cover artwork cleanly via the iTunes Search API and falling back to reliable YouTube thumbnail URLs, while filtering out private LAN addresses, local file URIs, OpenSubsonic credential URLs, and out-of-order updates.
+- **Immediate Fedora DNF Update Detection:** Updated the in-app Fedora upgrade command to include `--refresh` (`sudo dnf upgrade --refresh bitchord`) and added a 5-minute repository metadata cache expiry (`metadata_expire=5m`) so Fedora users see new releases right away instead of empty cache results.
+
+---
+
 ## [1.10.3] - 2026-12-14
 
 BitChord Desktop v1.10.3 brings your personal **OpenSubsonic** music servers directly into the app, introduces a brand-new **Turntable** player style, connects your **Discord** account with live audio quality details, adds smooth **scrollbars & A-Z quick-jump bars**, and delivers major sound quality and window fixes across Windows and Linux.

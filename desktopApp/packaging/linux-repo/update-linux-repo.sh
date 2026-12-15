@@ -143,6 +143,7 @@ enabled=1
 gpgcheck=1
 repo_gpgcheck=1
 gpgkey=${BASE_URL}/KEY.gpg
+metadata_expire=5m
 EOF
 
 cat > "$REPO_DIR/bitchord-beta.repo" <<EOF
@@ -153,6 +154,7 @@ enabled=1
 gpgcheck=1
 repo_gpgcheck=1
 gpgkey=${BASE_URL}/KEY.gpg
+metadata_expire=5m
 EOF
 
 touch "$REPO_DIR/.nojekyll"
