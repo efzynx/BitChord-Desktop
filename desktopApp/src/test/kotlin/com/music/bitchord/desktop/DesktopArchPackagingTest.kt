@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import java.io.File
 
 class DesktopArchPackagingTest {
 
@@ -93,5 +94,11 @@ class DesktopArchPackagingTest {
         assertTrue(InstallType.RPM.isSystemPackageManaged)
         assertFalse(InstallType.APPIMAGE.isSystemPackageManaged)
         assertEquals("1.10.1", DesktopSystemInfo.BASE_UPSTREAM_VERSION)
+        assertEquals("sudo dnf upgrade --refresh bitchord", InstallType.RPM.upgradeCommand)
+
+        val repoScript = File("packaging/linux-repo/update-linux-repo.sh").let {
+            if (it.exists()) it else File("desktopApp/packaging/linux-repo/update-linux-repo.sh")
+        }
+        assertTrue(repoScript.readText().contains("metadata_expire=5m"))
     }
 }
