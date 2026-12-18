@@ -349,31 +349,36 @@ jobs:
           if [ "$IS_PRERELEASE" != "true" ]; then
             cat << 'EOF' >> release-notes.md
           <p align="center">
-            <img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/banners/banner-v1.10.4-bd.webp" alt="BitChord Desktop Release Banner" width="100%" />
+            <img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/banners/banner-v1.11.1-bd.webp" alt="BitChord Desktop Release Banner" width="100%" />
           </p>
 
           EOF
           else
             cat << 'EOF' >> release-notes.md
-          > **Pre-release Testing Notice:** This Release Candidate / Beta build is intended for testing upcoming hotfix fixes and the SHA-256 verified in-app auto-updater before the final stable release.
+          > **Pre-release Testing Notice:** This Release Candidate / Beta build is intended for testing the upstream 1.11.1 sync and new desktop features along with the SHA-256 verified in-app auto-updater before the final stable release.
 
           EOF
           fi
           cat << 'EOF' >> release-notes.md
           # ${{ env.RELEASE_TITLE }}
 
-          BitChord Desktop ${{ env.VERSION }} is a hotfix release built on **v1.10.3**. All v1.10.3 features (Turntable player mode, OpenSubsonic library integration, Discord Rich Presence, scrollbars & A-Z quick-jump, and audio/window fixes) remain unchanged, with targeted fixes for Discord artwork and Fedora DNF metadata refresh.
+          BitChord Desktop ${{ env.VERSION }} is fully synchronized with upstream **BitChord v1.11.1**, upgrading the YouTube stream engine (`InnerTubeX 0.14.0` on Kotlin `2.4.21`), adding automatic per-network IPv4 fallback and `[bg:]` lyrics support, and introducing playlist track removal, automatic YouTube account re-sync, synced lyric embedding for lossless downloads, Copy Log diagnostics, and an A-Z scrollbar header clearance fix.
 
           ---
 
-          #### What's Fixed in This Hotfix
-          - **Discord Rich Presence Cover Art:** Fixed missing album artwork on Discord status cards when playing Local Music or OpenSubsonic tracks by resolving public cover URLs via iTunes Search lookup and safer YouTube thumbnail fallbacks, while blocking private LAN URIs, OpenSubsonic credential links, and stale async updates.
-          - **Instant Fedora DNF Updates (`--refresh` & 5m Cache Expiry):** Updated the in-app Fedora upgrade hint to `sudo dnf upgrade --refresh bitchord` and added `metadata_expire=5m` to generated DNF repository configs so `dnf upgrade` picks up newly published releases immediately.
+          #### What's New
+          - **Upstream v1.11.1 Stream Engine (`InnerTubeX 0.14.0`):** Avoids already-expired stream links, recovers more cleanly when a stream drops, hedges slow track starts with parallel secondary lookups, prioritizes signed-in (`WEB_REMIX`) streams, and restores additional fallbacks (`VISIONOS_0_1`, `NewPipe`, and two Music Video fallbacks).
+          - **Automatic Per-Network IPv4 Fallback:** Retries YouTube playback over IPv4 when a dual-stack network refuses stream links and remembers affected networks across restarts (`YouTubeAddressFamily`).
+          - **Home Chip Filters, Background Vocals & Lyric Marquee:** Added Home feed chip filters, `[bg:]` background vocal rows in LRC files, clean timed-syllable word rendering, and playback-synced lyric strip marquee scrolling.
+          - **Remove Track from Playlist:** Delete tracks directly from both local and YouTube playlists via inline row controls and the context menu (preserving exact positions when duplicate tracks exist).
+          - **Auto Re-Sync YouTube Account:** Refreshes session cookies (keeping the active brand channel), library playlists, and liked songs automatically on reconnect, periodically, on window focus, and on library auth errors — alongside a toggle and **Re-sync now** action in Account & integrations.
+          - **Include Lyrics in Lossless Downloads:** Toggle in **Settings -> Downloads** to automatically look up and embed synced lyrics into downloaded lossless files (`FLAC`, `ALAC`, `WAV` with `.lrc` sidecar fallback).
+          - **Copy Log Playback Diagnostics:** Added **Copy log** to both row menus and the main player menu, exporting redacted per-track diagnostics including YouTube `/player` refusal reasons (`PlayabilityLog`) and desktop audio pipeline events.
 
-          #### Included from v1.10.3
-          - **OpenSubsonic Library & Search:** Connect Navidrome, Subsonic, or Airsonic servers under **Library -> Subsonic**.
-          - **Turntable Player Style & Layered Settings:** Switch between Default and Turntable main player layouts, customize Ambient Art Glow intensity, and spot Lossless / Hi-Res badges inside the queue.
-          - **Audio Stability, True Fullscreen & Navigation:** Configurable Windows audio buffers/transfer modes, Linux multi-app volume sync fixes, `F11` Windows fullscreen over the taskbar, and vertical scrollbars with an A-Z quick-jump bar.
+          #### Improvements & Fixes
+          - **A-Z Scrollbar Header Clearance:** Fixed alphabetical quick-jump scrolling on **Downloads** and **Local Music** so jumped rows sit clearly below floating sticky headers and active-letter highlights match the first row below the header.
+          - **Discord & Addon Connection Stability:** Prevented Ktor/Discord client shutdowns from closing the shared OkHttp dispatcher (`ProcessLifetimeExecutor`) and moved addon connection eviction off the caller thread (`connectionEvictor`).
+          - **Replay Chart Podcast Filter:** Excluded podcast entries from Replay song/artist/album charts while continuing to count their listening minutes.
 
           ---
 

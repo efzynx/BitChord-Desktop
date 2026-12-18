@@ -4,6 +4,30 @@ All notable changes to **BitChord Desktop** will be documented in this file.
 
 ---
 
+## [1.11.1] - 2026-12-18 (Synced with Upstream BitChord v1.11.1)
+
+BitChord Desktop v1.11.1 synchronizes the shared streaming, network, lyrics, and Home feed core with upstream BitChord **v1.11.1**, while introducing desktop playlist track removal, automatic YouTube account re-sync, synced lyric embedding for lossless downloads, Copy Log playback diagnostics, and an A-Z scrollbar clearance fix.
+
+### What's New
+- **Upstream v1.11.1 Core & Streaming Engine (`InnerTubeX 0.14.0`):** Upgraded to Kotlin `2.4.21` and `innertubex:0.14.0` to prevent serving expired stream URLs, recover cleanly from stream drops, race a second source when playback is slow to start, prioritize signed-in (`WEB_REMIX`) streams, and restore additional fallbacks (`VISIONOS_0_1` and `NewPipe`).
+- **Automatic Per-Network IPv4 Fallback:** When YouTube refuses every stream on a dual-stack network, BitChord retries over IPv4 and remembers networks that require IPv4 across restarts (`YouTubeAddressFamily`).
+- **Two New Music Video Fallbacks:** Added `visionOS` and `NewPipe` video-stream fallbacks in the desktop video player when primary video formats fail to resolve.
+- **Home Chip Filters & Background Vocals (`[bg:]`):** Added Home feed chip filtering, `[bg:]` background vocal rows in LRC lyrics, clean timed-syllable parsing without word splitting, and playback-synced lyric strip marquee scrolling.
+- **Remove Track from Playlist:** Remove tracks directly from both local and YouTube playlists via the row action button or context menu, indexed safely for duplicate songs.
+- **Auto Re-Sync YouTube Account:** Automatically refreshes YouTube Music session cookies (preserving the selected brand channel), playlists, and liked tracks when reconnecting, periodically, on window focus, or on library auth errors — plus a toggle and manual **Re-sync now** control in **Account & integrations** and the account selector.
+- **Include Lyrics in Lossless Downloads:** Automatically fetches and embeds synced lyrics when downloading lossless tracks (`FLAC`, `ALAC`, `WAV`) via `DesktopDownloadTagger`, with `<track>.lrc` sidecar fallback and cleanup on deletion, configurable in **Settings -> Downloads**.
+- **Copy Log Playback Diagnostics:** Added a **Copy log** row in song menus (both row menus and the main player) that copies per-track resolution telemetry and YouTube `/player` refusal reasons (`PlayabilityLog`) with sensitive tokens and cookies automatically redacted.
+
+### Improvements & Optimizations
+- **Podcast Exclusion from Replay Charts:** Podcast tracks are excluded from Replay top songs, artists, albums, and play counts while retaining their listened duration totals.
+- **Mirror Desktop Logs to Track Diagnostics:** Desktop audio engine, extension, and pre-cache log entries now mirror into the in-memory `TrackLog` buffer alongside playback traces for local and downloaded tracks.
+
+### Bug Fixes
+- **A-Z Scrollbar Header Clearance:** Jumping to a letter on **Downloads** or **Local Music** now clears floating sticky headers cleanly so the first matching song is never covered, and active-letter highlighting tracks the first row below the header.
+- **Discord & Addon Connection Stability:** Keeps the shared OkHttp dispatcher executor alive when Ktor/Discord clients close (`ProcessLifetimeExecutor`) and moves addon connection pool eviction off the caller thread (`connectionEvictor`).
+
+---
+
 ## [1.10.4] - 2026-12-15 (Hotfix for v1.10.3)
 
 BitChord Desktop v1.10.4 is a targeted hotfix release built on **v1.10.3**. It keeps all v1.10.3 features intact while resolving missing cover art on Discord Rich Presence and stale repository cache behavior on Fedora.

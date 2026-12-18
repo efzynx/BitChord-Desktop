@@ -13,7 +13,7 @@
 ### Aesthetic, High-Performance YouTube Music Client for Linux & Windows
 
 <p align="center">
-  <a href="https://github.com/efzynx/BitChord-Desktop/releases"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/badges/badge-release.svg" alt="Release v1.10.4" height="30" /></a>
+  <a href="https://github.com/efzynx/BitChord-Desktop/releases"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/badges/badge-release.svg" alt="Release v1.11.1" height="30" /></a>
   &nbsp;
   <a href="#download"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/badges/badge-platform.svg" alt="Linux &amp; Windows" height="30" /></a>
   &nbsp;
@@ -85,10 +85,11 @@ The architectural reconstruction, desktop porting, C++/FFmpeg optimizations, bug
 ### Aesthetic Interface & Experience
 - **Apple Music-Style & Turntable Main Players**: Switch between the classic Apple Music-inspired player bar and the selectable **Turntable** layout, with Liquid Glass chrome and an interactive blurred progress scrub on hover.
 - **Dynamic Color Palette & Ambient Art Glow**: Real-time Material color extraction directly from album artwork with independent glow intensity sliders for the player and main views.
-- **Smart Overflow Marquee & Quick Navigation**: Auto-scrolling horizontal marquee for titles/credits in compact windows, desktop vertical scrollbars, and an interactive A-Z quick-jump scrubber.
+- **Smart Overflow Marquee & Quick Navigation**: Auto-scrolling horizontal marquee for titles/credits in compact windows, synced lyric strip marquee, desktop vertical scrollbars, and a header-aware A-Z quick-jump scrubber.
 - **Multi-Artist & Album Navigation**: Clickable multi-artist credits and direct album jump buttons from the player bar.
-- **Synchronized Syllable Lyrics**: Frame-rate accurate word-by-word animated lyrics (powered by LRCLIB, BetterLyrics, YouTube Captions, KuGou, and local embedded tags).
-- **Animated Album Canvas & Replay '26**: Spotify Canvas motion artwork support alongside interactive Replay '26 recap stories and poster exports.
+- **Synchronized Syllable Lyrics & Background Vocals**: Frame-rate accurate word-by-word animated lyrics with `[bg:]` background vocal support (powered by LRCLIB, BetterLyrics, YouTube Captions, KuGou, and local embedded tags), plus automatic lyric embedding or `.lrc` sidecar export for lossless downloads (`FLAC`, `ALAC`, `WAV`).
+- **Animated Album Canvas & Replay '26**: Spotify Canvas motion artwork support alongside interactive Replay '26 recap stories (excluding podcasts from music charts while keeping total listening minutes) and poster exports.
+- **Playlist Management**: Direct track removal from both local and YouTube playlists via inline row controls and right-click context menus.
 - **Responsive Layout**: Seamless transition between wide-screen desktop mode, compact floating Mini Player styles, and true taskbar-covering fullscreen.
 
 ### Social & Collaborative Listening
@@ -110,8 +111,9 @@ The architectural reconstruction, desktop porting, C++/FFmpeg optimizations, bug
 ### System & Connectivity
 - **Native Discord RPC & Account Sync**: Local IPC via Unix Domain Sockets (Linux) and Named Pipes (Windows), plus in-app Discord account linking and live presence telemetry (sample rate, bitrate, Bit-Perfect status).
 - **Rust Extension Runtime & Audio Scrobbling**: Sandboxed Rust runtime (`desktopApp/native/extensions`) supporting Mornye/BYO extensions alongside Last.fm and ListenBrainz tracking.
-- **Local Library & Cloud Backups**: Real-time folder watching (`~/Music`, `~/Downloads`), offline downloads, and Google Drive / mobile backup restore.
-- **In-App Updater & Diagnostics**: Automatic SHA-256 verified updates on Linux AppImage, Windows EXE/MSI/ZIP, and `APT`/`DNF`/`AUR` commands with a built-in system diagnostics dashboard.
+- **Resilient Streaming & Per-Network IPv4 Fallback**: Powered by `InnerTubeX 0.14.0` with parallel hedged stream starts, signed-in `WEB_REMIX` prioritization, video fallback sources (`visionOS` / `NewPipe`), and automatic per-network IPv4 fallback memory.
+- **Local Library, Auto-Synced Accounts & Backups**: Real-time folder watching (`~/Music`, `~/Downloads`), offline downloads with optional lossless lyric embedding, automatic YouTube account session re-sync, and Google Drive / mobile backup restore.
+- **In-App Updater & Track Diagnostics**: Automatic SHA-256 verified updates on Linux AppImage, Windows EXE/MSI/ZIP, and `APT`/`DNF`/`AUR` commands, built-in system diagnostics, and one-click **Copy log** playback diagnostics with automatic secret redaction.
 
     </td>
   </tr>
@@ -167,11 +169,11 @@ Use your distribution's native package manager (`https://pkg-bitchord.efzyn.my.i
 
 | Platform | Package Format | Direct Download (Latest Stable) | Description |
 | :--- | :--- | :--- | :--- |
-| **Windows** | **Setup EXE** | [**Download .exe**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.4/BitChord-1.10.4.exe) | **Recommended**. Windows Setup installer with custom path support, Start Menu, and Desktop shortcuts. |
-| **Windows** | **MSI** | [**Download .msi**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.4/BitChord-1.10.4.msi) | Standard Windows Installer package for system-wide deployment. |
-| **Windows** | **ZIP (Portable)** | [**Download .zip**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.4/BitChord-1.10.4-windows-portable.zip) | Standalone portable archive with silent background runner (`BitChord.vbs`). |
-| **Linux** | **AppImage** | [**Download .AppImage**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.4/BitChord-1.10.4-x86_64.AppImage) | Universal portable Linux executable (no repository setup required). |
-| **Linux** | **Tar.gz** | [**Download .tar.gz**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.10.4/BitChord-1.10.4-linux-x64.tar.gz) | Portable archive with automated `install-desktop.sh` launcher script. |
+| **Windows** | **Setup EXE** | [**Download .exe**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.11.1/BitChord-1.11.1.exe) | **Recommended**. Windows Setup installer with custom path support, Start Menu, and Desktop shortcuts. |
+| **Windows** | **MSI** | [**Download .msi**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.11.1/BitChord-1.11.1.msi) | Standard Windows Installer package for system-wide deployment. |
+| **Windows** | **ZIP (Portable)** | [**Download .zip**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.11.1/BitChord-1.11.1-windows-portable.zip) | Standalone portable archive with silent background runner (`BitChord.vbs`). |
+| **Linux** | **AppImage** | [**Download .AppImage**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.11.1/BitChord-1.11.1-x86_64.AppImage) | Universal portable Linux executable (no repository setup required). |
+| **Linux** | **Tar.gz** | [**Download .tar.gz**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.11.1/BitChord-1.11.1-linux-x64.tar.gz) | Portable archive with automated `install-desktop.sh` launcher script. |
 
 > [!TIP]
 > Visit the [**BitChord Web Portal**](https://bitchord-desktop.my.id/) for distro-specific copy commands and one-click downloads, or [**DESKTOP.md**](DESKTOP.md) for offline/manual fallback packages (`.deb`, `.rpm`, `.pkg.tar.zst`) and uninstallation steps.

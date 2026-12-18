@@ -16,11 +16,13 @@ BitChord Desktop is a native, high-performance YouTube Music client primarily ma
 - Local Inter-Process Communication (IPC) via **Unix Domain Sockets** on Linux and **Named Pipes** on Windows, plus optional in-app Discord account linking in **Account & integrations** with a live RPC preview card.
 - Broadcasts real-time track metadata: title, artist, album art URL, playback state, elapsed duration, sample rate, bitrate, and **Bit-Perfect** output state.
 
-### 3. High-Fidelity Audio Engine, OpenSubsonic & Lyrics
+### 3. High-Fidelity Audio Engine, OpenSubsonic, Downloads & Lyrics
 - **FFmpeg 7.1 Decoding (JavaCPP) & OpenSubsonic**: Decoding support for Lossless Hi-Res audio (FLAC, ALAC, WAV) and standard web codecs (Opus, AAC, MP3, WebM), alongside native **OpenSubsonic** server integration (`Library -> Subsonic`, search, and Home shelves).
 - **PipeWire & WASAPI Audio Controls**: Native Linux PipeWire/PulseAudio shared-mode routing (`libpulse.so.0`) with clean ALSA Bit-Perfect D-Bus handoffs, plus configurable Windows WASAPI transfer mode (`Push` / `Event-Driven`) and buffer duration.
-- **Windowed Streaming & Pre-Cache**: Smooth chunked byte-range streaming with disk caching and 35s remote decode-ahead.
-- **Apple-Style & Turntable Main Players**: Switch between the Apple Music-inspired player bar and the selectable **Turntable** layout, with Liquid Glass, Ambient Art Glow intensity controls, clickable multi-artist links, and syllable-level synced lyrics (LRCLIB, BetterLyrics, YouTube Captions, KuGou, and embedded local tags).
+- **Windowed Streaming, Pre-Cache & Resilient Playback**: Smooth chunked byte-range streaming with disk caching, 35s remote decode-ahead, `InnerTubeX 0.14.0` hedged requests, Music Video fallback sources, and automatic per-network IPv4 fallback memory.
+- **Apple-Style & Turntable Main Players**: Switch between the Apple Music-inspired player bar and the selectable **Turntable** layout, with Liquid Glass, Ambient Art Glow intensity controls, clickable multi-artist links, playback-synced lyric strip marquee, and syllable-level + `[bg:]` synced lyrics (LRCLIB, BetterLyrics, YouTube Captions, KuGou, and embedded local tags).
+- **Offline Downloads, Playlists & Auto Account Re-Sync**: Option in **Settings -> Downloads** to embed synced lyrics into lossless tracks (`FLAC`, `ALAC`, `WAV` with `.lrc` sidecar fallback), direct track removal from local and YouTube playlists, and automatic YouTube session re-sync with brand-channel preservation.
+- **Track Diagnostics (`Copy log`)**: Built-in **Copy log** option in song menus that copies redacted track resolution logs and YouTube `/player` playability refusal reasons to the clipboard.
 
 ### 4. Listen Together (Party Mode)
 - **Real-Time Synchronized Playback**: Listen to music simultaneously with friends via `party.bitchord-desktop.my.id`, `share.bitchord-desktop.my.id`, and `bitchord://` deep links, accessible directly as an overlay from the Main Player option menu.
