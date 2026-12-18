@@ -13,7 +13,7 @@
 ### Aesthetic, High-Performance YouTube Music Client for Linux & Windows
 
 <p align="center">
-  <a href="https://github.com/efzynx/BitChord-Desktop/releases"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/badges/badge-release.svg" alt="Release v1.11.1" height="30" /></a>
+  <a href="https://github.com/efzynx/BitChord-Desktop/releases"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/badges/badge-release.svg" alt="Release v1.11.12" height="30" /></a>
   &nbsp;
   <a href="#download"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/badges/badge-platform.svg" alt="Linux &amp; Windows" height="30" /></a>
   &nbsp;
@@ -85,6 +85,7 @@ The architectural reconstruction, desktop porting, C++/FFmpeg optimizations, bug
 ### Aesthetic Interface & Experience
 - **Apple Music-Style & Turntable Main Players**: Switch between the classic Apple Music-inspired player bar and the selectable **Turntable** layout, with Liquid Glass chrome and an interactive blurred progress scrub on hover.
 - **Dynamic Color Palette & Ambient Art Glow**: Real-time Material color extraction directly from album artwork with independent glow intensity sliders for the player and main views.
+- **Winter & Christmas Edition Themes**: Selectable `Auto` (active December–February), `Winter`, `Christmas`, or `Off` seasonal editions featuring static frosted-glass SkSL shaders, configurable snowfall (`Off` / `Light` / `Medium` / `Heavy`), vector Christmas tree & fairy-light garlands, sidebar ornaments, and per-theme intensity/area sliders across **Default** and **Turntable** players.
 - **Smart Overflow Marquee & Quick Navigation**: Auto-scrolling horizontal marquee for titles/credits in compact windows, synced lyric strip marquee, desktop vertical scrollbars, and a header-aware A-Z quick-jump scrubber.
 - **Multi-Artist & Album Navigation**: Clickable multi-artist credits and direct album jump buttons from the player bar.
 - **Synchronized Syllable Lyrics & Background Vocals**: Frame-rate accurate word-by-word animated lyrics with `[bg:]` background vocal support (powered by LRCLIB, BetterLyrics, YouTube Captions, KuGou, and local embedded tags), plus automatic lyric embedding or `.lrc` sidecar export for lossless downloads (`FLAC`, `ALAC`, `WAV`).
@@ -169,11 +170,11 @@ Use your distribution's native package manager (`https://pkg-bitchord.efzyn.my.i
 
 | Platform | Package Format | Direct Download (Latest Stable) | Description |
 | :--- | :--- | :--- | :--- |
-| **Windows** | **Setup EXE** | [**Download .exe**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.11.1/BitChord-1.11.1.exe) | **Recommended**. Windows Setup installer with custom path support, Start Menu, and Desktop shortcuts. |
-| **Windows** | **MSI** | [**Download .msi**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.11.1/BitChord-1.11.1.msi) | Standard Windows Installer package for system-wide deployment. |
-| **Windows** | **ZIP (Portable)** | [**Download .zip**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.11.1/BitChord-1.11.1-windows-portable.zip) | Standalone portable archive with silent background runner (`BitChord.vbs`). |
-| **Linux** | **AppImage** | [**Download .AppImage**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.11.1/BitChord-1.11.1-x86_64.AppImage) | Universal portable Linux executable (no repository setup required). |
-| **Linux** | **Tar.gz** | [**Download .tar.gz**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.11.1/BitChord-1.11.1-linux-x64.tar.gz) | Portable archive with automated `install-desktop.sh` launcher script. |
+| **Windows** | **Setup EXE** | [**Download .exe**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.11.12/BitChord-1.11.12.exe) | **Recommended**. Windows Setup installer with custom path support, Start Menu, and Desktop shortcuts. |
+| **Windows** | **MSI** | [**Download .msi**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.11.12/BitChord-1.11.12.msi) | Standard Windows Installer package for system-wide deployment. |
+| **Windows** | **ZIP (Portable)** | [**Download .zip**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.11.12/BitChord-1.11.12-windows-portable.zip) | Standalone portable archive with silent background runner (`BitChord.vbs`). |
+| **Linux** | **AppImage** | [**Download .AppImage**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.11.12/BitChord-1.11.12-x86_64.AppImage) | Universal portable Linux executable (no repository setup required). |
+| **Linux** | **Tar.gz** | [**Download .tar.gz**](https://github.com/efzynx/BitChord-Desktop/releases/download/v1.11.12/BitChord-1.11.12-linux-x64.tar.gz) | Portable archive with automated `install-desktop.sh` launcher script. |
 
 > [!TIP]
 > Visit the [**BitChord Web Portal**](https://bitchord-desktop.my.id/) for distro-specific copy commands and one-click downloads, or [**DESKTOP.md**](DESKTOP.md) for offline/manual fallback packages (`.deb`, `.rpm`, `.pkg.tar.zst`) and uninstallation steps.

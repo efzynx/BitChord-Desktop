@@ -4,6 +4,20 @@ All notable changes to **BitChord Desktop** will be documented in this file.
 
 ---
 
+## [1.11.12] - 2026-12-18 (Winter & Christmas Edition)
+
+BitChord Desktop v1.11.12 builds on top of the synchronized **v1.11.1** upstream core to introduce a dedicated **Winter & Christmas Edition** featuring calendar-aware seasonal themes, static asymmetric frosted-glass SkSL shaders, configurable snowfall, handcrafted festive decorations across the browse window, Sidebar, Mini Player, and Main Player, plus per-theme advanced customization sliders.
+
+### What's New
+- **Seasonal Theme Engine (`Auto` / `Winter` / `Christmas` / `Off`):** Automatically activates **Winter Frost** during December through February and turns off outside winter dates in `Auto` mode, while letting you switch manually to **Winter**, **Christmas**, or **Off** anytime in **Settings -> Appearance**.
+- **Winter Frost Shaders & Crystal Ornaments:** Added static, asymmetric SkSL frosted-glass crystallization (`WINTER_FROST_GLASS_SKSL`) and window-pane hoarfrost (`WINDOW_FROST_OVERLAY_SKSL`) paired with delicate top frost drifts and hanging 6-point crystal star ornaments (`DesktopWinterOrnamentsOverlay`) designed to preserve UI legibility.
+- **Christmas Cozy Mode & Vector Ornaments:** Added a deep pine, crimson, and candlelit gold palette accompanied by a multi-tier snow-dusted vector Christmas tree (`DesktopChristmasTreeArtwork`), draped fairy-light pine garlands with hanging silk baubles (`DesktopChristmasGarlandBar`), and sidebar pine/holly ornament sprigs (`DesktopSidebarSeasonalDecor`).
+- **Snowfall Effect & Main Player Integration:** Added selectable `Off`, `Light`, `Medium`, and `Heavy` snowfall presets tied cleanly to `LocalUiAnimationsActive` (pausing automatically when Reduce Animation is active or the window is hidden), integrated across the main window, Sidebar, Mini Player cards/drawer, and both **Default** and **Turntable** Main Player styles.
+- **Advanced Seasonal Controls (`Settings -> Appearance -> Winter & Christmas edition`):** Added an expandable **Advanced settings** panel with independent sliders for **Frost intensity** (`25%–200%`), **Frost area width** (`40%–200%`), **Winter crystal ornaments** (`0%–200%`), **Christmas ornaments & lights** (`0%–200%`), **Festive warmth & glow** (`25%–200%`), and a **Reset to default** action.
+- **Full Desktop Localization:** Translated 30 new seasonal UI and advanced settings strings across all 16 supported desktop language XML catalogues.
+
+---
+
 ## [1.11.1] - 2026-12-18 (Synced with Upstream BitChord v1.11.1)
 
 BitChord Desktop v1.11.1 synchronizes the shared streaming, network, lyrics, and Home feed core with upstream BitChord **v1.11.1**, while introducing desktop playlist track removal, automatic YouTube account re-sync, synced lyric embedding for lossless downloads, Copy Log playback diagnostics, and an A-Z scrollbar clearance fix.

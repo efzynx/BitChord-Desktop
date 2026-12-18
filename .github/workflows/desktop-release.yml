@@ -317,7 +317,7 @@ jobs:
     env:
       VERSION: ${{ needs.prepare-release.outputs.version }}
       TAG_NAME: ${{ needs.prepare-release.outputs.tag_name }}
-      RELEASE_TITLE: BitChord Desktop ${{ needs.prepare-release.outputs.tag_name }} - Sync Upstream
+      RELEASE_TITLE: BitChord Desktop ${{ needs.prepare-release.outputs.tag_name }} - Winter & Christmas Edition
       IS_DRAFT: ${{ inputs.draft == true || github.event.inputs.draft == 'true' }}
       IS_PRERELEASE: ${{ inputs.prerelease == true || github.event.inputs.prerelease == 'true' || needs.prepare-release.outputs.is_prerelease == 'true' }}
     steps:
@@ -349,36 +349,33 @@ jobs:
           if [ "$IS_PRERELEASE" != "true" ]; then
             cat << 'EOF' >> release-notes.md
           <p align="center">
-            <img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/banners/banner-v1.11.1-bd.webp" alt="BitChord Desktop Release Banner" width="100%" />
+            <img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/banners/banner-v1.11.12-bd.webp" alt="BitChord Desktop Release Banner" width="100%" />
           </p>
 
           EOF
           else
             cat << 'EOF' >> release-notes.md
-          > **Pre-release Testing Notice:** This Release Candidate / Beta build is intended for testing the upstream 1.11.1 sync and new desktop features along with the SHA-256 verified in-app auto-updater before the final stable release.
+          > **Pre-release Testing Notice:** This Release Candidate / Beta build is intended for testing the Winter & Christmas Edition seasonal themes, frosted-glass shaders, and advanced settings along with the SHA-256 verified in-app auto-updater before the final stable release.
 
           EOF
           fi
           cat << 'EOF' >> release-notes.md
           # ${{ env.RELEASE_TITLE }}
 
-          BitChord Desktop ${{ env.VERSION }} is fully synchronized with upstream **BitChord v1.11.1**, upgrading the YouTube stream engine (`InnerTubeX 0.14.0` on Kotlin `2.4.21`), adding automatic per-network IPv4 fallback and `[bg:]` lyrics support, and introducing playlist track removal, automatic YouTube account re-sync, synced lyric embedding for lossless downloads, Copy Log diagnostics, and an A-Z scrollbar header clearance fix.
+          BitChord Desktop ${{ env.VERSION }} introduces the **Winter & Christmas Edition** built upon the synchronized **v1.11.1** upstream core (`InnerTubeX 0.14.0`, automatic IPv4 fallback, `[bg:]` lyrics, playlist management, auto account re-sync, and lossless lyric embedding).
 
           ---
 
           #### What's New
-          - **Upstream v1.11.1 Stream Engine (`InnerTubeX 0.14.0`):** Avoids already-expired stream links, recovers more cleanly when a stream drops, hedges slow track starts with parallel secondary lookups, prioritizes signed-in (`WEB_REMIX`) streams, and restores additional fallbacks (`VISIONOS_0_1`, `NewPipe`, and two Music Video fallbacks).
-          - **Automatic Per-Network IPv4 Fallback:** Retries YouTube playback over IPv4 when a dual-stack network refuses stream links and remembers affected networks across restarts (`YouTubeAddressFamily`).
-          - **Home Chip Filters, Background Vocals & Lyric Marquee:** Added Home feed chip filters, `[bg:]` background vocal rows in LRC files, clean timed-syllable word rendering, and playback-synced lyric strip marquee scrolling.
-          - **Remove Track from Playlist:** Delete tracks directly from both local and YouTube playlists via inline row controls and the context menu (preserving exact positions when duplicate tracks exist).
-          - **Auto Re-Sync YouTube Account:** Refreshes session cookies (keeping the active brand channel), library playlists, and liked songs automatically on reconnect, periodically, on window focus, and on library auth errors — alongside a toggle and **Re-sync now** action in Account & integrations.
-          - **Include Lyrics in Lossless Downloads:** Toggle in **Settings -> Downloads** to automatically look up and embed synced lyrics into downloaded lossless files (`FLAC`, `ALAC`, `WAV` with `.lrc` sidecar fallback).
-          - **Copy Log Playback Diagnostics:** Added **Copy log** to both row menus and the main player menu, exporting redacted per-track diagnostics including YouTube `/player` refusal reasons (`PlayabilityLog`) and desktop audio pipeline events.
+          - **Seasonal Theme Modes (`Auto` / `Winter` / `Christmas` / `Off`):** `Auto` activates **Winter Frost** automatically during winter dates (December through February) and disables itself outside winter, while allowing manual selection of **Winter**, **Christmas**, or **Off** anytime.
+          - **Winter Frost Shaders & Crystal Ornaments:** Static, asymmetric SkSL frosted-glass border crystallization (`WINTER_FROST_GLASS_SKSL`) and window hoarfrost vignette (`WINDOW_FROST_OVERLAY_SKSL`), delicate top snow drifts, and hanging 6-point ice crystal star ornaments without sacrificing legibility.
+          - **Christmas Cozy Mode & Ornaments:** Evergreen, crimson, and candlelit gold palettes paired with a multi-tier snow-dusted vector Christmas tree with wrapped gifts, draped fairy-light garlands with silk baubles, and sidebar pine/holly ornament sprigs.
+          - **Snowfall Effect & Full App Coverage:** Selectable `Off`, `Light`, `Medium`, and `Heavy` snowfall presets tied to `LocalUiAnimationsActive`, integrated across the browse window, Sidebar, Mini Player cards/drawer, and both **Default** and **Turntable** Main Player layouts.
+          - **Advanced Seasonal Sliders (`Settings -> Appearance -> Winter & Christmas edition`):** Independent sliders for **Frost intensity** (`25%–200%`), **Frost area width** (`40%–200%`), **Winter crystal ornaments** (`0%–200%`), **Christmas ornaments & lights** (`0%–200%`), **Festive warmth & glow** (`25%–200%`), and a **Reset to default** action across all 16 supported desktop languages.
 
-          #### Improvements & Fixes
-          - **A-Z Scrollbar Header Clearance:** Fixed alphabetical quick-jump scrolling on **Downloads** and **Local Music** so jumped rows sit clearly below floating sticky headers and active-letter highlights match the first row below the header.
-          - **Discord & Addon Connection Stability:** Prevented Ktor/Discord client shutdowns from closing the shared OkHttp dispatcher (`ProcessLifetimeExecutor`) and moved addon connection eviction off the caller thread (`connectionEvictor`).
-          - **Replay Chart Podcast Filter:** Excluded podcast entries from Replay song/artist/album charts while continuing to count their listening minutes.
+          #### Inherited From v1.11.1
+          - **Stream & Playback Resilience:** Upstream `InnerTubeX 0.14.0` engine, parallel hedged track starts, signed-in `WEB_REMIX` priority, Music Video fallbacks (`visionOS` / `NewPipe`), and automatic per-network IPv4 fallback memory.
+          - **Desktop Workflow Upgrades:** Playlist track deletion, automatic YouTube account re-sync, synced lyric embedding for lossless downloads (`FLAC`, `ALAC`, `WAV`), **Copy log** playback diagnostics, and A-Z scrollbar header clearance.
 
           ---
 
