@@ -53,7 +53,7 @@ export const DISCORD_INVITE_URL = 'https://discord.gg/wfwCUnfjdz'
 export const KOFI_URL = 'https://ko-fi.com/efzynx'
 export const TRAKTEER_URL = 'https://trakteer.id/efzyn/gift'
 export const REPO_SLUG = 'efzynx/BitChord-Desktop'
-export const FALLBACK_VERSION = 'v1.10.4'
+export const FALLBACK_VERSION = 'v1.11.1'
 
 export const SHOWCASE_STAGES: StageScreen[] = [
   {
@@ -93,8 +93,8 @@ export const SHOWCASE_STAGES: StageScreen[] = [
       id: 'Piringan vinyl\ndan lirik kata.',
     },
     description: {
-      en: 'Switch the player to a turntable layout with adjustable disc size and typography, synchronized word-by-word LRCLIB lyrics, and queue format badges.',
-      id: 'Ubah tampilan ke mode turntable dengan ukuran piringan dan tipografi yang bisa diatur, lirik per kata dari LRCLIB, serta penanda kualitas lagu di antrean.',
+      en: 'Switch the player to a turntable layout with adjustable disc size and typography, synchronized word-by-word and [bg:] lyrics, and queue format badges.',
+      id: 'Ubah tampilan ke mode turntable dengan ukuran piringan yang bisa diatur, lirik per kata beserta vokal latar [bg:], serta penanda kualitas lagu di antrean.',
     },
     anchorTagline: {
       en: 'Word-timed lyrics\nbeside the spinning disc.',

@@ -216,6 +216,51 @@ function isVerificationLine(text: string): boolean {
 
 export const FALLBACK_RELEASES: GitHubRelease[] = [
   {
+    id: 2,
+    tag_name: 'v1.11.1',
+    name: 'BitChord Desktop v1.11.1',
+    body: [
+      '## Highlights',
+      '- Synchronized with upstream BitChord v1.11.1: InnerTubeX 0.14.0 stream engine, automatic IPv4 network remembering, parallel hedged stream starts, new Music Video fallbacks, Home chip filters, [bg:] background vocals, and Discord/addon stability fixes.',
+      '- Added Remove track from playlist (local and YouTube playlists), Auto re-sync YouTube account, Include synced lyrics in lossless downloads, and Copy log diagnostics in song menus.',
+      '- Fixed the A-Z alphabet scrollbar jump offset so the first matching row stays visible beneath floating sticky headers.',
+    ].join('\n'),
+    html_url: `https://github.com/${REPO_SLUG}/releases/tag/v1.11.1`,
+    published_at: '2026-12-18T00:00:00Z',
+    draft: false,
+    prerelease: false,
+    assets: [
+      {
+        name: 'BitChord-1.11.1.exe',
+        browser_download_url: `https://github.com/${REPO_SLUG}/releases/download/v1.11.1/BitChord-1.11.1.exe`,
+      },
+      {
+        name: 'BitChord-1.11.1.msi',
+        browser_download_url: `https://github.com/${REPO_SLUG}/releases/download/v1.11.1/BitChord-1.11.1.msi`,
+      },
+      {
+        name: 'BitChord-1.11.1-windows-portable.zip',
+        browser_download_url: `https://github.com/${REPO_SLUG}/releases/download/v1.11.1/BitChord-1.11.1-windows-portable.zip`,
+      },
+      {
+        name: 'BitChord-1.11.1-x86_64.AppImage',
+        browser_download_url: `https://github.com/${REPO_SLUG}/releases/download/v1.11.1/BitChord-1.11.1-x86_64.AppImage`,
+      },
+      {
+        name: 'bitchord_1.11.1_amd64.deb',
+        browser_download_url: `https://github.com/${REPO_SLUG}/releases/download/v1.11.1/bitchord_1.11.1_amd64.deb`,
+      },
+      {
+        name: 'bitchord-1.11.1.x86_64.rpm',
+        browser_download_url: `https://github.com/${REPO_SLUG}/releases/download/v1.11.1/bitchord-1.11.1.x86_64.rpm`,
+      },
+      {
+        name: 'bitchord-1.11.1-1-x86_64.pkg.tar.zst',
+        browser_download_url: `https://github.com/${REPO_SLUG}/releases/download/v1.11.1/bitchord-1.11.1-1-x86_64.pkg.tar.zst`,
+      },
+    ],
+  },
+  {
     id: 1,
     tag_name: 'v1.10.4',
     name: 'BitChord Desktop v1.10.4',
