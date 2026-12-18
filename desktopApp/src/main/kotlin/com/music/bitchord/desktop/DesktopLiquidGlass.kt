@@ -397,6 +397,8 @@ internal fun Modifier.desktopLiquidGlass(
     surfaceTint: Color? = null,
     tintAlpha: Float = LIQUID_SURFACE_ALPHA,
     borderAlpha: Float = 0.16f,
+    frostStrength: Float = 1.0f,
+    frostSeedBias: Float = 13.5f,
 ): Modifier {
     val liquidGlass by DesktopAppearanceSettings.liquidGlass.collectAsState()
     val level by DesktopAppearanceSettings.liquidGlassLevel.collectAsState()
@@ -409,7 +411,7 @@ internal fun Modifier.desktopLiquidGlass(
     val isDark = palette.isDark
 
     if (!liquidGlass || !DesktopPlatform.supportsLiquidGlass || reduceDynamicBlur) {
-        return this
+        return this.desktopSeasonalGlassFrost(shape, frostStrength = frostStrength, seedBias = frostSeedBias)
     }
     val hasRefraction = !glassPerformance && level.useRefraction
     val themeAlphaFactor = when {
@@ -439,6 +441,7 @@ internal fun Modifier.desktopLiquidGlass(
                 disableBlendEffects = disableBlendEffects,
             ),
         )
+        .desktopSeasonalGlassFrost(shape, frostStrength = frostStrength, seedBias = frostSeedBias)
 }
 
 /**

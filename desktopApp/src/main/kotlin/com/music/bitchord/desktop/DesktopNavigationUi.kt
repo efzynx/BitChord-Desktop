@@ -900,6 +900,8 @@ internal fun DesktopSidebar(
     val effectiveMaterial = rememberEffectiveWindowBackdrop()
     val useOpaqueShadow = effectiveMaterial == DesktopBackdrop.OFF
 
+    val seasonalTheme = LocalDesktopSeasonalTheme.current
+    val seasonalVisualEffects by DesktopAppearanceSettings.seasonalVisualEffects.collectAsState()
     Box(
         Modifier
             .width(animatedSidebarWidth)
@@ -917,7 +919,9 @@ internal fun DesktopSidebar(
                         .clip(sidebarShape)
                         .desktopSidebarGlass(sidebarShape)
                 } else {
-                    Modifier.desktopWindowGlass(DesktopChromeEdge.END, fade = 0.07f)
+                    Modifier
+                        .desktopWindowGlass(DesktopChromeEdge.END, fade = 0.07f)
+                        .desktopSeasonalGlassFrost(RectangleShape, frostStrength = 0.92f, seedBias = 27.4f)
                 },
             ),
     ) {
@@ -1534,6 +1538,13 @@ internal fun DesktopSidebar(
         }
         }
         }
+        DesktopSidebarSeasonalDecor(
+            theme = seasonalTheme,
+            visualEffects = seasonalVisualEffects,
+            isDark = DesktopIsDark,
+            minimized = minimized,
+            modifier = Modifier.matchParentSize(),
+        )
         if (!floatingSidebarGlass) {
             Box(
                 Modifier

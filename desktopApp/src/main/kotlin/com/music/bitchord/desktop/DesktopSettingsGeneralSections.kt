@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BarChart
@@ -83,6 +84,17 @@ internal fun LazyListScope.desktopSettingsAppearanceSection(
 ) {
     item(key = "cat_appearance_ui") {
         val themeMode by DesktopAppearanceSettings.themeMode.collectAsState()
+        val seasonalMode by DesktopAppearanceSettings.seasonalThemeMode.collectAsState()
+        val snowfallIntensity by DesktopAppearanceSettings.snowfallIntensity.collectAsState()
+        val seasonalVisualEffects by DesktopAppearanceSettings.seasonalVisualEffects.collectAsState()
+        val frostIntensity by DesktopAppearanceSettings.seasonalFrostIntensity.collectAsState()
+        val frostSpread by DesktopAppearanceSettings.seasonalFrostSpread.collectAsState()
+        val winterOrnaments by DesktopAppearanceSettings.seasonalWinterOrnaments.collectAsState()
+        val christmasOrnaments by DesktopAppearanceSettings.seasonalChristmasOrnaments.collectAsState()
+        val christmasGlow by DesktopAppearanceSettings.seasonalChristmasGlow.collectAsState()
+        val resolvedSeasonal = remember(seasonalMode) {
+            DesktopAppearanceSettings.resolveSeasonalTheme(seasonalMode)
+        }
         val reduceAnim by DesktopAppearanceSettings.reduceAnimation.collectAsState()
         val smoothTransitions by DesktopAppearanceSettings.smoothTransitions.collectAsState()
         val reduceBlur by DesktopAppearanceSettings.reduceDynamicBlur.collectAsState()
@@ -96,6 +108,8 @@ internal fun LazyListScope.desktopSettingsAppearanceSection(
         val liquidGlassSupported = DesktopPlatform.supportsLiquidGlass
         val hideVolume by DesktopAppearanceSettings.hideVolumeBar.collectAsState()
         var themeOpen by remember { mutableStateOf(false) }
+        var seasonalOpen by remember { mutableStateOf(false) }
+        var seasonalAdvancedOpen by remember { mutableStateOf(false) }
         var glassCustomizeOpen by remember { mutableStateOf(false) }
         var glassAdvancedOpen by remember { mutableStateOf(false) }
         var ambientCustomizeOpen by remember { mutableStateOf(false) }
@@ -110,6 +124,30 @@ internal fun LazyListScope.desktopSettingsAppearanceSection(
             DesktopStrings["dark", "Dark"],
         )
         val themeLabel = themeOptions[DesktopThemeMode.entries.indexOf(themeMode).coerceAtLeast(0)]
+        val seasonalModeOptions = listOf(
+            DesktopStrings["d_seasonal_mode_auto", "Auto"],
+            DesktopStrings["d_seasonal_mode_winter", "Winter"],
+            DesktopStrings["d_seasonal_mode_christmas", "Christmas"],
+            DesktopStrings["d_seasonal_mode_off", "Off"],
+        )
+        val seasonalModeLabel = when (seasonalMode) {
+            DesktopSeasonalThemeMode.AUTO -> {
+                if (resolvedSeasonal == ResolvedSeasonalTheme.WINTER) {
+                    DesktopStrings["d_seasonal_auto_active_winter", "Auto (Winter active)"]
+                } else {
+                    DesktopStrings["d_seasonal_auto_inactive", "Auto (Off until Dec)"]
+                }
+            }
+            DesktopSeasonalThemeMode.WINTER -> DesktopStrings["d_seasonal_mode_winter", "Winter"]
+            DesktopSeasonalThemeMode.CHRISTMAS -> DesktopStrings["d_seasonal_mode_christmas", "Christmas"]
+            DesktopSeasonalThemeMode.OFF -> DesktopStrings["d_seasonal_mode_off", "Off"]
+        }
+        val snowOptions = listOf(
+            DesktopStrings["d_snow_off", "Off"],
+            DesktopStrings["d_snow_light", "Light"],
+            DesktopStrings["d_snow_medium", "Medium"],
+            DesktopStrings["d_snow_heavy", "Heavy"],
+        )
         DesktopSearchableGroup(
             search = search,
             header = DesktopStrings["appearance", "Appearance"],
@@ -133,6 +171,177 @@ internal fun LazyListScope.desktopSettingsAppearanceSection(
                             DesktopAppearanceSettings.setThemeMode(DesktopThemeMode.entries[index])
                         },
                     )
+                }
+            }
+            val seasonalTitle = DesktopStrings["d_seasonal_theme_title", "Winter & Christmas edition"]
+            row(
+                seasonalTitle,
+                "winter", "christmas", "natal", "snow", "holiday", "seasonal", "musiman", "salju",
+                "frost", "beku", "spread", "area", "ornaments", "ornamen", "glow", "lights", "advanced",
+            ) {
+                DesktopExpandableSettingsBranch(
+                    icon = Icons.Rounded.AcUnit,
+                    title = seasonalTitle,
+                    subtitle = DesktopStrings[
+                        "d_seasonal_theme_subtitle",
+                        "Auto enables Winter Frost from December through February and turns off outside winter, or choose Winter, Christmas, or Off manually.",
+                    ],
+                    value = seasonalModeLabel,
+                    expanded = seasonalOpen || searching,
+                    onToggleExpand = { seasonalOpen = !seasonalOpen },
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        PillSegmentedControl(
+                            options = seasonalModeOptions,
+                            selectedIndex = DesktopSeasonalThemeMode.entries.indexOf(seasonalMode).coerceAtLeast(0),
+                            onSelect = { index ->
+                                DesktopAppearanceSettings.setSeasonalThemeMode(DesktopSeasonalThemeMode.entries[index])
+                            },
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = DesktopStrings["d_snowfall_intensity_title", "Snowfall effect"],
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                                color = DesktopSecondary,
+                            )
+                            PillSegmentedControl(
+                                options = snowOptions,
+                                selectedIndex = DesktopSnowfallIntensity.entries.indexOf(snowfallIntensity).coerceAtLeast(0),
+                                onSelect = { index ->
+                                    DesktopAppearanceSettings.setSnowfallIntensity(DesktopSnowfallIntensity.entries[index])
+                                },
+                            )
+                        }
+                        DesktopSettingsRow(
+                            icon = Icons.Rounded.AcUnit,
+                            title = DesktopStrings["d_seasonal_effects_title", "Holiday glow & frost accents"],
+                            subtitle = DesktopStrings[
+                                "d_seasonal_effects_subtitle",
+                                "Adds subtle winter aurora or warm Christmas glow, frost rim highlights, and seasonal badges.",
+                            ],
+                            trailing = {
+                                Switch(
+                                    checked = seasonalVisualEffects,
+                                    onCheckedChange = DesktopAppearanceSettings::setSeasonalVisualEffects,
+                                    colors = desktopSwitchColors(),
+                                )
+                            },
+                            onClick = { DesktopAppearanceSettings.setSeasonalVisualEffects(!seasonalVisualEffects) },
+                        )
+                        HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                        val isDefaultSeasonalAdvanced =
+                            kotlin.math.abs(frostIntensity - DesktopAppearanceSettings.DEFAULT_SEASONAL_FROST_INTENSITY) < 0.01f &&
+                                kotlin.math.abs(frostSpread - DesktopAppearanceSettings.DEFAULT_SEASONAL_FROST_SPREAD) < 0.01f &&
+                                kotlin.math.abs(winterOrnaments - DesktopAppearanceSettings.DEFAULT_SEASONAL_ORNAMENTS) < 0.01f &&
+                                kotlin.math.abs(christmasOrnaments - DesktopAppearanceSettings.DEFAULT_SEASONAL_ORNAMENTS) < 0.01f &&
+                                kotlin.math.abs(christmasGlow - DesktopAppearanceSettings.DEFAULT_SEASONAL_CHRISTMAS_GLOW) < 0.01f
+                        val seasonalAdvancedSummary = when (resolvedSeasonal) {
+                            ResolvedSeasonalTheme.CHRISTMAS -> DesktopStrings.format(
+                                "d_seasonal_advanced_summary_christmas",
+                                (christmasOrnaments * 100f).roundToInt(),
+                                (christmasGlow * 100f).roundToInt(),
+                                fallback = "Ornaments %1\$d%% · Glow %2\$d%%",
+                            )
+                            else -> DesktopStrings.format(
+                                "d_seasonal_advanced_summary_winter",
+                                (frostIntensity * 100f).roundToInt(),
+                                (frostSpread * 100f).roundToInt(),
+                                (winterOrnaments * 100f).roundToInt(),
+                                fallback = "Frost %1\$d%% · Area %2\$d%% · Ornaments %3\$d%%",
+                            )
+                        }
+                        DesktopExpandableSubBranch(
+                            title = DesktopStrings["d_seasonal_advanced_title", "Advanced settings"],
+                            subtitle = seasonalAdvancedSummary,
+                            expanded = seasonalAdvancedOpen || searching,
+                            onToggleExpand = { seasonalAdvancedOpen = !seasonalAdvancedOpen },
+                            insetStart = 0.dp,
+                        ) {
+                            Text(
+                                text = DesktopStrings["d_seasonal_mode_winter", "Winter"],
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DesktopAccent,
+                            )
+                            DesktopPercentScaleSlider(
+                                title = DesktopStrings["d_seasonal_frost_intensity_title", "Frost intensity"],
+                                subtitle = DesktopStrings[
+                                    "d_seasonal_frost_intensity_hint",
+                                    "Adjusts how dense and bright the frosted ice layer appears on glass and window borders.",
+                                ],
+                                value = frostIntensity,
+                                min = DesktopAppearanceSettings.MIN_SEASONAL_FROST_INTENSITY,
+                                max = DesktopAppearanceSettings.MAX_SEASONAL_FROST_INTENSITY,
+                                onValueChange = DesktopAppearanceSettings::setSeasonalFrostIntensity,
+                            )
+                            HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                            DesktopPercentScaleSlider(
+                                title = DesktopStrings["d_seasonal_frost_spread_title", "Frost area width"],
+                                subtitle = DesktopStrings[
+                                    "d_seasonal_frost_spread_hint",
+                                    "Controls how far inward the creeping ice reaches from corners and edges.",
+                                ],
+                                value = frostSpread,
+                                min = DesktopAppearanceSettings.MIN_SEASONAL_FROST_SPREAD,
+                                max = DesktopAppearanceSettings.MAX_SEASONAL_FROST_SPREAD,
+                                onValueChange = DesktopAppearanceSettings::setSeasonalFrostSpread,
+                            )
+                            HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                            DesktopPercentScaleSlider(
+                                title = DesktopStrings["d_seasonal_winter_ornaments_title", "Winter crystal ornaments"],
+                                subtitle = DesktopStrings[
+                                    "d_seasonal_winter_ornaments_hint",
+                                    "Adjusts the number of hanging ice crystal stars and corner filigree ornaments (0% hides them).",
+                                ],
+                                value = winterOrnaments,
+                                min = DesktopAppearanceSettings.MIN_SEASONAL_ORNAMENTS,
+                                max = DesktopAppearanceSettings.MAX_SEASONAL_ORNAMENTS,
+                                onValueChange = DesktopAppearanceSettings::setSeasonalWinterOrnaments,
+                            )
+                            HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                            Text(
+                                text = DesktopStrings["d_seasonal_mode_christmas", "Christmas"],
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DesktopAccent,
+                            )
+                            DesktopPercentScaleSlider(
+                                title = DesktopStrings["d_seasonal_christmas_ornaments_title", "Christmas ornaments & lights"],
+                                subtitle = DesktopStrings[
+                                    "d_seasonal_christmas_ornaments_hint",
+                                    "Controls how many fairy lights, hanging baubles, tree ornaments, and sidebar holly berries appear.",
+                                ],
+                                value = christmasOrnaments,
+                                min = DesktopAppearanceSettings.MIN_SEASONAL_ORNAMENTS,
+                                max = DesktopAppearanceSettings.MAX_SEASONAL_ORNAMENTS,
+                                onValueChange = DesktopAppearanceSettings::setSeasonalChristmasOrnaments,
+                            )
+                            HorizontalDivider(thickness = 0.5.dp, color = DesktopCardEdge)
+                            DesktopPercentScaleSlider(
+                                title = DesktopStrings["d_seasonal_christmas_glow_title", "Festive warmth & glow"],
+                                subtitle = DesktopStrings[
+                                    "d_seasonal_christmas_glow_hint",
+                                    "Adjusts the ambient candlelight aura, fairy-light bloom, and golden glass rim shimmer.",
+                                ],
+                                value = christmasGlow,
+                                min = DesktopAppearanceSettings.MIN_SEASONAL_CHRISTMAS_GLOW,
+                                max = DesktopAppearanceSettings.MAX_SEASONAL_CHRISTMAS_GLOW,
+                                onValueChange = DesktopAppearanceSettings::setSeasonalChristmasGlow,
+                            )
+                            if (!isDefaultSeasonalAdvanced) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                ) {
+                                    DesktopGlassPillButton(
+                                        text = DesktopStrings["reset_to_default", "Reset to default"],
+                                        onClick = DesktopAppearanceSettings::resetSeasonalAdvanced,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
             row(DesktopStrings["reduce_animation", "Reduce animation"], "animation", "motion", "performance") {

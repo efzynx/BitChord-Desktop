@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -385,12 +386,17 @@ internal fun DesktopWelcomeModal(
 ) {
     val hour = remember { LocalTime.now().hour }
     val greeting = remember(hour, listenerName) { resolveWelcomeGreeting(hour, listenerName) }
+    val seasonalTheme = LocalDesktopSeasonalTheme.current
+    val seasonalVisualEffects by DesktopAppearanceSettings.seasonalVisualEffects.collectAsState()
 
     DesktopDialogPanel(
         onDismiss = onDismiss,
         maxWidth = 440,
         popup = true,
     ) {
+        if (seasonalVisualEffects && seasonalTheme != ResolvedSeasonalTheme.NONE) {
+            DesktopSeasonalAccentLine(theme = seasonalTheme)
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -420,17 +426,25 @@ internal fun DesktopWelcomeModal(
                         fontWeight = FontWeight.Bold,
                         color = DesktopInk,
                     )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = DesktopStrings.format(
-                            "d_welcome_version_subtitle",
-                            DesktopSystemInfo.appVersion,
-                            fallback = "BitChord Desktop v%s",
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = DesktopAccent,
-                    )
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = DesktopStrings.format(
+                                "d_welcome_version_subtitle",
+                                DesktopSystemInfo.appVersion,
+                                fallback = "BitChord Desktop v%s",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = DesktopAccent,
+                        )
+                        if (seasonalVisualEffects && seasonalTheme != ResolvedSeasonalTheme.NONE) {
+                            DesktopSeasonalBadge(theme = seasonalTheme)
+                        }
+                    }
                 }
             }
 

@@ -60,6 +60,7 @@ internal fun DesktopPlayerSheet(
     visible: Boolean,
     onDismiss: () -> Unit,
     showCloseButton: Boolean = true,
+    mainPlayerStyle: DesktopMainPlayerStyle = DesktopMainPlayerStyle.DEFAULT,
     playerHaze: HazeState = remember { HazeState() },
     playerBackdrop: DesktopLayerBackdrop = rememberDesktopLayerBackdrop(),
     content: @Composable BoxScope.(windowWidth: Dp, windowHeight: Dp) -> Unit,
@@ -71,6 +72,10 @@ internal fun DesktopPlayerSheet(
 
     val liquidGlass by DesktopAppearanceSettings.liquidGlass.collectAsState()
     val reduceDynamicBlur by DesktopAppearanceSettings.reduceDynamicBlur.collectAsState()
+    val snowfallIntensity by DesktopAppearanceSettings.snowfallIntensity.collectAsState()
+    val seasonalVisualEffects by DesktopAppearanceSettings.seasonalVisualEffects.collectAsState()
+    val seasonalTheme = LocalDesktopSeasonalTheme.current
+    val isDark = DesktopIsDark
     val glassRecordActive = liquidGlass && DesktopPlatform.supportsLiquidGlass && !reduceDynamicBlur
     val videoFullscreen by DesktopPlayerHost.videoFullscreen.collectAsState()
 
@@ -120,6 +125,14 @@ internal fun DesktopPlayerSheet(
                         .desktopLayerBackdrop(playerBackdrop, enabled = glassRecordActive),
                 ) {
                     content(windowWidth, windowHeight)
+                    DesktopPlayerSeasonalOverlay(
+                        theme = seasonalTheme,
+                        intensity = snowfallIntensity,
+                        visualEffects = seasonalVisualEffects,
+                        mainPlayerStyle = mainPlayerStyle,
+                        windowWidth = windowWidth,
+                        windowHeight = windowHeight,
+                    )
                 }
                 if (!videoFullscreen && showCloseButton) {
                     DesktopClosePlayerButton(

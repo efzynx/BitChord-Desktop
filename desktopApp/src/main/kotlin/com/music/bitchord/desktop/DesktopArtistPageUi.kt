@@ -559,6 +559,8 @@ internal fun DesktopPageBackdrop(
 ) {
     val disableBlendEffects by DesktopAppearanceSettings.disableBlendEffects.collectAsState()
     val glowIntensity by DesktopAppearanceSettings.ambientWindowGlowIntensity.collectAsState()
+    val seasonalVisualEffects by DesktopAppearanceSettings.seasonalVisualEffects.collectAsState()
+    val seasonalTheme = LocalDesktopSeasonalTheme.current
     val isDark = DesktopIsDark
     val bg = DesktopBackground
     Box(
@@ -566,6 +568,12 @@ internal fun DesktopPageBackdrop(
             .fillMaxSize()
             .then(if (transparentBase) Modifier else Modifier.background(bg)),
     ) {
+        if (seasonalVisualEffects && seasonalTheme != ResolvedSeasonalTheme.NONE && !disableBlendEffects) {
+            DesktopSeasonalAmbientLayer(
+                theme = seasonalTheme,
+                isDark = isDark,
+            )
+        }
         if (artworkUrl == null || disableBlendEffects || glowIntensity <= 0.001f) return@Box
         Box(
             Modifier

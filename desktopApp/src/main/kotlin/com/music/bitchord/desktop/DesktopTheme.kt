@@ -94,46 +94,141 @@ internal val DesktopLightPalette = DesktopPalette(
 
 internal val LocalDesktopPalette = staticCompositionLocalOf { DesktopDarkPalette }
 
+internal val LocalDesktopSeasonalTheme = staticCompositionLocalOf { ResolvedSeasonalTheme.NONE }
+
+internal fun resolveDesktopPalette(
+    isDark: Boolean,
+    seasonal: ResolvedSeasonalTheme = ResolvedSeasonalTheme.NONE,
+): DesktopPalette = when (seasonal) {
+    ResolvedSeasonalTheme.NONE -> if (isDark) DesktopDarkPalette else DesktopLightPalette
+    ResolvedSeasonalTheme.WINTER -> if (isDark) {
+        DesktopDarkPalette.copy(
+            background = Color(0xFF151C26),
+            surface = Color(0xFF0C121B),
+            surfaceRaised = Color(0xFF192230),
+            glass = Color(0x6B182332),
+            glassStrong = Color(0xD20D141F),
+            barGlass = Color(0xB81C2838),
+            barEdge = Color(0x3D8CE0FF),
+            accent = Color(0xFF8EE2FF),
+            onAccent = Color(0xFF071622),
+            secondary = Color(0xFF9EB3C8),
+            divider = Color(0xFF263344),
+            cardFill = Color(0xFA141C27),
+            cardEdge = Color(0x3393D8F8),
+            rowHover = Color(0x1E8CE0FF),
+            settingsCardGlassBase = Color(0xFF111924),
+            settingsCardSolid = Color(0xFF182230),
+            liquidGlassTint = Color(0xFF121C29),
+        )
+    } else {
+        DesktopLightPalette.copy(
+            background = Color(0xFFF4F9FF),
+            surface = Color(0xFFECF4FD),
+            surfaceRaised = Color(0xFFE1ECF9),
+            glass = Color(0x66EAF4FF),
+            glassStrong = Color(0xDEF6FAFF),
+            barGlass = Color(0x7AEFF7FF),
+            barEdge = Color(0x300284C7),
+            accent = Color(0xFF0277BD),
+            onAccent = Color.White,
+            secondary = Color(0xFF42586E),
+            divider = Color(0xFFD6E4F3),
+            cardFill = Color(0xF0F7FBFF),
+            cardEdge = Color(0x280284C7),
+            rowHover = Color(0x0E0284C7),
+            settingsCardGlassBase = Color(0xFFF8FBFF),
+            settingsCardSolid = Color(0xFFEAF2FC),
+            liquidGlassTint = Color(0xFFF4F9FF),
+        )
+    }
+    ResolvedSeasonalTheme.CHRISTMAS -> if (isDark) {
+        DesktopDarkPalette.copy(
+            background = Color(0xFF141B17),
+            surface = Color(0xFF0B110E),
+            surfaceRaised = Color(0xFF1A241E),
+            glass = Color(0x6B18231D),
+            glassStrong = Color(0xD20C130F),
+            barGlass = Color(0xB81D2721),
+            barEdge = Color(0x45FCD34D),
+            accent = Color(0xFFFF5259),
+            onAccent = Color.White,
+            secondary = Color(0xFFA7B7AC),
+            divider = Color(0xFF28362D),
+            cardFill = Color(0xFA141D18),
+            cardEdge = Color(0x38FBBF24),
+            rowHover = Color(0x1EFF5259),
+            settingsCardGlassBase = Color(0xFF111A15),
+            settingsCardSolid = Color(0xFF18231D),
+            liquidGlassTint = Color(0xFF121C16),
+        )
+    } else {
+        DesktopLightPalette.copy(
+            background = Color(0xFFFFFBF7),
+            surface = Color(0xFFFAF3EC),
+            surfaceRaised = Color(0xFFF2E7DC),
+            glass = Color(0x66FDF6EE),
+            glassStrong = Color(0xDEFFFDF9),
+            barGlass = Color(0x7AFFFAF4),
+            barEdge = Color(0x33B91C1C),
+            accent = Color(0xFFC62828),
+            onAccent = Color.White,
+            secondary = Color(0xFF5A4E49),
+            divider = Color(0xFFE8D8CA),
+            cardFill = Color(0xF0FFFDF9),
+            cardEdge = Color(0x28B91C1C),
+            rowHover = Color(0x0EC62828),
+            settingsCardGlassBase = Color(0xFFFFFBF7),
+            settingsCardSolid = Color(0xFFF7EEE4),
+            liquidGlassTint = Color(0xFFFFFAF4),
+        )
+    }
+}
+
 internal fun resolveDarkTheme(mode: DesktopThemeMode, systemDark: Boolean): Boolean = when (mode) {
     DesktopThemeMode.SYSTEM -> systemDark
     DesktopThemeMode.LIGHT -> false
     DesktopThemeMode.DARK -> true
 }
 
-internal fun desktopColorSchemeFor(isDark: Boolean): ColorScheme = if (isDark) {
-    val p = DesktopDarkPalette
-    darkColorScheme(
-        primary = p.accent,
-        onPrimary = p.onAccent,
-        primaryContainer = Color.White.copy(alpha = 0.16f),
-        onPrimaryContainer = Color.White,
-        background = p.background,
-        onBackground = p.ink,
-        surface = p.surface,
-        onSurface = p.ink,
-        surfaceVariant = p.surfaceRaised,
-        onSurfaceVariant = p.secondary,
-        outline = p.divider,
-        outlineVariant = p.divider,
-        surfaceTint = p.accent,
-    )
-} else {
-    val p = DesktopLightPalette
-    lightColorScheme(
-        primary = p.accent,
-        onPrimary = p.onAccent,
-        primaryContainer = Color.Black.copy(alpha = 0.08f),
-        onPrimaryContainer = Color.Black,
-        background = p.background,
-        onBackground = p.ink,
-        surface = p.surface,
-        onSurface = p.ink,
-        surfaceVariant = p.surfaceRaised,
-        onSurfaceVariant = p.secondary,
-        outline = p.divider,
-        outlineVariant = p.divider,
-        surfaceTint = p.accent,
-    )
+internal fun desktopColorSchemeFor(
+    isDark: Boolean,
+    seasonal: ResolvedSeasonalTheme = ResolvedSeasonalTheme.NONE,
+): ColorScheme {
+    val p = resolveDesktopPalette(isDark, seasonal)
+    return if (p.isDark) {
+        darkColorScheme(
+            primary = p.accent,
+            onPrimary = p.onAccent,
+            primaryContainer = p.accent.copy(alpha = 0.18f),
+            onPrimaryContainer = p.ink,
+            background = p.background,
+            onBackground = p.ink,
+            surface = p.surface,
+            onSurface = p.ink,
+            surfaceVariant = p.surfaceRaised,
+            onSurfaceVariant = p.secondary,
+            outline = p.divider,
+            outlineVariant = p.divider,
+            surfaceTint = p.accent,
+        )
+    } else {
+        lightColorScheme(
+            primary = p.accent,
+            onPrimary = p.onAccent,
+            primaryContainer = p.accent.copy(alpha = 0.12f),
+            onPrimaryContainer = p.ink,
+            background = p.background,
+            onBackground = p.ink,
+            surface = p.surface,
+            onSurface = p.ink,
+            surfaceVariant = p.surfaceRaised,
+            onSurfaceVariant = p.secondary,
+            outline = p.divider,
+            outlineVariant = p.divider,
+            surfaceTint = p.accent,
+        )
+    }
 }
 
 internal val DesktopInk: Color

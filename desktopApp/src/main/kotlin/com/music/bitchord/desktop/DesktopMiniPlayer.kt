@@ -385,9 +385,14 @@ internal fun DesktopMiniPlayerWindowHost() {
     val snapshot by DesktopMiniPlayer.snapshot.collectAsState()
     val mainWindowVisible by DesktopWindowVisibility.visible.collectAsState()
     val themeMode by DesktopAppearanceSettings.themeMode.collectAsState()
+    val seasonalThemeMode by DesktopAppearanceSettings.seasonalThemeMode.collectAsState()
+    val seasonalVisualEffects by DesktopAppearanceSettings.seasonalVisualEffects.collectAsState()
+    val resolvedSeasonal = remember(seasonalThemeMode) {
+        DesktopAppearanceSettings.resolveSeasonalTheme(seasonalThemeMode)
+    }
     val miniPlayerStyle by DesktopAppearanceSettings.miniPlayerStyle.collectAsState()
     val dark = resolveDarkTheme(themeMode, isSystemInDarkTheme())
-    val palette = if (dark) DesktopDarkPalette else DesktopLightPalette
+    val palette = resolveDesktopPalette(dark, resolvedSeasonal)
     val targetWindowSize = miniPlayerStyle.windowSize()
 
     val windowState = rememberWindowState(
@@ -434,9 +439,13 @@ internal fun DesktopMiniPlayerWindowHost() {
             })
         }
 
-        CompositionLocalProvider(LocalDesktopPalette provides palette) {
+        CompositionLocalProvider(
+            LocalDesktopPalette provides palette,
+            LocalDesktopSeasonalTheme provides resolvedSeasonal,
+        ) {
+            ProvideDesktopSeasonalClock(resolvedSeasonal, seasonalVisualEffects) {
             MaterialTheme(
-                colorScheme = desktopColorSchemeFor(dark),
+                colorScheme = desktopColorSchemeFor(dark, resolvedSeasonal),
                 typography = desktopTypography(),
             ) {
                 WindowDraggableArea(modifier = Modifier.fillMaxSize()) {
@@ -468,6 +477,7 @@ internal fun DesktopMiniPlayerWindowHost() {
                     )
                 }
             }
+            }
         }
     }
 }
@@ -494,19 +504,38 @@ private fun DesktopMiniPlayerCard(
     onToggleMute: () -> Unit,
 ) {
     val palette = LocalDesktopPalette.current
+    val seasonalTheme = LocalDesktopSeasonalTheme.current
+    val seasonalEffects by DesktopAppearanceSettings.seasonalVisualEffects.collectAsState()
     val reduceAnimation by DesktopAppearanceSettings.reduceAnimation.collectAsState()
     val marqueeEnabled = !reduceAnimation && snapshot.isPlaying
     val song = snapshot.song
     val artworkPalette = rememberDesktopArtworkPalette(song?.thumbnailUrl)
     val coverTint = if (song != null) artworkPalette.primary else DesktopAccent
 
-    val baseBg = if (palette.isDark) {
-        Color(0xFF14161D).copy(alpha = 0.93f)
-    } else {
-        Color(0xFFF6F7FA).copy(alpha = 0.95f)
+    val effectiveSeasonal = if (seasonalEffects) seasonalTheme else ResolvedSeasonalTheme.NONE
+    val baseBg = when (effectiveSeasonal) {
+        ResolvedSeasonalTheme.WINTER -> if (palette.isDark) {
+            Color(0xFF102032).copy(alpha = 0.86f)
+        } else {
+            Color(0xFFEAF5FF).copy(alpha = 0.92f)
+        }
+        ResolvedSeasonalTheme.CHRISTMAS -> if (palette.isDark) {
+            Color(0xFF112018).copy(alpha = 0.91f)
+        } else {
+            Color(0xFFF3F8F4).copy(alpha = 0.94f)
+        }
+        ResolvedSeasonalTheme.NONE -> if (palette.isDark) {
+            Color(0xFF14161D).copy(alpha = 0.93f)
+        } else {
+            Color(0xFFF6F7FA).copy(alpha = 0.95f)
+        }
     }
     val coverWash = coverTint.copy(alpha = if (palette.isDark) 0.16f else 0.09f)
-    val borderColor = if (palette.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.10f)
+    val borderColor = when (effectiveSeasonal) {
+        ResolvedSeasonalTheme.WINTER -> if (palette.isDark) Color(0xFFBBE9FF).copy(alpha = 0.36f) else Color(0xFF0284C7).copy(alpha = 0.28f)
+        ResolvedSeasonalTheme.CHRISTMAS -> if (palette.isDark) Color(0xFFFCD34D).copy(alpha = 0.32f) else Color(0xFFB45309).copy(alpha = 0.26f)
+        ResolvedSeasonalTheme.NONE -> if (palette.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.10f)
+    }
 
     when (style) {
         DesktopMiniPlayerStyle.DEFAULT -> DesktopMiniPlayerDefaultCard(
@@ -559,6 +588,7 @@ private fun DesktopMiniPlayerCard(
     }
 }
 
+@Composable
 private fun Modifier.miniPlayerCardSurface(
     shape: Shape,
     baseBg: Color,
@@ -588,6 +618,7 @@ private fun Modifier.miniPlayerCardSurface(
             ),
         )
         .border(1.dp, borderColor, shape)
+        .desktopSeasonalGlassFrost(shape, frostStrength = 1.02f, seedBias = 41.3f)
 
 @Composable
 private fun DesktopMiniPlayerDefaultCard(
@@ -1082,12 +1113,15 @@ private fun MiniPlayerActionDrawer(
     onToggleMute: () -> Unit,
 ) {
     val palette = LocalDesktopPalette.current
+    val seasonalTheme = LocalDesktopSeasonalTheme.current
+    val seasonalEffects by DesktopAppearanceSettings.seasonalVisualEffects.collectAsState()
+    val effectiveSeasonal = if (seasonalEffects) seasonalTheme else ResolvedSeasonalTheme.NONE
     val hasSong = snapshot.song != null
     val drawerShape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp)
-    val baseStrip = if (palette.isDark) {
-        Color(0xFF21242E).copy(alpha = 0.96f)
-    } else {
-        Color(0xFFEAECEF).copy(alpha = 0.96f)
+    val baseStrip = when (effectiveSeasonal) {
+        ResolvedSeasonalTheme.WINTER -> if (palette.isDark) Color(0xFF15273B).copy(alpha = 0.90f) else Color(0xFFE4F2FF).copy(alpha = 0.94f)
+        ResolvedSeasonalTheme.CHRISTMAS -> if (palette.isDark) Color(0xFF15251D).copy(alpha = 0.94f) else Color(0xFFEDF5F0).copy(alpha = 0.95f)
+        ResolvedSeasonalTheme.NONE -> if (palette.isDark) Color(0xFF21242E).copy(alpha = 0.96f) else Color(0xFFEAECEF).copy(alpha = 0.96f)
     }
     val stripBorder = if (palette.isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.10f)
 
@@ -1108,6 +1142,7 @@ private fun MiniPlayerActionDrawer(
             .background(baseStrip)
             .background(coverTint.copy(alpha = if (palette.isDark) 0.24f else 0.16f))
             .border(1.dp, stripBorder, drawerShape)
+            .desktopSeasonalGlassFrost(drawerShape, frostStrength = 0.95f, seedBias = 63.7f)
             .padding(end = MINI_PLAYER_DRAWER_TUCK, top = 8.dp, bottom = 8.dp),
     ) {
         Column(

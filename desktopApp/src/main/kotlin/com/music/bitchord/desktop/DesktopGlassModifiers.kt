@@ -449,7 +449,10 @@ internal fun Modifier.desktopBarGlass(
         )
         useGlass -> desktopFrosted(surfaceTint ?: DesktopBarGlass, tintAlpha = tintAlpha)
             .desktopLiquidGlassSpecularRim(shape, borderAlpha = borderAlpha)
-        else -> desktopFrosted(surfaceTint ?: DesktopBarGlass, tintAlpha = 0.55f).border(0.5.dp, DesktopBarEdge, shape)
+            .desktopSeasonalGlassFrost(shape)
+        else -> desktopFrosted(surfaceTint ?: DesktopBarGlass, tintAlpha = 0.55f)
+            .border(0.5.dp, DesktopBarEdge, shape)
+            .desktopSeasonalGlassFrost(shape)
     }
 }
 
@@ -471,12 +474,17 @@ internal fun Modifier.desktopSidebarGlass(shape: Shape): Modifier {
             backdrop = chromeBackdrop,
             tintAlpha = 0.42f,
             borderAlpha = 0.14f,
+            frostStrength = 0.92f,
+            frostSeedBias = 27.4f,
         )
         useGlass && !glass -> desktopFrosted(DesktopSurface.copy(alpha = 0.88f), tintAlpha = 0.42f)
             .desktopLiquidGlassSpecularRim(shape, borderAlpha = 0.14f)
+            .desktopSeasonalGlassFrost(shape, frostStrength = 0.92f, seedBias = 27.4f)
         useGlass && glass -> background(windowGlassTintColor, shape)
             .desktopLiquidGlassSpecularRim(shape, borderAlpha = 0.14f)
+            .desktopSeasonalGlassFrost(shape, frostStrength = 0.92f, seedBias = 27.4f)
         else -> desktopWindowGlass(DesktopChromeEdge.END, fade = 0.07f)
+            .desktopSeasonalGlassFrost(shape, frostStrength = 0.92f, seedBias = 27.4f)
     }
 }
 
@@ -495,6 +503,7 @@ internal fun Modifier.desktopSidePanelGlass(shape: Shape = RoundedCornerShape(20
         )
     } else {
         desktopFrosted(DesktopBarGlass, tintAlpha = 0.55f)
+            .desktopSeasonalGlassFrost(shape)
     }
 }
 

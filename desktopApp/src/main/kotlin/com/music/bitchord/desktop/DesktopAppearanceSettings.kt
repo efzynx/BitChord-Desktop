@@ -2,6 +2,8 @@ package com.music.bitchord.desktop
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.time.LocalDate
+import java.time.Month
 
 /**
  * Optical fidelity tier for Apple/iPhone-style Liquid Glass on desktop:
@@ -151,6 +153,49 @@ internal enum class DesktopMainPlayerStyle {
 }
 
 /**
+ * Seasonal holiday theme mode on desktop:
+ * - [AUTO]: Activates Winter Frost automatically during winter (December through February) and disables itself outside winter dates.
+ * - [WINTER]: Always uses the cool Winter Frost edition theme.
+ * - [CHRISTMAS]: Always uses the festive Christmas Warmth edition theme.
+ * - [OFF]: Disables all seasonal colors, snowfall, and holiday effects.
+ */
+internal enum class DesktopSeasonalThemeMode {
+    AUTO,
+    WINTER,
+    CHRISTMAS,
+    OFF;
+
+    companion object {
+        fun stored(raw: String): DesktopSeasonalThemeMode =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: AUTO
+    }
+}
+
+/** Concrete seasonal edition currently active in the UI. */
+internal enum class ResolvedSeasonalTheme {
+    NONE,
+    WINTER,
+    CHRISTMAS,
+}
+
+/** Snowfall overlay particle density preset. */
+internal enum class DesktopSnowfallIntensity(
+    val flakeCount: Int,
+    val speedMultiplier: Float,
+    val maxAlpha: Float,
+) {
+    OFF(flakeCount = 0, speedMultiplier = 0f, maxAlpha = 0f),
+    LIGHT(flakeCount = 28, speedMultiplier = 0.72f, maxAlpha = 0.44f),
+    MEDIUM(flakeCount = 58, speedMultiplier = 1.0f, maxAlpha = 0.60f),
+    HEAVY(flakeCount = 104, speedMultiplier = 1.32f, maxAlpha = 0.76f);
+
+    companion object {
+        fun stored(raw: String): DesktopSnowfallIntensity =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: LIGHT
+    }
+}
+
+/**
  * The toggles read far from the Settings sheet that sets them.
  *
  * Mirrors Android's `AppSettings` for these few: a composable deep in the player or the lyrics
@@ -179,6 +224,22 @@ internal object DesktopAppearanceSettings {
     internal const val MIN_TURNTABLE_DECK_SCALE = 0.85f
     internal const val MAX_TURNTABLE_DECK_SCALE = 1.25f
     internal const val DEFAULT_TURNTABLE_DECK_SCALE = 1.0f
+
+    internal const val MIN_SEASONAL_FROST_INTENSITY = 0.25f
+    internal const val MAX_SEASONAL_FROST_INTENSITY = 2.0f
+    internal const val DEFAULT_SEASONAL_FROST_INTENSITY = 1.0f
+
+    internal const val MIN_SEASONAL_FROST_SPREAD = 0.40f
+    internal const val MAX_SEASONAL_FROST_SPREAD = 2.0f
+    internal const val DEFAULT_SEASONAL_FROST_SPREAD = 1.0f
+
+    internal const val MIN_SEASONAL_ORNAMENTS = 0.0f
+    internal const val MAX_SEASONAL_ORNAMENTS = 2.0f
+    internal const val DEFAULT_SEASONAL_ORNAMENTS = 1.0f
+
+    internal const val MIN_SEASONAL_CHRISTMAS_GLOW = 0.25f
+    internal const val MAX_SEASONAL_CHRISTMAS_GLOW = 2.0f
+    internal const val DEFAULT_SEASONAL_CHRISTMAS_GLOW = 1.0f
 
     private fun flag(key: String, default: Boolean) =
         MutableStateFlow(DesktopPersistence().boolean(key, default))
@@ -250,6 +311,32 @@ internal object DesktopAppearanceSettings {
     )
     private val _turntableDeckScale = MutableStateFlow(
         storedScale(KEY_TURNTABLE_DECK_SCALE_PCT, DEFAULT_TURNTABLE_DECK_SCALE, MIN_TURNTABLE_DECK_SCALE, MAX_TURNTABLE_DECK_SCALE),
+    )
+    private val _seasonalThemeMode = MutableStateFlow(
+        DesktopSeasonalThemeMode.stored(
+            DesktopPersistence().string(KEY_SEASONAL_THEME_MODE, DesktopSeasonalThemeMode.AUTO.name),
+        ),
+    )
+    private val _snowfallIntensity = MutableStateFlow(
+        DesktopSnowfallIntensity.stored(
+            DesktopPersistence().string(KEY_SNOWFALL_INTENSITY, DesktopSnowfallIntensity.LIGHT.name),
+        ),
+    )
+    private val _seasonalVisualEffects = flag(KEY_SEASONAL_VISUAL_EFFECTS, true)
+    private val _seasonalFrostIntensity = MutableStateFlow(
+        storedScale(KEY_SEASONAL_FROST_INTENSITY_PCT, DEFAULT_SEASONAL_FROST_INTENSITY, MIN_SEASONAL_FROST_INTENSITY, MAX_SEASONAL_FROST_INTENSITY),
+    )
+    private val _seasonalFrostSpread = MutableStateFlow(
+        storedScale(KEY_SEASONAL_FROST_SPREAD_PCT, DEFAULT_SEASONAL_FROST_SPREAD, MIN_SEASONAL_FROST_SPREAD, MAX_SEASONAL_FROST_SPREAD),
+    )
+    private val _seasonalWinterOrnaments = MutableStateFlow(
+        storedScale(KEY_SEASONAL_WINTER_ORNAMENTS_PCT, DEFAULT_SEASONAL_ORNAMENTS, MIN_SEASONAL_ORNAMENTS, MAX_SEASONAL_ORNAMENTS),
+    )
+    private val _seasonalChristmasOrnaments = MutableStateFlow(
+        storedScale(KEY_SEASONAL_CHRISTMAS_ORNAMENTS_PCT, DEFAULT_SEASONAL_ORNAMENTS, MIN_SEASONAL_ORNAMENTS, MAX_SEASONAL_ORNAMENTS),
+    )
+    private val _seasonalChristmasGlow = MutableStateFlow(
+        storedScale(KEY_SEASONAL_CHRISTMAS_GLOW_PCT, DEFAULT_SEASONAL_CHRISTMAS_GLOW, MIN_SEASONAL_CHRISTMAS_GLOW, MAX_SEASONAL_CHRISTMAS_GLOW),
     )
 
     private fun storedScale(key: String, default: Float, min: Float, max: Float): Float {
@@ -344,6 +431,44 @@ internal object DesktopAppearanceSettings {
 
     /** Scale multiplier for metadata, tabs, and queue rows in Turntable mode. */
     val turntableDeckScale: StateFlow<Float> = _turntableDeckScale
+
+    /** Seasonal theme mode (`Auto` winter dates, `Winter`, `Christmas`, or `Off`). */
+    val seasonalThemeMode: StateFlow<DesktopSeasonalThemeMode> = _seasonalThemeMode
+
+    /** Snowfall density preset (`Off`, `Light`, `Medium`, or `Heavy`). */
+    val snowfallIntensity: StateFlow<DesktopSnowfallIntensity> = _snowfallIntensity
+
+    /** Extra seasonal frost glow, chrome highlights, and ambient shimmer when a seasonal edition is active. */
+    val seasonalVisualEffects: StateFlow<Boolean> = _seasonalVisualEffects
+
+    /** Intensity multiplier for Winter ice frost opacity across glass and window edges. */
+    val seasonalFrostIntensity: StateFlow<Float> = _seasonalFrostIntensity
+
+    /** Spread / area width multiplier for how far Winter frost reaches inward from borders. */
+    val seasonalFrostSpread: StateFlow<Float> = _seasonalFrostSpread
+
+    /** Density multiplier for Winter crystalline ice & hanging frost ornaments. */
+    val seasonalWinterOrnaments: StateFlow<Float> = _seasonalWinterOrnaments
+
+    /** Density multiplier for Christmas garland lights, tree baubles, and sidebar ornaments. */
+    val seasonalChristmasOrnaments: StateFlow<Float> = _seasonalChristmasOrnaments
+
+    /** Warmth and glow intensity multiplier for Christmas lighting and ambient aura. */
+    val seasonalChristmasGlow: StateFlow<Float> = _seasonalChristmasGlow
+
+    internal fun isWinterPeriod(date: LocalDate = LocalDate.now()): Boolean =
+        date.month == Month.DECEMBER || date.month == Month.JANUARY || date.month == Month.FEBRUARY
+
+    internal fun resolveSeasonalTheme(
+        mode: DesktopSeasonalThemeMode = _seasonalThemeMode.value,
+        date: LocalDate = LocalDate.now(),
+    ): ResolvedSeasonalTheme = when (mode) {
+        DesktopSeasonalThemeMode.OFF -> ResolvedSeasonalTheme.NONE
+        DesktopSeasonalThemeMode.WINTER -> ResolvedSeasonalTheme.WINTER
+        DesktopSeasonalThemeMode.CHRISTMAS -> ResolvedSeasonalTheme.CHRISTMAS
+        DesktopSeasonalThemeMode.AUTO ->
+            if (isWinterPeriod(date)) ResolvedSeasonalTheme.WINTER else ResolvedSeasonalTheme.NONE
+    }
 
     init {
         if (_highPerformanceMode.value) {
@@ -502,6 +627,41 @@ internal object DesktopAppearanceSettings {
         setTurntableDeckScale(DEFAULT_TURNTABLE_DECK_SCALE)
     }
 
+    fun setSeasonalThemeMode(mode: DesktopSeasonalThemeMode) {
+        DesktopPersistence().saveString(KEY_SEASONAL_THEME_MODE, mode.name)
+        _seasonalThemeMode.value = mode
+    }
+
+    fun setSnowfallIntensity(intensity: DesktopSnowfallIntensity) {
+        DesktopPersistence().saveString(KEY_SNOWFALL_INTENSITY, intensity.name)
+        _snowfallIntensity.value = intensity
+    }
+
+    fun setSeasonalVisualEffects(value: Boolean) = write(KEY_SEASONAL_VISUAL_EFFECTS, value, _seasonalVisualEffects)
+
+    fun setSeasonalFrostIntensity(scale: Float) =
+        writeScale(KEY_SEASONAL_FROST_INTENSITY_PCT, scale, MIN_SEASONAL_FROST_INTENSITY, MAX_SEASONAL_FROST_INTENSITY, _seasonalFrostIntensity)
+
+    fun setSeasonalFrostSpread(scale: Float) =
+        writeScale(KEY_SEASONAL_FROST_SPREAD_PCT, scale, MIN_SEASONAL_FROST_SPREAD, MAX_SEASONAL_FROST_SPREAD, _seasonalFrostSpread)
+
+    fun setSeasonalWinterOrnaments(scale: Float) =
+        writeScale(KEY_SEASONAL_WINTER_ORNAMENTS_PCT, scale, MIN_SEASONAL_ORNAMENTS, MAX_SEASONAL_ORNAMENTS, _seasonalWinterOrnaments)
+
+    fun setSeasonalChristmasOrnaments(scale: Float) =
+        writeScale(KEY_SEASONAL_CHRISTMAS_ORNAMENTS_PCT, scale, MIN_SEASONAL_ORNAMENTS, MAX_SEASONAL_ORNAMENTS, _seasonalChristmasOrnaments)
+
+    fun setSeasonalChristmasGlow(scale: Float) =
+        writeScale(KEY_SEASONAL_CHRISTMAS_GLOW_PCT, scale, MIN_SEASONAL_CHRISTMAS_GLOW, MAX_SEASONAL_CHRISTMAS_GLOW, _seasonalChristmasGlow)
+
+    fun resetSeasonalAdvanced() {
+        setSeasonalFrostIntensity(DEFAULT_SEASONAL_FROST_INTENSITY)
+        setSeasonalFrostSpread(DEFAULT_SEASONAL_FROST_SPREAD)
+        setSeasonalWinterOrnaments(DEFAULT_SEASONAL_ORNAMENTS)
+        setSeasonalChristmasOrnaments(DEFAULT_SEASONAL_ORNAMENTS)
+        setSeasonalChristmasGlow(DEFAULT_SEASONAL_CHRISTMAS_GLOW)
+    }
+
     private fun writeScale(
         key: String,
         value: Float,
@@ -548,4 +708,12 @@ internal object DesktopAppearanceSettings {
     internal const val KEY_TURNTABLE_DISC_SCALE_PCT = "turntable_disc_scale_pct"
     internal const val KEY_TURNTABLE_ARTIST_SCALE_PCT = "turntable_artist_scale_pct"
     internal const val KEY_TURNTABLE_DECK_SCALE_PCT = "turntable_deck_scale_pct"
+    internal const val KEY_SEASONAL_THEME_MODE = "seasonal_theme_mode"
+    internal const val KEY_SNOWFALL_INTENSITY = "snowfall_intensity"
+    internal const val KEY_SEASONAL_VISUAL_EFFECTS = "seasonal_visual_effects"
+    internal const val KEY_SEASONAL_FROST_INTENSITY_PCT = "seasonal_frost_intensity_pct"
+    internal const val KEY_SEASONAL_FROST_SPREAD_PCT = "seasonal_frost_spread_pct"
+    internal const val KEY_SEASONAL_WINTER_ORNAMENTS_PCT = "seasonal_winter_ornaments_pct"
+    internal const val KEY_SEASONAL_CHRISTMAS_ORNAMENTS_PCT = "seasonal_christmas_ornaments_pct"
+    internal const val KEY_SEASONAL_CHRISTMAS_GLOW_PCT = "seasonal_christmas_glow_pct"
 }

@@ -4866,12 +4866,18 @@ fun BitChordDesktopApp() {
     }
 
     val themeMode by DesktopAppearanceSettings.themeMode.collectAsState()
+    val seasonalThemeMode by DesktopAppearanceSettings.seasonalThemeMode.collectAsState()
+    val snowfallIntensity by DesktopAppearanceSettings.snowfallIntensity.collectAsState()
+    val seasonalVisualEffects by DesktopAppearanceSettings.seasonalVisualEffects.collectAsState()
+    val resolvedSeasonalTheme = remember(seasonalThemeMode) {
+        DesktopAppearanceSettings.resolveSeasonalTheme(seasonalThemeMode)
+    }
     val systemDark = isSystemInDarkTheme()
     val isDarkTheme = resolveDarkTheme(themeMode, systemDark)
-    val activePalette = if (isDarkTheme) DesktopDarkPalette else DesktopLightPalette
+    val activePalette = resolveDesktopPalette(isDarkTheme, resolvedSeasonalTheme)
 
     MaterialTheme(
-        colorScheme = desktopColorSchemeFor(isDarkTheme),
+        colorScheme = desktopColorSchemeFor(isDarkTheme, resolvedSeasonalTheme),
         typography = desktopTypography(),
     ) {
         val ambientBackdrop by DesktopAppearanceSettings.ambientBackdrop.collectAsState()
@@ -5079,6 +5085,7 @@ fun BitChordDesktopApp() {
         }
         CompositionLocalProvider(
             LocalDesktopPalette provides activePalette,
+            LocalDesktopSeasonalTheme provides resolvedSeasonalTheme,
             LocalContentColor provides activePalette.ink,
             LocalNowPlaying provides selectedSong,
             LocalDesktopIsPlaying provides playback.isPlaying,
@@ -5093,6 +5100,7 @@ fun BitChordDesktopApp() {
                 clickAnimation = glassClickOn,
             ),
         ) {
+            ProvideDesktopSeasonalClock(resolvedSeasonalTheme, seasonalVisualEffects) {
             DesktopFrame(
                 // The phone's page is black, not the near-black of its cards.
                 containerColor = DesktopBackground,
@@ -5289,6 +5297,13 @@ fun BitChordDesktopApp() {
                     }
                 },
                 overlay = {
+                    if (!overlays.nowPlaying) {
+                        DesktopWindowSeasonalDecor(
+                            theme = resolvedSeasonalTheme,
+                            intensity = snowfallIntensity,
+                            visualEffects = seasonalVisualEffects,
+                        )
+                    }
                     val playerSheetVisible = overlays.nowPlaying && selectedSong != null
                     val versionSwitching by DesktopVersionSwitcher.switching.collectAsState()
                     val audioOnlyVideos by DesktopVersionSwitcher.audioOnlyVideos.collectAsState()
@@ -5315,6 +5330,7 @@ fun BitChordDesktopApp() {
                             overlays.nowPlaying = false
                         },
                         showCloseButton = mainPlayerStyle != DesktopMainPlayerStyle.TURNTABLE,
+                        mainPlayerStyle = mainPlayerStyle,
                         playerHaze = playerHaze,
                         playerBackdrop = playerBackdrop,
                     ) { windowWidth, windowHeight ->
@@ -7221,6 +7237,7 @@ fun BitChordDesktopApp() {
                 }
                 }
 
+            }
             }
         }
         }
