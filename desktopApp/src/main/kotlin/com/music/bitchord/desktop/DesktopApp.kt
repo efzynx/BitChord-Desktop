@@ -2606,16 +2606,17 @@ fun BitChordDesktopApp() {
     /** Copies the diagnostic track log (including InnerTube playability reasons) for [song]. */
     fun copyTrackLog(song: Song) {
         scope.launch {
-            val stats = if (playback.song?.videoId == song.videoId) NerdStats.current.value else null
-            val log = TrackLog.forTrack(song, stats)
-            DesktopExternalLinks.copy(log)
-                .onSuccess {
-                    DesktopTrackLog.log("copied playback log for '${song.title}'")
-                    DesktopPlayerHost.messages.value = DesktopStrings["d_log_copied", "Log copied to clipboard"]
-                }
-                .onFailure { failure ->
-                    DesktopPlayerHost.messages.value = failure.message ?: "Could not copy log"
-                }
+            runCatching {
+                val stats = if (playback.song?.videoId == song.videoId) NerdStats.current.value else null
+                val log = TrackLog.forTrack(song, stats)
+                DesktopExternalLinks.copy(log).getOrThrow()
+            }.onSuccess {
+                DesktopTrackLog.log("copied playback log for '${song.title}'")
+                DesktopPlayerHost.messages.value = DesktopStrings["d_log_copied", "Log copied to clipboard"]
+            }.onFailure { failure ->
+                DesktopTrackLog.log("failed to copy playback log for '${song.title}': ${failure.message}")
+                DesktopPlayerHost.messages.value = failure.message ?: "Could not copy log"
+            }
         }
     }
 
@@ -4552,6 +4553,7 @@ fun BitChordDesktopApp() {
         onOpenDetails = { target ->
             overlays.songDetailTarget = target
         },
+        onCopyLog = ::copyTrackLog,
     )
 
     // What the shared player reads as settings, kept in step with the window's own.

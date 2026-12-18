@@ -70,5 +70,16 @@ class DesktopFeatureExtensionsTest {
         assertTrue(exported.contains("BitChord log — Test Track — Test Artist"))
         assertTrue(exported.contains("player WEB_REMIX: UNPLAYABLE — Video unavailable"))
         assertFalse(exported.contains("secretValue123"))
+
+        com.music.bitchord.data.TrackLog.recordDesktop("pre-cache hit: playing 'Local Song' from local cache")
+        val localSong = com.music.bitchord.data.model.Song(
+            videoId = "local:123",
+            title = "Local Song",
+            artist = "Local Artist",
+            thumbnailUrl = null,
+            localPath = "/tmp/local.flac",
+        )
+        val localExport = com.music.bitchord.data.TrackLog.forTrack(localSong, stats = null)
+        assertTrue(localExport.contains("pre-cache hit: playing 'Local Song' from local cache"))
     }
 }

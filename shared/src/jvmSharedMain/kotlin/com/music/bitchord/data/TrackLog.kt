@@ -94,6 +94,11 @@ object TrackLog {
     @Volatile
     var headerLines: () -> List<String> = { emptyList() }
 
+    /** Records a desktop-side log line into the in-memory ring buffer without re-echoing it. */
+    fun recordDesktop(message: String, level: Char = 'I') {
+        record(level, redactSensitive(message), working.get())
+    }
+
     /** Strips signed query parameters, auth headers, and cookies from a diagnostic line. */
     fun redact(message: String): String = redactSensitive(message)
 

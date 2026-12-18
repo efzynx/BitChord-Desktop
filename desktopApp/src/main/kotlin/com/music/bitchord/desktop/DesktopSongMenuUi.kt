@@ -105,7 +105,7 @@ internal data class DesktopSongActions(
     val onSleepAfterTrack: () -> Unit,
     val onShare: (Song) -> Unit,
     val onOpenDetails: (Song) -> Unit = {},
-    val onCopyLog: (Song) -> Unit = {},
+    val onCopyLog: (Song) -> Unit,
 )
 
 /**

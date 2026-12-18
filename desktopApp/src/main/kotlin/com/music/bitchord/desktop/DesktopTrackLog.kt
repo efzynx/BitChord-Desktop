@@ -29,9 +29,12 @@ internal object DesktopTrackLog {
 
     internal fun logFilePath(): Path? = file
 
-    fun log(line: String) {
+    fun log(line: String, mirrorToTrackLog: Boolean = true) {
         val redactedAddon = DesktopAddonClient.redactUrlsInText(line)
         val safe = TrackLog.redact(redactedAddon)
+        if (mirrorToTrackLog) {
+            TrackLog.recordDesktop(safe)
+        }
         val stamped = "${LocalTime.now().format(clock)}  $safe"
         println("BitChord: $stamped")
         val target = file ?: return
