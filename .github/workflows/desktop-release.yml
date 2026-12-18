@@ -317,7 +317,7 @@ jobs:
     env:
       VERSION: ${{ needs.prepare-release.outputs.version }}
       TAG_NAME: ${{ needs.prepare-release.outputs.tag_name }}
-      RELEASE_TITLE: BitChord Desktop ${{ needs.prepare-release.outputs.tag_name }} (Hotfix for v1.10.3)
+      RELEASE_TITLE: BitChord Desktop ${{ needs.prepare-release.outputs.tag_name }} - Sync Upstream
       IS_DRAFT: ${{ inputs.draft == true || github.event.inputs.draft == 'true' }}
       IS_PRERELEASE: ${{ inputs.prerelease == true || github.event.inputs.prerelease == 'true' || needs.prepare-release.outputs.is_prerelease == 'true' }}
     steps:
