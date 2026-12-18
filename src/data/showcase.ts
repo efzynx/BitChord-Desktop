@@ -53,7 +53,7 @@ export const DISCORD_INVITE_URL = 'https://discord.gg/wfwCUnfjdz'
 export const KOFI_URL = 'https://ko-fi.com/efzynx'
 export const TRAKTEER_URL = 'https://trakteer.id/efzyn/gift'
 export const REPO_SLUG = 'efzynx/BitChord-Desktop'
-export const FALLBACK_VERSION = 'v1.11.1'
+export const FALLBACK_VERSION = 'v1.11.12'
 
 export const SHOWCASE_STAGES: StageScreen[] = [
   {

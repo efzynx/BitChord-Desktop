@@ -216,6 +216,52 @@ function isVerificationLine(text: string): boolean {
 
 export const FALLBACK_RELEASES: GitHubRelease[] = [
   {
+    id: 3,
+    tag_name: 'v1.11.12',
+    name: 'BitChord Desktop v1.11.12 - Winter & Christmas Edition',
+    body: [
+      '## Highlights',
+      '- Winter & Christmas Edition themes with Auto seasonal scheduling (December through February), manual Winter Frost and Christmas Cozy overrides, and an Off toggle.',
+      '- Static, asymmetric SkSL frosted-glass crystallization and window-pane hoarfrost shaders plus hanging ice crystal star ornaments and snowfall density presets (Off, Light, Medium, Heavy).',
+      '- Handcrafted vector Christmas tree with wrapped gifts, draped fairy-light garlands with silk baubles, sidebar pine/holly ornaments, and full Main Player coverage (Default and Turntable modes).',
+      '- Expandable Advanced seasonal sliders in Appearance settings for Frost intensity (25%–200%), Frost area width (40%–200%), Winter crystal ornaments (0%–200%), Christmas ornaments & lights (0%–200%), and Festive warmth & glow (25%–200%).',
+    ].join('\n'),
+    html_url: `https://github.com/${REPO_SLUG}/releases/tag/v1.11.12`,
+    published_at: '2026-12-18T14:00:00Z',
+    draft: false,
+    prerelease: false,
+    assets: [
+      {
+        name: 'BitChord-1.11.12.exe',
+        browser_download_url: `https://github.com/${REPO_SLUG}/releases/download/v1.11.12/BitChord-1.11.12.exe`,
+      },
+      {
+        name: 'BitChord-1.11.12.msi',
+        browser_download_url: `https://github.com/${REPO_SLUG}/releases/download/v1.11.12/BitChord-1.11.12.msi`,
+      },
+      {
+        name: 'BitChord-1.11.12-windows-portable.zip',
+        browser_download_url: `https://github.com/${REPO_SLUG}/releases/download/v1.11.12/BitChord-1.11.12-windows-portable.zip`,
+      },
+      {
+        name: 'BitChord-1.11.12-x86_64.AppImage',
+        browser_download_url: `https://github.com/${REPO_SLUG}/releases/download/v1.11.12/BitChord-1.11.12-x86_64.AppImage`,
+      },
+      {
+        name: 'bitchord_1.11.12_amd64.deb',
+        browser_download_url: `https://github.com/${REPO_SLUG}/releases/download/v1.11.12/bitchord_1.11.12_amd64.deb`,
+      },
+      {
+        name: 'bitchord-1.11.12.x86_64.rpm',
+        browser_download_url: `https://github.com/${REPO_SLUG}/releases/download/v1.11.12/bitchord-1.11.12.x86_64.rpm`,
+      },
+      {
+        name: 'bitchord-1.11.12-1-x86_64.pkg.tar.zst',
+        browser_download_url: `https://github.com/${REPO_SLUG}/releases/download/v1.11.12/bitchord-1.11.12-1-x86_64.pkg.tar.zst`,
+      },
+    ],
+  },
+  {
     id: 2,
     tag_name: 'v1.11.1',
     name: 'BitChord Desktop v1.11.1',
