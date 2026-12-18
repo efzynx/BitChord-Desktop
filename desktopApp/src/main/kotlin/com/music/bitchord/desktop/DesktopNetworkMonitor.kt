@@ -1,5 +1,6 @@
 package com.music.bitchord.desktop
 
+import com.music.bitchord.data.YouTubeAddressFamily
 import com.music.bitchord.data.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,9 +12,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.Socket
+import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -43,7 +48,13 @@ internal object DesktopNetworkMonitor {
     internal var interfaceOverride: (() -> Boolean)? = null
 
     @Volatile
+    private var currentNetworkKey: String = runCatching { computeActiveNetworkKey() }
+        .getOrDefault(YouTubeAddressFamily.UNKNOWN_NETWORK)
+
+    @Volatile
     private var consecutiveFailures = 0
+
+    fun networkKey(): String = currentNetworkKey
 
     fun start() {
         if (!started.compareAndSet(false, true)) return
@@ -77,8 +88,11 @@ internal object DesktopNetworkMonitor {
 
     /** Evaluates one connectivity cycle and updates [online]. Exposed for unit tests. */
     internal suspend fun runCheck(immediate: Boolean = false): Boolean {
+        val detectedKey = runCatching { computeActiveNetworkKey() }
+            .getOrDefault(YouTubeAddressFamily.UNKNOWN_NETWORK)
+        currentNetworkKey = detectedKey
         val hasIface = runCatching {
-            interfaceOverride?.invoke() ?: hasActiveNetworkInterface()
+            interfaceOverride?.invoke() ?: (detectedKey != YouTubeAddressFamily.UNKNOWN_NETWORK || hasActiveNetworkInterface())
         }.getOrDefault(true)
         if (!hasIface) {
             consecutiveFailures = FAILURE_THRESHOLD
@@ -162,6 +176,46 @@ internal object DesktopNetworkMonitor {
             }
         }
         return false
+    }
+
+    internal fun computeActiveNetworkKey(): String {
+        val ifaces = NetworkInterface.getNetworkInterfaces() ?: return YouTubeAddressFamily.UNKNOWN_NETWORK
+        val descriptors = mutableListOf<String>()
+        while (ifaces.hasMoreElements()) {
+            val iface = ifaces.nextElement()
+            val up = runCatching { iface.isUp && !iface.isLoopback }.getOrDefault(false)
+            if (!up) continue
+            val addrs = iface.inetAddresses
+            while (addrs.hasMoreElements()) {
+                val addr = addrs.nextElement()
+                if (!addr.isLoopbackAddress && !addr.isLinkLocalAddress && !addr.isAnyLocalAddress) {
+                    descriptors += "${iface.name}|${addressPrefix(addr)}"
+                }
+            }
+        }
+        return hashNetworkDescriptors(descriptors)
+    }
+
+    internal fun hashNetworkDescriptors(descriptors: List<String>): String {
+        if (descriptors.isEmpty()) return YouTubeAddressFamily.UNKNOWN_NETWORK
+        val canonical = descriptors.distinct().sorted().joinToString("\n")
+        return MessageDigest.getInstance("SHA-256")
+            .digest(canonical.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+            .take(16)
+    }
+
+    private fun addressPrefix(addr: InetAddress): String {
+        val bytes = addr.address
+        return when {
+            addr is Inet4Address && bytes.size >= 3 ->
+                "${bytes[0].toInt() and 0xFF}.${bytes[1].toInt() and 0xFF}.${bytes[2].toInt() and 0xFF}.0/24"
+            addr is Inet6Address && bytes.size >= 8 -> (0 until 8 step 2)
+                .joinToString(":") { idx ->
+                    "%02x%02x".format(bytes[idx].toInt() and 0xFF, bytes[idx + 1].toInt() and 0xFF)
+                } + "::/64"
+            else -> addr.hostAddress.orEmpty()
+        }
     }
 
     private fun probeInternet(): Boolean {

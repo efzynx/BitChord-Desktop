@@ -883,4 +883,20 @@
     <string name="d_party_cross_platform_notice_title">क्रॉस-प्लेटफ़ॉर्म संगतता सूचना</string>
     <string name="d_party_cross_platform_notice_body">BitChord Mobile के साथ बेहतर क्रॉस-प्लेटफ़ॉर्म Listen Together प्लेबैक के लिए OpenSubsonic या एक्सटेंशन प्रदाताओं के बजाय YouTube Music ट्रैक का उपयोग करें। मोबाइल हमेशा आपके OpenSubsonic सर्वर या डेस्कटॉप एक्सटेंशन तक नहीं पहुँच सकता और सीमाओं के साथ अपने ऐड-ऑन में अलग से ट्रैक खोजने का प्रयास करेगा।</string>
     <string name="d_party_non_ytm_active">वर्तमान ट्रैक %s का उपयोग कर रहा है। BitChord Mobile शायद OpenSubsonic या एक्सटेंशन प्रदाताओं तक न पहुँच सके और सीमाओं के साथ अपने ऐड-ऑन में अलग से खोजेगा।</string>
+    <string name="d_removed_from_playlist">प्लेलिस्ट से \"%1$s\" हटाया गया</string>
+    <string name="d_session_expired_sign_in_again">सत्र समाप्त हो गया। सिंक करने के लिए फिर से साइन इन करें।</string>
+    <string name="d_youtube_resyncing">YouTube खाता सिंक हो रहा है…</string>
+    <string name="d_youtube_last_synced">अंतिम सिंक %1$s बजे</string>
+    <string name="d_not_signed_in">साइन इन नहीं है</string>
+    <string name="d_youtube_music_account">YouTube Music खाता</string>
+    <string name="d_youtube_resync_footer">आपके YouTube Music सत्र, लाइब्रेरी प्लेलिस्ट और पसंद किए गए ट्रैक को स्वचालित रूप से अपडेट रखता है।</string>
+    <string name="d_auto_resync_youtube">YouTube खाता स्वतः पुनः सिंक करें</string>
+    <string name="d_auto_resync_youtube_subtitle">पुनः कनेक्ट होने पर या समय-समय पर अपना सत्र, प्लेलिस्ट और पसंद किए गए गाने स्वतः रीफ़्रेश करें</string>
+    <string name="d_resync_youtube_now">अभी पुनः सिंक करें</string>
+    <string name="d_resync_youtube_now_subtitle">सत्र कुकीज़, चैनल प्रोफ़ाइल, लाइब्रेरी प्लेलिस्ट और पसंद किए गए ट्रैक रीफ़्रेश करें</string>
+    <string name="d_youtube_resync_done">YouTube Music खाता सिंक हो गया</string>
+    <string name="d_youtube_resync_failed">अभी YouTube खाता सिंक नहीं हो सका</string>
+    <string name="d_download_include_lyrics_title">लॉसलेस डाउनलोड में बोल शामिल करें</string>
+    <string name="d_download_include_lyrics_desc">लॉसलेस ट्रैक (FLAC, ALAC, WAV) डाउनलोड करते समय सिंक किए गए बोल प्राप्त करें और एम्बेड करें</string>
+    <string name="d_log_copied">लॉग क्लिपबोर्ड पर कॉपी किया गया</string>
 </resources>

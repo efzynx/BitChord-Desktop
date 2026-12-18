@@ -28,6 +28,8 @@ internal actual val isDesktopPlatform: Boolean get() = true
 // Skia blurs at every size; there is no platform floor to check.
 internal actual val renderEffectBlurSupported: Boolean = true
 
+internal actual val supportsLyricStripMarquee: Boolean = true
+
 // A desktop display's idle timeout is the user's own business.
 @Composable
 internal actual fun KeepScreenOn(enabled: Boolean) = Unit

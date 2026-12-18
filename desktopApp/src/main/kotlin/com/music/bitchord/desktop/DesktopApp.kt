@@ -51,6 +51,7 @@ import com.music.bitchord.ui.LocalPullToRefreshEnabled
 import com.music.bitchord.data.AppleArtistPhotos
 import com.music.bitchord.data.TopPicks
 import com.music.bitchord.data.model.ArtistRef
+import com.music.bitchord.data.model.HomeChip
 import com.music.bitchord.data.model.KeyedMix
 import com.music.bitchord.data.model.TopPick
 import com.music.bitchord.data.model.TopPickKind
@@ -66,6 +67,7 @@ import com.music.bitchord.ui.screens.MoodGenrePlaylistsScreen
 import com.music.bitchord.ui.screens.MoodGridPage
 import com.music.bitchord.ui.screens.SearchScreen
 import com.music.bitchord.data.NerdStats
+import com.music.bitchord.data.TrackLog
 import com.music.bitchord.playback.PlaybackPosition
 import com.music.bitchord.playback.QueueSource
 import com.music.bitchord.playback.QueueTimeline
@@ -470,6 +472,8 @@ fun BitChordDesktopApp() {
     var searchLoading by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
     var homeState by remember { mutableStateOf<UiState<List<HomeShelf>>>(UiState.Loading) }
+    var homeChips by remember { mutableStateOf<List<HomeChip>>(emptyList()) }
+    var selectedHomeChip by remember { mutableStateOf<HomeChip?>(null) }
     // The home feed is paged: `FEmusic_home` answers with a couple of shelves and a token, and
     // everything else arrives by following it.
     var homeContinuation by remember { mutableStateOf<String?>(null) }
@@ -631,6 +635,7 @@ fun BitChordDesktopApp() {
     var crossfadeSeconds by remember { mutableStateOf(persistence.string("crossfade_seconds", "0").toIntOrNull()?.coerceIn(0, 12) ?: 0) }
     var downloadQuality by remember { mutableStateOf(persistence.string("download_quality", "AUTO")) }
     var downloadAutoSwitch by remember { mutableStateOf(persistence.downloadAutoSwitch()) }
+    var downloadIncludeLyrics by remember { mutableStateOf(persistence.downloadIncludeLyrics()) }
     var trayIconEnabled by remember { mutableStateOf(persistence.boolean("tray_icon", true)) }
     var closeToTray by remember { mutableStateOf(persistence.boolean("close_to_tray", true)) }
     // The three the FFmpeg engine unlocked: none of them could exist while JavaFX owned the decode,
@@ -724,11 +729,86 @@ fun BitChordDesktopApp() {
         libraryState = UiState.Success(page.copy(shelves = shelves.toList()))
     }
 
+    val autoResyncYouTube by DesktopAccounts.autoResyncEnabled.collectAsState()
+    val youtubeResyncing by DesktopAccounts.syncing.collectAsState()
+    var lastAutoResyncAttemptMs by remember { mutableStateOf(0L) }
+
+    suspend fun resyncYouTubeAccount(reason: String, manual: Boolean = false) {
+        if (offlineMode) {
+            if (manual) {
+                DesktopPlayerHost.showMessage(DesktopStrings["d_offline_mode_banner", "Offline mode — using local and downloaded tracks"])
+            }
+            return
+        }
+        if (DesktopAccounts.active() == null) return
+        val now = System.currentTimeMillis()
+        if (!manual && now - lastAutoResyncAttemptMs < 60_000L) return
+        lastAutoResyncAttemptMs = now
+        val outcome = withContext(Dispatchers.IO) { DesktopAccounts.resync() }
+        accounts = withContext(Dispatchers.IO) { DesktopAccounts.accounts() }
+        activeAccountId = DesktopAccounts.activeAccountId()
+        activeProfileId = DesktopAccounts.activeProfileId()
+        youtubeSignedIn = DesktopYouTubeAuth.isSignedIn
+        when (outcome) {
+            DesktopAccounts.ResyncOutcome.SYNCED,
+            DesktopAccounts.ResyncOutcome.RENEWED_FROM_BROWSER, -> {
+                DesktopTrackLog.log("youtube: auto re-sync ($reason) refreshed account and library")
+                libraryStale = false
+                sessionRevision++
+                if (manual) {
+                    DesktopPlayerHost.showMessage(
+                        DesktopStrings["d_youtube_resync_done", "YouTube Music account synced"],
+                    )
+                }
+            }
+            DesktopAccounts.ResyncOutcome.SIGNED_OUT -> {
+                if (manual) {
+                    DesktopPlayerHost.showMessage(
+                        DesktopStrings["d_session_expired_sign_in_again", "Session expired. Sign in again to sync."],
+                    )
+                }
+            }
+            DesktopAccounts.ResyncOutcome.NETWORK_ERROR -> {
+                if (manual) {
+                    DesktopPlayerHost.showMessage(
+                        DesktopStrings["d_youtube_resync_failed", "Could not sync YouTube account right now"],
+                    )
+                }
+            }
+            DesktopAccounts.ResyncOutcome.NO_ACCOUNT -> Unit
+        }
+    }
+
     // Whoever was signed in last is signed in again, before anything asks YouTube for something
     // that depends on it.
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { DesktopAccounts.activate() }
         sessionRevision++
+    }
+
+    var wasOfflineForResync by remember { mutableStateOf(offlineMode) }
+    LaunchedEffect(offlineMode, autoResyncYouTube, activeAccountId) {
+        if (wasOfflineForResync && !offlineMode && autoResyncYouTube && activeAccountId != null) {
+            resyncYouTubeAccount(reason = "network_restored")
+        }
+        wasOfflineForResync = offlineMode
+    }
+
+    LaunchedEffect(autoResyncYouTube, offlineMode, activeAccountId) {
+        if (!autoResyncYouTube || offlineMode || activeAccountId == null) return@LaunchedEffect
+        while (currentCoroutineContext().isActive) {
+            delay(15 * 60_000L)
+            resyncYouTubeAccount(reason = "periodic")
+        }
+    }
+
+    val mainWindowVisible by DesktopWindowVisibility.visible.collectAsState()
+    LaunchedEffect(mainWindowVisible, autoResyncYouTube, offlineMode, activeAccountId) {
+        if (!mainWindowVisible || !autoResyncYouTube || offlineMode || activeAccountId == null) return@LaunchedEffect
+        val elapsed = System.currentTimeMillis() - DesktopAccounts.lastSyncAtMs.value
+        if (elapsed >= 5 * 60_000L) {
+            resyncYouTubeAccount(reason = "window_focus")
+        }
     }
     var audioQuality by remember { mutableStateOf(persistence.audioQuality()) }
     var sourceConfigs by remember { mutableStateOf(persistence.sourceConfigs()) }
@@ -2319,6 +2399,7 @@ fun BitChordDesktopApp() {
     val lyricsOffsetMs by DesktopPlayerSettings.lyricsOffsetMs.collectAsState()
     LaunchedEffect(selectedSong?.videoId) {
         DesktopPlayerSettings.setLyricsOffsetMs(0)
+        selectedSong?.videoId?.let(TrackLog::onTrackStarted)
     }
 
     LaunchedEffect(selectedSong?.videoId, animatedCanvas) {
@@ -2522,6 +2603,22 @@ fun BitChordDesktopApp() {
         )
     }
 
+    /** Copies the diagnostic track log (including InnerTube playability reasons) for [song]. */
+    fun copyTrackLog(song: Song) {
+        scope.launch {
+            val stats = if (playback.song?.videoId == song.videoId) NerdStats.current.value else null
+            val log = TrackLog.forTrack(song, stats)
+            DesktopExternalLinks.copy(log)
+                .onSuccess {
+                    DesktopTrackLog.log("copied playback log for '${song.title}'")
+                    DesktopPlayerHost.messages.value = DesktopStrings["d_log_copied", "Log copied to clipboard"]
+                }
+                .onFailure { failure ->
+                    DesktopPlayerHost.messages.value = failure.message ?: "Could not copy log"
+                }
+        }
+    }
+
     /**
      * The "…" menu for one row, wherever it is drawn.
      *
@@ -2552,6 +2649,7 @@ fun BitChordDesktopApp() {
         onSleepAfterTrack = { DesktopSleepTimer.startAfterTrack() },
         onShare = ::shareSong,
         onOpenDetails = { overlays.songDetailTarget = it },
+        onCopyLog = ::copyTrackLog,
     )
 
     /** The "…" a song row hangs off, built the same way on every page that offers one. */
@@ -3293,22 +3391,26 @@ fun BitChordDesktopApp() {
      * supplementary browse feeds, all asked for at once and laid down as each lands. Signed out
      * there is no Recently Played to ask for, which is also how the phone has it.
      */
-    fun loadHome() {
+    fun loadHome(chip: HomeChip? = selectedHomeChip) {
         val generation = ++homeGeneration
         val signedIn = DesktopYouTubeAuth.isSignedIn
         homeIdentity = "$signedIn/${DesktopAccounts.activeAccountId()}"
+        selectedHomeChip = chip
         homeState = UiState.Loading
         homeContinuation = null
         homeSeenTitles.clear()
         homeLoadingMore = false
-        homeRecentsLoading = youtubeSourceEnabled && signedIn
+        homeRecentsLoading = youtubeSourceEnabled && signedIn && chip == null
         scope.launch {
             if (youtubeSourceEnabled) {
                 launch {
-                    DesktopSearchClient.home().fold(
+                    DesktopSearchClient.home(chip?.params).fold(
                         onSuccess = { feed ->
                             if (generation != homeGeneration) return@fold
                             homeContinuation = feed.continuation
+                            if (chip == null && feed.chips.isNotEmpty()) {
+                                homeChips = feed.chips
+                            }
                             publishHomeShelves(feed.shelves)
                         },
                         onFailure = {
@@ -3318,7 +3420,7 @@ fun BitChordDesktopApp() {
                         },
                     )
                 }
-                if (signedIn) {
+                if (signedIn && chip == null) {
                     launch {
                         YtMusicRepository.homeRecentlyPlayed()
                             .onSuccess { shelf ->
@@ -3329,24 +3431,30 @@ fun BitChordDesktopApp() {
                             .onFailure { if (generation == homeGeneration) homeRecentsLoading = false }
                     }
                 }
-                DesktopSearchClient.HOME_SUPPLEMENT_BROWSE_IDS.forEach { browseId ->
-                    launch {
-                        DesktopSearchClient.homeSupplement(browseId).onSuccess { shelves ->
-                            if (generation == homeGeneration) publishHomeShelves(shelves)
+                if (chip == null) {
+                    DesktopSearchClient.HOME_SUPPLEMENT_BROWSE_IDS.forEach { browseId ->
+                        launch {
+                            DesktopSearchClient.homeSupplement(browseId).onSuccess { shelves ->
+                                if (generation == homeGeneration) publishHomeShelves(shelves)
+                            }
                         }
                     }
                 }
             }
-            launch {
-                val extShelves = async { DesktopExtensionSource.fetchHomeShelves() }
-                val subsonicShelves = async { DesktopOpenSubsonic.fetchHomeShelves() }
-                val combined = subsonicShelves.await() + extShelves.await()
-                if (generation != homeGeneration) return@launch
-                if (combined.isNotEmpty()) {
-                    publishHomeShelves(combined)
-                } else if (!youtubeSourceEnabled && homeState !is UiState.Success) {
-                    homeState = UiState.Error("YouTube Music is disabled")
+            if (chip == null) {
+                launch {
+                    val extShelves = async { DesktopExtensionSource.fetchHomeShelves() }
+                    val subsonicShelves = async { DesktopOpenSubsonic.fetchHomeShelves() }
+                    val combined = subsonicShelves.await() + extShelves.await()
+                    if (generation != homeGeneration) return@launch
+                    if (combined.isNotEmpty()) {
+                        publishHomeShelves(combined)
+                    } else if (!youtubeSourceEnabled && homeState !is UiState.Success) {
+                        homeState = UiState.Error("YouTube Music is disabled")
+                    }
                 }
+            } else if (!youtubeSourceEnabled && homeState !is UiState.Success) {
+                homeState = UiState.Error("YouTube Music is disabled")
             }
         }
     }
@@ -3447,18 +3555,36 @@ fun BitChordDesktopApp() {
             } else {
                 TopPicks.LocalTaste()
             }
-            val built = runCatching { TopPicks.build(shelves, localTaste) }.getOrNull()?.takeIf { it.isNotEmpty() }
+            val built = runCatching {
+                TopPicks.build(
+                    homeShelves = shelves,
+                    local = localTaste,
+                    affinity = stored?.affinity.orEmpty(),
+                    recent = stored?.recent.orEmpty(),
+                )
+            }.getOrNull()?.takeIf { it.picks.isNotEmpty() }
             topPicksLoading = false
             if (built == null) {
                 if (topPicks == null) topPicks = emptyList()
                 return@launch
             }
-            topPicks = built
+            topPicks = built.picks
             topPicksSlotShown = slot
             withContext(Dispatchers.IO) {
                 runCatching {
                     cacheFile.parentFile?.mkdirs()
-                    cacheFile.writeText(TopPicks.encode(TopPicks.Stored(listenerKey, slot, built, AppleArtistPhotos.snapshot())))
+                    cacheFile.writeText(
+                        TopPicks.encode(
+                            TopPicks.Stored(
+                                listener = listenerKey,
+                                day = slot,
+                                picks = built.picks,
+                                photos = AppleArtistPhotos.snapshot(),
+                                affinity = built.affinity,
+                                recent = built.recent,
+                            ),
+                        ),
+                    )
                 }
             }
         }
@@ -4055,11 +4181,16 @@ fun BitChordDesktopApp() {
     }
 
     /** Takes one row back out of the playlist it is being read in. */
-    fun removeFromOpenPlaylist(song: Song) {
+    fun removeFromOpenPlaylist(song: Song, index: Int? = null) {
         val collection = openedCollection ?: return
         val local = playlists.firstOrNull { it.id == collection.browseId }
         if (local != null) {
-            val updatedSongs = local.songs.filterNot { it.videoId == song.videoId }
+            val removeIdx = when {
+                index != null && index in local.songs.indices && local.songs[index].videoId == song.videoId -> index
+                else -> local.songs.indexOfFirst { it.videoId == song.videoId }
+            }
+            if (removeIdx < 0) return
+            val updatedSongs = local.songs.toMutableList().apply { removeAt(removeIdx) }
             playlists = playlists.map { if (it.id == local.id) it.copy(songs = updatedSongs) else it }
             persistence.savePlaylistsAsync(playlists)
             val current = openedCollection
@@ -4067,8 +4198,16 @@ fun BitChordDesktopApp() {
                 openedCollection = current.copy(
                     songs = updatedSongs,
                     subtitle = "Playlist • ${updatedSongs.size} songs",
+                    thumbnailUrl = updatedSongs.firstOrNull()?.thumbnailUrl ?: current.thumbnailUrl,
                 )
             }
+            DesktopPlayerHost.showMessage(
+                DesktopStrings.format(
+                    "d_removed_from_playlist",
+                    song.title,
+                    fallback = "Removed \"%1\$s\" from playlist",
+                ),
+            )
             return
         }
         val setVideoId = song.setVideoId ?: return
@@ -4079,10 +4218,20 @@ fun BitChordDesktopApp() {
             ).onSuccess {
                 val current = openedCollection
                 if (current != null && current.browseId == collection.browseId) {
+                    val remaining = current.songs.filterNot { it.setVideoId == setVideoId }
                     openedCollection = current.copy(
-                        songs = current.songs.filterNot { it.setVideoId == setVideoId },
+                        songs = remaining,
+                        subtitle = "Playlist • ${remaining.size} songs",
                     )
                 }
+                libraryStale = true
+                DesktopPlayerHost.showMessage(
+                    DesktopStrings.format(
+                        "d_removed_from_playlist",
+                        song.title,
+                        fallback = "Removed \"%1\$s\" from playlist",
+                    ),
+                )
             }.onFailure {
                 DesktopTrackLog.log("playlist: could not remove ${song.videoId}: ${it.message}")
             }
@@ -4179,7 +4328,11 @@ fun BitChordDesktopApp() {
         )
         // A session refused mid-flight is dropped by the request itself, so the answer to "are we
         // signed in" is only settled once the call is over.
-        youtubeSignedIn = DesktopYouTubeAuth.isSignedIn
+        val signedInAfter = DesktopYouTubeAuth.isSignedIn
+        youtubeSignedIn = signedInAfter
+        if (!signedInAfter && activeAccountId != null && autoResyncYouTube && !offlineMode) {
+            scope.launch { resyncYouTubeAccount(reason = "library_auth_failure") }
+        }
     }
 
     fun here() = DesktopNavEntry(
@@ -4400,8 +4553,6 @@ fun BitChordDesktopApp() {
             overlays.songDetailTarget = target
         },
     )
-
-    val mainWindowVisible by DesktopWindowVisibility.visible.collectAsState()
 
     // What the shared player reads as settings, kept in step with the window's own.
     SideEffect {
@@ -5605,7 +5756,7 @@ fun BitChordDesktopApp() {
                             accounts = accounts,
                             activeAccountId = activeAccountId,
                             activeProfileId = activeProfileId,
-                            busy = signInBusy != null,
+                            busy = signInBusy != null || youtubeResyncing,
                             onSelect = { account, profile ->
                                 DesktopAccounts.select(account.accountId, profile.profileId)
                                 activeAccountId = account.accountId
@@ -5621,6 +5772,9 @@ fun BitChordDesktopApp() {
                                     activeAccountId = DesktopAccounts.activeAccountId()
                                     activeProfileId = DesktopAccounts.activeProfileId()
                                 }
+                            },
+                            onResyncAccount = {
+                                scope.launch { resyncYouTubeAccount(reason = "account_menu", manual = true) }
                             },
                             onOpenSettings = { overlays.accounts = false; openSettings() },
                             onDismiss = { overlays.accounts = false },
@@ -5980,6 +6134,11 @@ fun BitChordDesktopApp() {
                 ) {
                 DesktopPointerMenuHost<Song>(
                     menu = { song, onDismiss ->
+                        val activeCol = openedCollection
+                        val canRemoveFromPlaylist = activeCol != null &&
+                            activeCol.owned == true &&
+                            activeCol.type == BrowseType.PLAYLIST &&
+                            (playlists.any { it.id == activeCol.browseId } || song.setVideoId != null)
                         DesktopSongMenuFor(
                             song = song,
                             liked = song.videoId in likedIds,
@@ -5989,6 +6148,11 @@ fun BitChordDesktopApp() {
                             onUpgradeQuality = null,
                             onInspectSpectrum = { overlays.spectrumTarget = song }
                                 .takeIf { song.localUri != null || song.localPath != null },
+                            onRemoveFromPlaylist = if (canRemoveFromPlaylist) {
+                                { removeFromOpenPlaylist(song) }
+                            } else {
+                                null
+                            },
                             onDismiss = onDismiss,
                         )
                     },
@@ -6115,6 +6279,7 @@ fun BitChordDesktopApp() {
                                 crossfadeSeconds = persistence.string("crossfade_seconds", "0").toIntOrNull()?.coerceIn(0, 12) ?: 0
                                 downloadQuality = persistence.string("download_quality", "AUTO")
                                 downloadAutoSwitch = persistence.downloadAutoSwitch()
+                                downloadIncludeLyrics = persistence.downloadIncludeLyrics()
                                 trayIconEnabled = persistence.boolean("tray_icon", true)
                                 closeToTray = persistence.boolean("close_to_tray", true)
                                 spatialAudio = persistence.boolean("spatial_audio", false)
@@ -6221,24 +6386,36 @@ fun BitChordDesktopApp() {
                                     ),
                                     onDismiss = ::goBack,
                                 )
-                                DesktopSettingsPage.INTEGRATIONS -> DesktopIntegrationsDialog(
-                                    spotify = DesktopSpotifyConnection(
-                                        connected = spotifyCanvasCookie.isNotBlank(),
-                                        canSignIn = DesktopWebSignIn.available,
-                                        signingIn = spotifySignInJob != null,
-                                        error = spotifySignInError,
-                                        onSignIn = ::signInToSpotify,
-                                        onPasteCookie = { overlays.settingsPage = DesktopSettingsPage.SPOTIFY_CANVAS },
-                                        onDisconnect = {
-                                            DesktopSpotifyToken.setCookie("")
-                                            spotifyCanvasCookie = ""
+                                DesktopSettingsPage.INTEGRATIONS -> {
+                                    val ytLabel = activeAccount?.profiles
+                                        ?.firstOrNull { it.profileId == activeProfileId }?.name?.takeIf(String::isNotBlank)
+                                        ?: activeAccount?.email?.takeIf(String::isNotBlank)
+                                        ?: activeAccount?.name?.takeIf(String::isNotBlank)
+                                    DesktopIntegrationsDialog(
+                                        spotify = DesktopSpotifyConnection(
+                                            connected = spotifyCanvasCookie.isNotBlank(),
+                                            canSignIn = DesktopWebSignIn.available,
+                                            signingIn = spotifySignInJob != null,
+                                            error = spotifySignInError,
+                                            onSignIn = ::signInToSpotify,
+                                            onPasteCookie = { overlays.settingsPage = DesktopSettingsPage.SPOTIFY_CANVAS },
+                                            onDisconnect = {
+                                                DesktopSpotifyToken.setCookie("")
+                                                spotifyCanvasCookie = ""
+                                            },
+                                        ),
+                                        youtubeAccountLabel = ytLabel,
+                                        youtubeSignedIn = youtubeSignedIn,
+                                        onResyncYouTube = {
+                                            scope.launch { resyncYouTubeAccount(reason = "settings_manual", manual = true) }
                                         },
-                                    ),
-                                    onOpenDiscord = { overlays.settingsPage = DesktopSettingsPage.DISCORD },
-                                    onOpenLastfm = { overlays.lastfmLogin = true },
-                                    onOpenListenBrainz = { overlays.listenBrainzToken = true },
-                                    onDismiss = ::goBack,
-                                )
+                                        onOpenYouTubeAccounts = { overlays.accounts = true },
+                                        onOpenDiscord = { overlays.settingsPage = DesktopSettingsPage.DISCORD },
+                                        onOpenLastfm = { overlays.lastfmLogin = true },
+                                        onOpenListenBrainz = { overlays.listenBrainzToken = true },
+                                        onDismiss = ::goBack,
+                                    )
+                                }
                                 DesktopSettingsPage.LICENSES -> DesktopLicensesPage(onDismiss = ::goBack)
                                 DesktopSettingsPage.UPDATES -> DesktopUpdatesPage(onDismiss = ::goBack)
                                 else -> {
@@ -6422,6 +6599,11 @@ fun BitChordDesktopApp() {
                                             onDownloadAutoSwitchChange = {
                                                 downloadAutoSwitch = it
                                                 persistence.saveDownloadAutoSwitch(it)
+                                            },
+                                            downloadIncludeLyrics = downloadIncludeLyrics,
+                                            onDownloadIncludeLyricsChange = {
+                                                downloadIncludeLyrics = it
+                                                persistence.saveDownloadIncludeLyrics(it)
                                             },
                                             autoDownloadLiked = autoDownloadLiked,
                                             onAutoDownloadLikedChange = {
@@ -6615,8 +6797,13 @@ fun BitChordDesktopApp() {
                             onReorder = { overlays.reorder = true }.takeIf {
                                 route.collection.owned == true && route.collection.type == BrowseType.PLAYLIST
                             },
-                            onRemoveFromPlaylist = ::removeFromOpenPlaylist
-                                .takeIf { route.collection.owned == true },
+                            onRemoveFromPlaylist = if (
+                                route.collection.owned == true && route.collection.type == BrowseType.PLAYLIST
+                            ) {
+                                { index, song -> removeFromOpenPlaylist(song, index) }
+                            } else {
+                                null
+                            },
                             likedIds = likedIds,
                             onPlaySongs = { songs, index ->
                                 playSongs(songs, index, collectionSource(route.collection))
@@ -6689,13 +6876,16 @@ fun BitChordDesktopApp() {
                             state = homeState,
                             listState = homeListState,
                             onItemClick = { item, shelfTitle -> openShelfItem(item, shelfTitle) },
-                            onRetry = ::loadHome,
+                            onRetry = { loadHome() },
                             refreshing = false,
-                            onRefresh = ::loadHome,
+                            onRefresh = { loadHome() },
                             pullState = rememberPullToRefreshState(),
                             contentPadding = sharedPagePadding,
                             title = DesktopStrings["home", "Home"],
                             showWordmark = false,
+                            chips = if (youtubeSourceEnabled) homeChips else emptyList(),
+                            selectedChip = selectedHomeChip,
+                            onChipSelect = { chip -> loadHome(chip) },
                             signedIn = youtubeSignedIn,
                             onSignIn = { overlays.accounts = true },
                             onItemLongPress = { item -> if (item.videoId != null) openMenu(item.toSong()) },

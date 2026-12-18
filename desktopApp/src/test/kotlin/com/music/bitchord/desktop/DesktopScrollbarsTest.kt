@@ -1,5 +1,17 @@
 package com.music.bitchord.desktop
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -102,5 +114,68 @@ class DesktopScrollbarsTest {
         )
         val jump = assertNotNull(DesktopAlphabetIndex.nearestEntry(descEntries, 'R', descending = true))
         assertEquals('M', jump.letter)
+    }
+
+    @Test
+    fun `header clearance offset shifts scroll target below floating header`() {
+        assertEquals(80, extraTopScrollOffsetPx(headerClearancePx = 80, beforeContentPaddingPx = 0))
+        assertEquals(0, extraTopScrollOffsetPx(headerClearancePx = 80, beforeContentPaddingPx = 96))
+        assertEquals(
+            4,
+            firstVisibleItemIndexBelowOffset(
+                visibleItems = listOf(2 to -20, 3 to 0, 4 to 42, 5 to 90),
+                fallbackIndex = 2,
+            ),
+        )
+    }
+
+    @Test
+    fun `alphabetical grid jump with floating header clearance places S row below header`() {
+        val songs = (0 until 60).map { idx ->
+            when {
+                idx < 25 -> "Alpha $idx"
+                idx < 45 -> "Sierra $idx"
+                else -> "Zulu $idx"
+            }
+        }
+        val entries = DesktopAlphabetIndex.buildIndex(songs)
+        val sierraIndex = assertNotNull(DesktopAlphabetIndex.nearestEntry(entries, 'S')).firstItemIndex
+        val gridState = LazyGridState()
+        val clearancePx = 80
+        val scene = ImageComposeScene(width = 600, height = 600) {
+            Box(Modifier.fillMaxSize()) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(1),
+                    state = gridState,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    items(songs) { title ->
+                        Box(Modifier.fillMaxWidth().height(48.dp)) {
+                            androidx.compose.material3.Text(title)
+                        }
+                    }
+                }
+            }
+        }
+        try {
+            scene.render()
+            runBlocking {
+                val extra = extraTopScrollOffsetPx(
+                    headerClearancePx = clearancePx,
+                    beforeContentPaddingPx = gridState.layoutInfo.beforeContentPadding,
+                )
+                gridState.scrollToItem(index = sierraIndex, scrollOffset = -extra)
+            }
+            scene.render()
+            val jumpedItem = assertNotNull(
+                gridState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == sierraIndex },
+            )
+            assertTrue(
+                jumpedItem.offset.y >= clearancePx,
+                "Expected jumped S row y (${jumpedItem.offset.y}) to clear floating header height ($clearancePx)",
+            )
+        } finally {
+            scene.close()
+        }
     }
 }

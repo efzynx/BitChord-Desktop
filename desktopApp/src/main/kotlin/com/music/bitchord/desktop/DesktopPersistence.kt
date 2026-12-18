@@ -123,6 +123,10 @@ class DesktopPersistence(
 
     fun saveAutoDownloadLiked(value: Boolean) = saveBoolean(KEY_AUTO_DOWNLOAD_LIKED, value)
 
+    fun downloadIncludeLyrics(): Boolean = boolean(KEY_DOWNLOAD_INCLUDE_LYRICS, true)
+
+    fun saveDownloadIncludeLyrics(value: Boolean) = saveBoolean(KEY_DOWNLOAD_INCLUDE_LYRICS, value)
+
     fun downloadAutoSwitch(): Boolean = boolean(KEY_DOWNLOAD_AUTO_SWITCH, true)
 
     fun saveDownloadAutoSwitch(value: Boolean) = saveBoolean(KEY_DOWNLOAD_AUTO_SWITCH, value)
@@ -525,6 +529,7 @@ class DesktopPersistence(
         private const val LEGACY_SEEDED_ADDON_ID = "bitchord-desktop-addon"
         const val KEY_EXTENSION_REPOS = "byo_extension_repos"
         const val KEY_STREAM_PRIMARY_YOUTUBE = "stream_primary_youtube"
+        const val KEY_DOWNLOAD_INCLUDE_LYRICS = "download_include_lyrics"
         const val MAX_HISTORY = 100
         const val MAX_QUEUE = 200
         const val DELIMITER = "|"

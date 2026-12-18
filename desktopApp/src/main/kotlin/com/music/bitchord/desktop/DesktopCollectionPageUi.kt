@@ -475,7 +475,7 @@ internal fun DesktopCollectionPage(
     onReorder: (() -> Unit)?,
     /** Copies the release's own YouTube Music link; null for anything with no link to share. */
     onShare: (() -> Unit)?,
-    onRemoveFromPlaylist: ((Song) -> Unit)?,
+    onRemoveFromPlaylist: ((Int, Song) -> Unit)?,
     likedIds: Set<String>,
     onPlaySongs: (List<Song>, Int) -> Unit,
     onShuffle: (List<Song>) -> Unit,
@@ -740,6 +740,7 @@ internal fun DesktopCollectionPage(
                 }
             }
             itemsIndexed(shownSongs, key = { _, (index, song) -> "${song.videoId}-$index" }) { position, (index, song) ->
+                val isLocalPlaylist = !collection.browseId.startsWith("VL")
                 DesktopCollectionSongRow(
                     // Striped by place on screen, not track number, so a filtered list still
                     // alternates.
@@ -755,7 +756,9 @@ internal fun DesktopCollectionPage(
                     downloaded = song.videoId in downloadedIds,
                     downloadInProgress = song.videoId in downloadInProgress,
                     number = index + 1,
-                    onRemove = onRemoveFromPlaylist?.takeIf { song.setVideoId != null },
+                    onRemove = onRemoveFromPlaylist
+                        ?.takeIf { song.setVideoId != null || isLocalPlaylist }
+                        ?.let { remove -> { target -> remove(index, target) } },
                 )
             }
             if (collection.continuation != null) {

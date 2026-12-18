@@ -12,6 +12,9 @@ internal expect val isDesktopPlatform: Boolean
 /** Whether `Modifier.blur` actually blurs here, rather than being a no-op. */
 internal expect val renderEffectBlurSupported: Boolean
 
+/** Playback-synced horizontal scroll for overflowing lyric lines in the player strip. */
+internal expect val supportsLyricStripMarquee: Boolean
+
 /** Holds off the display's idle timeout for as long as [enabled]. */
 @Composable
 internal expect fun KeepScreenOn(enabled: Boolean)

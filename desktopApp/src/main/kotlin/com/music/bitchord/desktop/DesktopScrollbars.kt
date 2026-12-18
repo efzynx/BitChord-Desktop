@@ -381,6 +381,7 @@ internal fun BoxScope.DesktopAlphabetScrubber(
 
     val latestEntries by rememberUpdatedState(entries)
     val latestDescending by rememberUpdatedState(descending)
+    val latestOnJumpToItem by rememberUpdatedState(onJumpToItem)
 
     val topPad = (contentPadding.calculateTopPadding() + 8.dp).coerceAtLeast(8.dp)
     val bottomPad = (contentPadding.calculateBottomPadding() + 8.dp).coerceAtLeast(8.dp)
@@ -444,7 +445,7 @@ internal fun BoxScope.DesktopAlphabetScrubber(
             val target = DesktopAlphabetIndex.nearestEntry(latestEntries, letter, descending = latestDescending)
             activeScrubEntry = target
             if (target != null) {
-                scope.launch { onJumpToItem(target.firstItemIndex) }
+                scope.launch { latestOnJumpToItem(target.firstItemIndex) }
             }
         }
 
@@ -629,6 +630,16 @@ internal fun BoxScope.DesktopAlphabetScrubber(
     }
 }
 
+internal fun extraTopScrollOffsetPx(
+    headerClearancePx: Int,
+    beforeContentPaddingPx: Int,
+): Int = (headerClearancePx - beforeContentPaddingPx).coerceAtLeast(0)
+
+internal fun firstVisibleItemIndexBelowOffset(
+    visibleItems: List<Pair<Int, Int>>,
+    fallbackIndex: Int,
+): Int = visibleItems.firstOrNull { (_, bottomPx) -> bottomPx > 0 }?.first ?: fallbackIndex
+
 @Composable
 internal fun BoxScope.DesktopGridAlphabetScrubber(
     state: LazyGridState,
@@ -636,15 +647,47 @@ internal fun BoxScope.DesktopGridAlphabetScrubber(
     indexOffset: Int = 0,
     descending: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    headerClearance: Dp = contentPadding.calculateTopPadding(),
 ) {
+    val density = LocalDensity.current
+    val clearancePx = with(density) { headerClearance.roundToPx() }
+    val extraTopOffsetPx by remember(state, clearancePx) {
+        derivedStateOf {
+            extraTopScrollOffsetPx(
+                headerClearancePx = clearancePx,
+                beforeContentPaddingPx = state.layoutInfo.beforeContentPadding,
+            )
+        }
+    }
+    val latestExtraTopOffsetPx by rememberUpdatedState(extraTopOffsetPx)
     val canScroll by remember(state) {
         derivedStateOf { state.canScrollForward || state.canScrollBackward }
     }
+    val firstVisibleIndex by remember(state, clearancePx) {
+        derivedStateOf {
+            val layout = state.layoutInfo
+            val threshold = extraTopScrollOffsetPx(
+                headerClearancePx = clearancePx,
+                beforeContentPaddingPx = layout.beforeContentPadding,
+            )
+            firstVisibleItemIndexBelowOffset(
+                visibleItems = layout.visibleItemsInfo.map { item ->
+                    item.index to (item.offset.y + item.size.height - threshold)
+                },
+                fallbackIndex = state.firstVisibleItemIndex,
+            )
+        }
+    }
     DesktopAlphabetScrubber(
         titles = titles,
-        firstVisibleItemIndex = state.firstVisibleItemIndex,
+        firstVisibleItemIndex = firstVisibleIndex,
         canScroll = canScroll,
-        onJumpToItem = { targetIndex -> state.scrollToItem(targetIndex) },
+        onJumpToItem = { targetIndex ->
+            state.scrollToItem(
+                index = targetIndex,
+                scrollOffset = -latestExtraTopOffsetPx,
+            )
+        },
         indexOffset = indexOffset,
         descending = descending,
         contentPadding = contentPadding,
@@ -658,15 +701,47 @@ internal fun BoxScope.DesktopListAlphabetScrubber(
     indexOffset: Int = 0,
     descending: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    headerClearance: Dp = contentPadding.calculateTopPadding(),
 ) {
+    val density = LocalDensity.current
+    val clearancePx = with(density) { headerClearance.roundToPx() }
+    val extraTopOffsetPx by remember(state, clearancePx) {
+        derivedStateOf {
+            extraTopScrollOffsetPx(
+                headerClearancePx = clearancePx,
+                beforeContentPaddingPx = state.layoutInfo.beforeContentPadding,
+            )
+        }
+    }
+    val latestExtraTopOffsetPx by rememberUpdatedState(extraTopOffsetPx)
     val canScroll by remember(state) {
         derivedStateOf { state.canScrollForward || state.canScrollBackward }
     }
+    val firstVisibleIndex by remember(state, clearancePx) {
+        derivedStateOf {
+            val layout = state.layoutInfo
+            val threshold = extraTopScrollOffsetPx(
+                headerClearancePx = clearancePx,
+                beforeContentPaddingPx = layout.beforeContentPadding,
+            )
+            firstVisibleItemIndexBelowOffset(
+                visibleItems = layout.visibleItemsInfo.map { item ->
+                    item.index to (item.offset + item.size - threshold)
+                },
+                fallbackIndex = state.firstVisibleItemIndex,
+            )
+        }
+    }
     DesktopAlphabetScrubber(
         titles = titles,
-        firstVisibleItemIndex = state.firstVisibleItemIndex,
+        firstVisibleItemIndex = firstVisibleIndex,
         canScroll = canScroll,
-        onJumpToItem = { targetIndex -> state.scrollToItem(targetIndex) },
+        onJumpToItem = { targetIndex ->
+            state.scrollToItem(
+                index = targetIndex,
+                scrollOffset = -latestExtraTopOffsetPx,
+            )
+        },
         indexOffset = indexOffset,
         descending = descending,
         contentPadding = contentPadding,

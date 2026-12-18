@@ -340,6 +340,34 @@ class DesktopReplayTest {
     }
 
     @Test
+    fun `podcasts are excluded from replay charts while listened time stays counted`() {
+        val mixed = listOf(
+            bucket(
+                "2026-09",
+                Triple(song("a", "Shayar", "Prabhakar Raj", "Shayar"), 600_000L, 3),
+                Triple(
+                    Song(
+                        videoId = "pod1",
+                        title = "Episode 1",
+                        artist = "Show Host",
+                        thumbnailUrl = "",
+                        albumName = "The Podcast",
+                        isPodcast = true,
+                    ),
+                    1_200_000L,
+                    2,
+                ),
+            ),
+        )
+        val summary = DesktopListeningStats.summarise(mixed, DesktopReplayPeriod.ALL_TIME, today)
+        assertEquals(listOf("Shayar"), summary.songs.map { it.song.title })
+        assertEquals(listOf("Prabhakar Raj"), summary.artists.map { it.title })
+        assertEquals(listOf("Shayar"), summary.albums.map { it.title })
+        assertEquals(3, summary.totalPlays)
+        assertEquals(1_800_000L, summary.totalMs)
+    }
+
+    @Test
     fun `story poster renderer exports identical 1080x1920 PNG across every year slide via ImageComposeScene`() {
         com.music.bitchord.ui.player.PlayerPlatform.install(DesktopPlayerHost)
         val yearData = DesktopListeningStats.yearFromBuckets(history, 2026)

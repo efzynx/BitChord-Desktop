@@ -9,6 +9,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import androidx.compose.foundation.Image
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import com.music.bitchord.ui.components.LocalVerticalScrollChrome
 import com.music.bitchord.ui.components.ShelfRow
 import androidx.compose.foundation.lazy.items
@@ -66,6 +68,7 @@ import androidx.compose.material.icons.rounded.Storage
 import com.music.bitchord.ui.icons.BitChordIcons
 import coil3.compose.AsyncImage
 import com.music.bitchord.data.model.CARD_ART_PX
+import com.music.bitchord.data.model.HomeChip
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.ROW_ART_PX
 import com.music.bitchord.data.model.ShelfItem
@@ -160,7 +163,12 @@ fun HomeScreen(
     replayYear: ReplayYearBadge? = null,
     /** Whether [title] renders the brand wordmark or a plain page heading (for desktop with sidebar branding). */
     showWordmark: Boolean = true,
+    /** YouTube Music's mood/category chips across the top of Home. */
+    chips: List<HomeChip> = emptyList(),
+    selectedChip: HomeChip? = null,
+    onChipSelect: ((HomeChip?) -> Unit)? = null,
 ) {
+    val chipFeed = selectedChip != null
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
     CompositionLocalProvider(
@@ -226,7 +234,12 @@ fun HomeScreen(
                     )
                 }
             }
-            if (onTopPickClick != null) {
+            if (onChipSelect != null && chips.isNotEmpty()) {
+                item(key = "home-chips") {
+                    HomeChipRow(chips, selectedChip, onChipSelect)
+                }
+            }
+            if (onTopPickClick != null && !chipFeed) {
                 when {
                     !topPicks.isNullOrEmpty() -> item(key = "top-picks") {
                         TopPicksShelf(
@@ -241,7 +254,7 @@ fun HomeScreen(
             }
             when (state) {
                 is UiState.Loading -> {
-                    if (recentlyPlayedLoading) {
+                    if (recentlyPlayedLoading && !chipFeed) {
                         recentlyPlayedSkeleton()
                     }
                     feedSkeleton()
@@ -250,12 +263,15 @@ fun HomeScreen(
                     MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                 }
                 is UiState.Success -> {
-                    if (recentlyPlayedLoading) {
+                    if (recentlyPlayedLoading && !chipFeed) {
                         recentlyPlayedSkeleton()
+                    }
+                    if (chipFeed && state.data.isEmpty()) {
+                        item { MessageState(stringResource(Res.string.home_chip_empty)) }
                     }
                     itemsIndexedShelves(
                         shelves = state.data,
-                        onMoodClick = onMoodClick,
+                        onMoodClick = onMoodClick.takeUnless { chipFeed },
                         onMoodsShowAll = onMoodsShowAll,
                         onItemClick = onItemClick,
                         onItemLongPress = onItemLongPress,
@@ -287,6 +303,41 @@ fun HomeScreen(
                 (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) to layout.totalItemsCount
             }.collect { (lastVisible, total) ->
                 if (!loadingMore && total > 0 && lastVisible >= total - 3) loadMore()
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeChipRow(
+    chips: List<HomeChip>,
+    selected: HomeChip?,
+    onSelect: (HomeChip?) -> Unit,
+) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(chips) { chip ->
+            val ink = MaterialTheme.colorScheme.onSurface
+            val isSelected = chip == selected
+            val fill by animateColorAsState(if (isSelected) ink else ink.copy(alpha = 0.1f), label = "chipFill")
+            val label by animateColorAsState(if (isSelected) MaterialTheme.colorScheme.surface else ink, label = "chipLabel")
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(fill)
+                    .clickable { onSelect(if (isSelected) null else chip) }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = chip.title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = label,
+                    maxLines = 1,
+                )
             }
         }
     }

@@ -883,4 +883,20 @@
     <string name="d_party_cross_platform_notice_title">Uwaga dotycząca zgodności międzyplatformowej</string>
     <string name="d_party_cross_platform_notice_body">Aby uzyskać optymalne odtwarzanie Listen Together między platformami z BitChord Mobile, używaj utworów YouTube Music zamiast OpenSubsonic lub dostawców rozszerzeń. Wersja mobilna nie zawsze ma dostęp do serwera OpenSubsonic ani rozszerzeń desktopowych i spróbuje wyszukać utwór oddzielnie we własnych dodatkach z ograniczeniami.</string>
     <string name="d_party_non_ytm_active">Bieżący utwór korzysta z %s. BitChord Mobile może nie mieć dostępu do OpenSubsonic ani rozszerzeń i przełączy się na oddzielne wyszukiwanie we własnych dodatkach z ograniczeniami.</string>
+    <string name="d_removed_from_playlist">Usunięto \"%1$s\" z playlisty</string>
+    <string name="d_session_expired_sign_in_again">Sesja wygasła. Zaloguj się ponownie, aby zsynchronizować.</string>
+    <string name="d_youtube_resyncing">Synchronizowanie konta YouTube…</string>
+    <string name="d_youtube_last_synced">Ostatnia synchronizacja o %1$s</string>
+    <string name="d_not_signed_in">Niezalogowano</string>
+    <string name="d_youtube_music_account">Konto YouTube Music</string>
+    <string name="d_youtube_resync_footer">Automatycznie utrzymuje aktualność sesji YouTube Music, playlist w bibliotece i polubionych utworów.</string>
+    <string name="d_auto_resync_youtube">Automatyczna ponowna synchronizacja konta YouTube</string>
+    <string name="d_auto_resync_youtube_subtitle">Automatycznie odświeżaj sesję, playlisty i polubione utwory po ponownym połączeniu lub okresowo</string>
+    <string name="d_resync_youtube_now">Synchronizuj ponownie teraz</string>
+    <string name="d_resync_youtube_now_subtitle">Odśwież pliki cookie sesji, profil kanału, playlisty w bibliotece i polubione utwory</string>
+    <string name="d_youtube_resync_done">Konto YouTube Music zsynchronizowane</string>
+    <string name="d_youtube_resync_failed">Nie można teraz zsynchronizować konta YouTube</string>
+    <string name="d_download_include_lyrics_title">Dołączaj teksty do pobrań bezstratnych</string>
+    <string name="d_download_include_lyrics_desc">Pobieraj i osadzaj zsynchronizowane teksty podczas pobierania utworów bezstratnych (FLAC, ALAC, WAV)</string>
+    <string name="d_log_copied">Skopiowano log do schowka</string>
 </resources>

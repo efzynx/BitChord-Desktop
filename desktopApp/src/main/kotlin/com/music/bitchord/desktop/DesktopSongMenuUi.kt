@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbDownOffAlt
@@ -103,6 +105,7 @@ internal data class DesktopSongActions(
     val onSleepAfterTrack: () -> Unit,
     val onShare: (Song) -> Unit,
     val onOpenDetails: (Song) -> Unit = {},
+    val onCopyLog: (Song) -> Unit = {},
 )
 
 /**
@@ -229,6 +232,7 @@ internal fun DesktopSongMenuFor(
     listenTogetherActive: Boolean = false,
     listenTogetherCode: String? = null,
     onInspectSpectrum: (() -> Unit)? = null,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
     usePopup: Boolean = true,
 ) {
     val close = onDismiss
@@ -262,6 +266,7 @@ internal fun DesktopSongMenuFor(
         onSleepAfterTrack = { actions.onSleepAfterTrack(); close() },
         onShare = { actions.onShare(song); close() },
         onOpenDetails = { actions.onOpenDetails(song); close() },
+        onCopyLog = { actions.onCopyLog(song); close() },
         onMore = onMore,
         onOpenLyrics = onOpenLyrics?.let { { it(); close() } },
         onOpenQueue = onOpenQueue?.let { { it(); close() } },
@@ -289,6 +294,7 @@ internal fun DesktopSongMenuFor(
         listenTogetherActive = listenTogetherActive,
         listenTogetherCode = listenTogetherCode,
         onInspectSpectrum = onInspectSpectrum?.let { { it(); close() } },
+        onRemoveFromPlaylist = onRemoveFromPlaylist?.let { { it(); close() } },
         usePopup = usePopup,
         onDismiss = close,
     )
@@ -322,6 +328,7 @@ internal fun DesktopSongMenu(
     onSleepAfterTrack: () -> Unit,
     onShare: () -> Unit,
     onOpenDetails: (() -> Unit)? = null,
+    onCopyLog: (() -> Unit)? = null,
     /** Opens the player's own overflow; null on a menu raised from a list. */
     onMore: (() -> Unit)? = null,
     onOpenLyrics: (() -> Unit)? = null,
@@ -353,6 +360,7 @@ internal fun DesktopSongMenu(
     listenTogetherActive: Boolean = false,
     listenTogetherCode: String? = null,
     onInspectSpectrum: (() -> Unit)? = null,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
     usePopup: Boolean = true,
     onDismiss: () -> Unit,
 ) {
@@ -473,7 +481,14 @@ internal fun DesktopSongMenu(
         if (!isOffline) {
             DesktopMenuRow(Icons.AutoMirrored.Rounded.PlaylistAdd, DesktopStrings["add_to_playlist", "Add to playlist"], onClick = onAddToPlaylist)
         }
-        if (signedIn || !isOffline) DesktopMenuDivider()
+        onRemoveFromPlaylist?.let { remove ->
+            DesktopMenuRow(
+                icon = Icons.Rounded.RemoveCircleOutline,
+                label = DesktopStrings["remove_from_playlist", "Remove from this playlist"],
+                onClick = remove,
+            )
+        }
+        if (signedIn || !isOffline || onRemoveFromPlaylist != null) DesktopMenuDivider()
 
         // A saved copy is offered its own way out whatever the track is playing from — a download
         // being played *is* a local file, and hiding the row there left no way to remove it.
@@ -609,6 +624,13 @@ internal fun DesktopSongMenu(
         ) { pickingSleepTimer = true }
         if (!isOffline) {
             DesktopMenuRow(Icons.Rounded.Share, DesktopStrings["share", "Share"], onClick = onShare)
+        }
+        onCopyLog?.let { copyLog ->
+            DesktopMenuRow(
+                icon = Icons.Rounded.BugReport,
+                label = DesktopStrings["copy_log", "Copy log"],
+                onClick = copyLog,
+            )
         }
         onMore?.let {
             DesktopMenuDivider()

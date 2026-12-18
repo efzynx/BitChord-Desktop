@@ -24,6 +24,8 @@ internal actual val isDesktopPlatform: Boolean get() = false
 internal actual val renderEffectBlurSupported: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
+internal actual val supportsLyricStripMarquee: Boolean = true
+
 @Composable
 internal actual fun KeepScreenOn(enabled: Boolean) {
     val view = LocalView.current

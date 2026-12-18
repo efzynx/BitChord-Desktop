@@ -883,4 +883,20 @@
     <string name="d_party_cross_platform_notice_title">Hinweis zur plattformübergreifenden Kompatibilität</string>
     <string name="d_party_cross_platform_notice_body">Für eine optimale plattformübergreifende Listen Together-Wiedergabe mit BitChord Mobile verwenden Sie Titel von YouTube Music statt OpenSubsonic oder Erweiterungsanbietern. Mobile kann nicht immer auf Ihren OpenSubsonic-Server oder Desktop-Erweiterungen zugreifen und sucht den Titel automatisch mit Einschränkungen über eigene Add-ons.</string>
     <string name="d_party_non_ytm_active">Der aktuelle Titel verwendet %s. BitChord Mobile kann möglicherweise nicht auf OpenSubsonic oder Erweiterungsanbieter zugreifen und weicht mit Einschränkungen auf die eigene Add-on-Suche aus.</string>
+    <string name="d_removed_from_playlist">\"%1$s\" aus Playlist entfernt</string>
+    <string name="d_session_expired_sign_in_again">Sitzung abgelaufen. Erneut anmelden, um zu synchronisieren.</string>
+    <string name="d_youtube_resyncing">YouTube-Konto wird synchronisiert…</string>
+    <string name="d_youtube_last_synced">Zuletzt synchronisiert um %1$s</string>
+    <string name="d_not_signed_in">Nicht angemeldet</string>
+    <string name="d_youtube_music_account">YouTube Music-Konto</string>
+    <string name="d_youtube_resync_footer">Hält deine YouTube Music-Sitzung, Mediathek-Playlists und gemochten Titel automatisch aktuell.</string>
+    <string name="d_auto_resync_youtube">YouTube-Konto automatisch neu synchronisieren</string>
+    <string name="d_auto_resync_youtube_subtitle">Sitzung, Playlists und gemochte Songs automatisch bei Wiederverbindung oder regelmäßig aktualisieren</string>
+    <string name="d_resync_youtube_now">Jetzt neu synchronisieren</string>
+    <string name="d_resync_youtube_now_subtitle">Sitzungs-Cookies, Kanalprofil, Mediathek-Playlists und gemochte Titel aktualisieren</string>
+    <string name="d_youtube_resync_done">YouTube Music-Konto synchronisiert</string>
+    <string name="d_youtube_resync_failed">YouTube-Konto konnte gerade nicht synchronisiert werden</string>
+    <string name="d_download_include_lyrics_title">Liedtexte in Lossless-Downloads einbetten</string>
+    <string name="d_download_include_lyrics_desc">Synchronisierte Liedtexte beim Herunterladen von Lossless-Titeln (FLAC, ALAC, WAV) abrufen und einbetten</string>
+    <string name="d_log_copied">Protokoll in die Zwischenablage kopiert</string>
 </resources>

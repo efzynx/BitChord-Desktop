@@ -409,14 +409,15 @@ object DesktopListeningStats {
         }
         val busiest = days.maxByOrNull { it.value }
 
+        val musicEntries = entries.filterNot { it.song.isPodcast }
         return DesktopReplaySummary(
             period = period,
             label = labelFor(period, today),
             totalMs = entries.sumOf(DesktopReplayEntry::listenedMs),
-            totalPlays = entries.sumOf(DesktopReplayEntry::plays),
-            songs = entries.sortedByDescending(DesktopReplayEntry::listenedMs),
-            artists = rank(entries) { it.song.artist.ifBlank { "Unknown Artist" } },
-            albums = rank(entries) { it.song.albumName?.takeIf(String::isNotBlank) ?: "Unknown Album" },
+            totalPlays = musicEntries.sumOf(DesktopReplayEntry::plays),
+            songs = musicEntries.sortedByDescending(DesktopReplayEntry::listenedMs),
+            artists = rank(musicEntries) { it.song.artist.ifBlank { "Unknown Artist" } },
+            albums = rank(musicEntries) { it.song.albumName?.takeIf(String::isNotBlank) ?: "Unknown Album" },
             hourOfDay = hours.toList(),
             busiestDay = busiest?.key,
             busiestDayMs = busiest?.value ?: 0L,

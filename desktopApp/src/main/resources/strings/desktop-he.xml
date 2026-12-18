@@ -883,4 +883,20 @@
     <string name="d_party_cross_platform_notice_title">הערת תאימות חוצת פלטפורמות</string>
     <string name="d_party_cross_platform_notice_body">להשמעה מיטבית של Listen Together בין פלטפורמות עם BitChord Mobile, השתמש ברצועות YouTube Music במקום OpenSubsonic או ספקי הרחבות. הנייד לא תמיד יכול לגשת לשרת OpenSubsonic או להרחבות שולחן העבודה וינסה להתאים את הרצועה בנפרד דרך התוספים שלו עם מגבלות.</string>
     <string name="d_party_non_ytm_active">הרצועה הנוכחית משתמשת ב-%s. ייתכן ש-BitChord Mobile לא יוכל לגשת ל-OpenSubsonic או לספקי הרחבות ויעבור לחיפוש נפרד בתוספים שלו עם מגבלות.</string>
+    <string name="d_removed_from_playlist">\"%1$s\" הוסר מהפלייליסט</string>
+    <string name="d_session_expired_sign_in_again">פג תוקף ההתחברות. יש להתחבר מחדש כדי לסנכרן.</string>
+    <string name="d_youtube_resyncing">מסנכרן חשבון YouTube…</string>
+    <string name="d_youtube_last_synced">סונכרן לאחרונה ב-%1$s</string>
+    <string name="d_not_signed_in">לא מחובר</string>
+    <string name="d_youtube_music_account">חשבון YouTube Music</string>
+    <string name="d_youtube_resync_footer">שומר על הפעלת YouTube Music, פלייליסטים בספרייה ושירים אהובים מעודכנים אוטומטית.</string>
+    <string name="d_auto_resync_youtube">סנכרון מחדש אוטומטי של חשבון YouTube</string>
+    <string name="d_auto_resync_youtube_subtitle">רענון אוטומטי של ההפעלה, הפלייליסטים והשירים האהובים בעת התחברות מחדש או מדי פעם</string>
+    <string name="d_resync_youtube_now">סנכרן מחדש עכשיו</string>
+    <string name="d_resync_youtube_now_subtitle">רענון עוגיות הפעלה, פרופיל ערוץ, פלייליסטים בספרייה ושירים אהובים</string>
+    <string name="d_youtube_resync_done">חשבון YouTube Music סונכרן</string>
+    <string name="d_youtube_resync_failed">לא ניתן לסנכרן את חשבון YouTube כרגע</string>
+    <string name="d_download_include_lyrics_title">כלול מילים בהורדות lossless</string>
+    <string name="d_download_include_lyrics_desc">הורד והטמע מילים מסונכרנות בעת הורדת רצועות lossless (FLAC, ALAC, WAV)</string>
+    <string name="d_log_copied">היומן הועתק ללוח</string>
 </resources>

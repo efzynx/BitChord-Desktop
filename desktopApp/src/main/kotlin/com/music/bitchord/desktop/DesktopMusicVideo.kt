@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.IntSize
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.music.bitchord.data.YtMusicRepository
 import com.music.bitchord.data.innertube.InnerTubeXResolver
+import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.model.Song
 import com.music.bitchord.ui.player.MusicVideoQualityUi
 import kotlinx.coroutines.CancellationException
@@ -31,6 +32,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,7 +45,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.bytedeco.ffmpeg.avcodec.AVCodec
 import org.bytedeco.ffmpeg.avcodec.AVCodecContext
 import org.bytedeco.ffmpeg.avcodec.AVPacket
@@ -833,10 +838,17 @@ internal object DesktopMusicVideoEngine {
     private const val HIGH_FPS_PRESENT_INTERVAL_MS = 28L
     private const val AHEAD_WAIT_CAP_MS = 220L
     private const val MAX_REFUSED_CLIENTS = 3
+    private const val VISIONOS_DELAY_MS = 2_000L
     private val REFUSAL_CODES = setOf(403, 404, 410)
     private val ESCALATED_REASONS = setOf(
         StreamResolveException.Reason.AGE_RESTRICTED,
         StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+    )
+    private val NEWPIPE_REASONS = setOf(
+        StreamResolveException.Reason.UNAVAILABLE,
+        StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+        StreamResolveException.Reason.EXPLICIT_UNSUPPORTED,
+        StreamResolveException.Reason.UNKNOWN,
     )
 
     private val persistence by lazy { DesktopPersistence() }
@@ -1206,22 +1218,22 @@ internal object DesktopMusicVideoEngine {
 
     private suspend fun resolveWithRetries(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {
         cachedStream(videoId, cap)?.let { return it }
-        val skip = refused[videoId]?.toSet().orEmpty()
+        val refusedHere = refused[videoId]?.toSet().orEmpty()
         return runCatching {
-            val stream = if (videoId !in ageGated) {
-                val plain = try {
-                    withContext(Dispatchers.IO) { InnerTubeXResolver.extractVideo(videoId, cap, skip) }
-                } catch (e: StreamResolveException) {
-                    if (e.reason !in ESCALATED_REASONS) throw e
+            val stream = try {
+                withVisionOsFallback(videoId, cap, refusedHere - StreamResolver.NEWPIPE_VIDEO_PROFILE)
+            } catch (e: StreamResolveException) {
+                if (e.reason !in NEWPIPE_REASONS || StreamResolver.NEWPIPE_VIDEO_PROFILE in refusedHere) throw e
+                DesktopTrackLog.log("video: InnerTubeX found no picture for $videoId (${e.reason}); asking NewPipe")
+                val fallback = try {
+                    StreamResolver.newPipeVideo(videoId, cap)
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (n: Exception) {
+                    DesktopTrackLog.log("video: NewPipe found no picture for $videoId (${n.javaClass.simpleName}: ${n.message})")
                     null
                 }
-                plain ?: withContext(Dispatchers.IO) {
-                    InnerTubeXResolver.extractVideo(videoId, cap, skip, ageRestricted = true)
-                }?.also { ageGated.add(videoId) }
-            } else {
-                withContext(Dispatchers.IO) {
-                    InnerTubeXResolver.extractVideo(videoId, cap, skip, ageRestricted = true)
-                }
+                fallback ?: throw e
             }
             if (stream != null) {
                 streams[videoId] = Triple(stream, cap, System.currentTimeMillis())
@@ -1236,6 +1248,81 @@ internal object DesktopMusicVideoEngine {
             }
             DesktopTrackLog.log("video: resolve failed for $videoId (${e.message})")
         }.getOrNull()
+    }
+
+    private suspend fun withVisionOsFallback(
+        videoId: String,
+        cap: Int,
+        skip: Set<String>,
+    ): InnerTubeXResolver.VideoStream? = coroutineScope {
+        val usual = async { attempt { innerTubeXPicture(videoId, cap, skip) } }
+        if (skip.any { it.startsWith(InnerTubeXResolver.VISIONOS_CLIENT) }) {
+            return@coroutineScope usual.await().getOrThrow()
+        }
+        val early = withTimeoutOrNull(VISIONOS_DELAY_MS) { usual.await() }
+        if (early?.isSuccess == true) return@coroutineScope early.getOrThrow()
+
+        DesktopTrackLog.log(
+            if (early == null) "video: $videoId had no picture after ${VISIONOS_DELAY_MS}ms; asking visionOS alongside"
+            else "video: usual clients failed for $videoId; asking visionOS",
+        )
+        val vision = async {
+            attempt {
+                withContext(Dispatchers.IO) {
+                    InnerTubeXResolver.extractVideo(
+                        videoId, cap, skip, client = InnerTubeXResolver.VISIONOS_CLIENT,
+                    )
+                }
+            }
+        }
+        val usualFirst = early == null && select {
+            usual.onAwait { true }
+            vision.onAwait { false }
+        }
+        if (usualFirst) {
+            val result = usual.await()
+            if (result.isSuccess) {
+                vision.cancel()
+                return@coroutineScope result.getOrThrow()
+            }
+        }
+        val found = vision.await().getOrNull()
+        if (found != null) {
+            usual.cancel()
+            DesktopTrackLog.log("video: visionOS found the picture for $videoId")
+            return@coroutineScope found
+        }
+        usual.await().getOrThrow()
+    }
+
+    private suspend inline fun <T> attempt(block: () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+
+    private suspend fun innerTubeXPicture(
+        videoId: String,
+        cap: Int,
+        skip: Set<String>,
+    ): InnerTubeXResolver.VideoStream? {
+        if (videoId !in ageGated) {
+            val plain = try {
+                withContext(Dispatchers.IO) { InnerTubeXResolver.extractVideo(videoId, cap, skip) }
+            } catch (e: StreamResolveException) {
+                if (e.reason !in ESCALATED_REASONS) throw e
+                null
+            }
+            return plain ?: withContext(Dispatchers.IO) {
+                InnerTubeXResolver.extractVideo(videoId, cap, skip, ageRestricted = true)
+            }?.also { ageGated.add(videoId) }
+        }
+        return withContext(Dispatchers.IO) {
+            InnerTubeXResolver.extractVideo(videoId, cap, skip, ageRestricted = true)
+        }
     }
 
     private fun cachedStream(videoId: String, cap: Int): InnerTubeXResolver.VideoStream? {

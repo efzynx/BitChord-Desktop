@@ -883,4 +883,20 @@
     <string name="d_party_cross_platform_notice_title">跨平台相容性提示</string>
     <string name="d_party_cross_platform_notice_body">為了與 BitChord Mobile 達到最佳的跨平台 Listen Together 同步播放體驗，請使用 YouTube Music 曲目，而非 OpenSubsonic 或擴充來源。行動版不一定能存取您的 OpenSubsonic 伺服器或桌面版擴充功能，並會自動嘗試透過其自身外掛單獨搜尋曲目（具有部分限制）。</string>
     <string name="d_party_non_ytm_active">目前曲目使用 %s。BitChord Mobile 可能無法存取 OpenSubsonic 或擴充來源，將改為在其自身外掛中單獨搜尋（具有部分限制）。</string>
+    <string name="d_removed_from_playlist">已從播放清單移除「%1$s」</string>
+    <string name="d_session_expired_sign_in_again">工作階段已過期，請重新登入以同步。</string>
+    <string name="d_youtube_resyncing">正在同步 YouTube 帳戶…</string>
+    <string name="d_youtube_last_synced">上次同步時間：%1$s</string>
+    <string name="d_not_signed_in">尚未登入</string>
+    <string name="d_youtube_music_account">YouTube Music 帳戶</string>
+    <string name="d_youtube_resync_footer">自動讓您的 YouTube Music 工作階段、媒體庫播放清單和喜歡的曲目保持最新狀態。</string>
+    <string name="d_auto_resync_youtube">自動重新同步 YouTube 帳戶</string>
+    <string name="d_auto_resync_youtube_subtitle">重新連線時或定期自動重新整理您的工作階段、播放清單和喜歡的歌曲</string>
+    <string name="d_resync_youtube_now">立即重新同步</string>
+    <string name="d_resync_youtube_now_subtitle">重新整理工作階段 Cookie、頻道個人檔案、媒體庫播放清單和喜歡的曲目</string>
+    <string name="d_youtube_resync_done">YouTube Music 帳戶已同步</string>
+    <string name="d_youtube_resync_failed">目前無法同步 YouTube 帳戶</string>
+    <string name="d_download_include_lyrics_title">無損下載時包含歌詞</string>
+    <string name="d_download_include_lyrics_desc">下載無損曲目（FLAC、ALAC、WAV）時擷取並內嵌同步歌詞</string>
+    <string name="d_log_copied">日誌已複製到剪貼簿</string>
 </resources>

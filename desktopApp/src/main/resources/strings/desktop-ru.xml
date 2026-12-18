@@ -883,4 +883,20 @@
     <string name="d_party_cross_platform_notice_title">Уведомление о кроссплатформенной совместимости</string>
     <string name="d_party_cross_platform_notice_body">Для оптимального кроссплатформенного воспроизведения Listen Together с BitChord Mobile используйте треки YouTube Music вместо OpenSubsonic или провайдеров расширений. Мобильная версия не всегда может получить доступ к вашему серверу OpenSubsonic или расширениям для ПК и будет искать трек отдельно через собственные дополнения с ограничениями.</string>
     <string name="d_party_non_ytm_active">Текущий трек использует %s. BitChord Mobile может не получить доступ к OpenSubsonic или провайдерам расширений и переключится на отдельный поиск в своих дополнениях с ограничениями.</string>
+    <string name="d_removed_from_playlist">Трек «%1$s» удалён из плейлиста</string>
+    <string name="d_session_expired_sign_in_again">Сеанс истёк. Войдите снова для синхронизации.</string>
+    <string name="d_youtube_resyncing">Синхронизация аккаунта YouTube…</string>
+    <string name="d_youtube_last_synced">Последняя синхронизация: %1$s</string>
+    <string name="d_not_signed_in">Вход не выполнен</string>
+    <string name="d_youtube_music_account">Аккаунт YouTube Music</string>
+    <string name="d_youtube_resync_footer">Автоматически поддерживает актуальность сеанса YouTube Music, плейлистов библиотеки и понравившихся треков.</string>
+    <string name="d_auto_resync_youtube">Автосинхронизация аккаунта YouTube</string>
+    <string name="d_auto_resync_youtube_subtitle">Автоматически обновлять сеанс, плейлисты и понравившиеся треки при переподключении или периодически</string>
+    <string name="d_resync_youtube_now">Синхронизировать сейчас</string>
+    <string name="d_resync_youtube_now_subtitle">Обновить cookie сеанса, профиль канала, плейлисты библиотеки и понравившиеся треки</string>
+    <string name="d_youtube_resync_done">Аккаунт YouTube Music синхронизирован</string>
+    <string name="d_youtube_resync_failed">Не удалось синхронизировать аккаунт YouTube прямо сейчас</string>
+    <string name="d_download_include_lyrics_title">Добавлять текст при скачивании lossless</string>
+    <string name="d_download_include_lyrics_desc">Находить и встраивать синхронизированный текст при скачивании треков lossless (FLAC, ALAC, WAV)</string>
+    <string name="d_log_copied">Журнал скопирован в буфер обмена</string>
 </resources>

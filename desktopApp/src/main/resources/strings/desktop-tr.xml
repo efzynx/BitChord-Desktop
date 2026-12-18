@@ -883,4 +883,20 @@
     <string name="d_party_cross_platform_notice_title">Platformlar arası uyumluluk bildirimi</string>
     <string name="d_party_cross_platform_notice_body">BitChord Mobile ile en iyi platformlar arası Listen Together deneyimi için OpenSubsonic veya uzantı sağlayıcıları yerine YouTube Music parçalarını kullanın. Mobil uygulama OpenSubsonic sunucunuza veya masaüstü uzantılarına her zaman erişemeyebilir ve parçayı kendi eklentilerinde sınırlamalarla ayrı olarak aramayı dener.</string>
     <string name="d_party_non_ytm_active">Geçerli parça %s kullanıyor. BitChord Mobile, OpenSubsonic veya uzantı sağlayıcılarına erişemeyebilir ve sınırlamalarla kendi eklentilerinde ayrı aramaya geçecektir.</string>
+    <string name="d_removed_from_playlist">\"%1$s\" çalma listesinden kaldırıldı</string>
+    <string name="d_session_expired_sign_in_again">Oturum süresi doldu. Eşitlemek için tekrar oturum açın.</string>
+    <string name="d_youtube_resyncing">YouTube hesabı eşitleniyor…</string>
+    <string name="d_youtube_last_synced">Son eşitleme: %1$s</string>
+    <string name="d_not_signed_in">Oturum açılmadı</string>
+    <string name="d_youtube_music_account">YouTube Music hesabı</string>
+    <string name="d_youtube_resync_footer">YouTube Music oturumunuzu, kitaplık çalma listelerinizi ve beğendiğiniz parçaları otomatik olarak güncel tutar.</string>
+    <string name="d_auto_resync_youtube">YouTube hesabını otomatik yeniden eşitle</string>
+    <string name="d_auto_resync_youtube_subtitle">Yeniden bağlanırken veya belirli aralıklarla oturumunuzu, çalma listelerinizi ve beğendiğiniz şarkıları otomatik yenileyin</string>
+    <string name="d_resync_youtube_now">Şimdi yeniden eşitle</string>
+    <string name="d_resync_youtube_now_subtitle">Oturum çerezlerini, kanal profilini, kitaplık çalma listelerini ve beğendiğiniz parçaları yenileyin</string>
+    <string name="d_youtube_resync_done">YouTube Music hesabı eşitlendi</string>
+    <string name="d_youtube_resync_failed">YouTube hesabı şu anda eşitlenemedi</string>
+    <string name="d_download_include_lyrics_title">Kayıpsız indirmelere şarkı sözlerini dahil et</string>
+    <string name="d_download_include_lyrics_desc">Kayıpsız parçalar (FLAC, ALAC, WAV) indirilirken eşzamanlı şarkı sözlerini getir ve göm</string>
+    <string name="d_log_copied">Günlük panoya kopyalandı</string>
 </resources>

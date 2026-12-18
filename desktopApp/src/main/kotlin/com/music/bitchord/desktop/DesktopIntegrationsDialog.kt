@@ -25,9 +25,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RadioButtonChecked
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SmartButton
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -83,6 +87,10 @@ internal class DesktopDiscordConnection(
 @Composable
 internal fun DesktopIntegrationsDialog(
     spotify: DesktopSpotifyConnection,
+    youtubeAccountLabel: String? = null,
+    youtubeSignedIn: Boolean = false,
+    onResyncYouTube: (() -> Unit)? = null,
+    onOpenYouTubeAccounts: (() -> Unit)? = null,
     onOpenDiscord: () -> Unit,
     onOpenLastfm: () -> Unit,
     onOpenListenBrainz: () -> Unit,
@@ -104,6 +112,12 @@ internal fun DesktopIntegrationsDialog(
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = 32.dp),
                 ) {
+                    YouTubeAccountSection(
+                        accountLabel = youtubeAccountLabel,
+                        signedIn = youtubeSignedIn,
+                        onResync = onResyncYouTube,
+                        onOpenAccounts = onOpenYouTubeAccounts,
+                    )
                     SpotifySection(spotify)
                     DiscordSummarySection(onOpenDiscord)
                     ScrobblingSection(onOpenLastfm, onOpenListenBrainz)
@@ -120,6 +134,12 @@ internal fun DesktopIntegrationsDialog(
                     color = DesktopInk,
                     modifier = Modifier.padding(start = panelInset(20.dp), end = panelInset(20.dp), top = 18.dp, bottom = 12.dp),
                 )
+                YouTubeAccountSection(
+                    accountLabel = youtubeAccountLabel,
+                    signedIn = youtubeSignedIn,
+                    onResync = onResyncYouTube,
+                    onOpenAccounts = onOpenYouTubeAccounts,
+                )
                 SpotifySection(spotify)
                 DiscordSummarySection(onOpenDiscord)
                 ScrobblingSection(onOpenLastfm, onOpenListenBrainz)
@@ -130,6 +150,130 @@ internal fun DesktopIntegrationsDialog(
                 horizontalArrangement = Arrangement.End,
             ) {
                 TextButton(onClick = onDismiss) { Text(DesktopStrings["done", "Done"], color = DesktopAccent) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun YouTubeAccountSection(
+    accountLabel: String?,
+    signedIn: Boolean,
+    onResync: (() -> Unit)?,
+    onOpenAccounts: (() -> Unit)?,
+) {
+    val autoResync by DesktopAccounts.autoResyncEnabled.collectAsState()
+    val syncing by DesktopAccounts.syncing.collectAsState()
+    val lastSyncAtMs by DesktopAccounts.lastSyncAtMs.collectAsState()
+    val lastError by DesktopAccounts.lastSyncError.collectAsState()
+    val page = LocalDesktopPanelIsPage.current
+
+    val statusText = when {
+        syncing -> DesktopStrings["d_youtube_resyncing", "Syncing YouTube account…"]
+        !lastError.isNullOrBlank() -> lastError
+        signedIn && lastSyncAtMs > 0L -> {
+            val formatted = java.time.Instant.ofEpochMilli(lastSyncAtMs)
+                .atZone(java.time.ZoneId.systemDefault())
+                .toLocalTime()
+                .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+            DesktopStrings.format(
+                "d_youtube_last_synced",
+                formatted,
+                fallback = "Last synced at %1\$s",
+            )
+        }
+        signedIn -> DesktopStrings["signed_in", "Signed in"]
+        else -> DesktopStrings["d_not_signed_in", "Not signed in"]
+    }
+
+    PanelGroup(
+        header = DesktopStrings["d_youtube_music_account", "YouTube Music account"],
+        footer = DesktopStrings[
+            "d_youtube_resync_footer",
+            "Keeps your YouTube Music session, library playlists, and liked tracks up to date automatically.",
+        ],
+    ) {
+        if (onOpenAccounts != null) {
+            val accountInteraction = remember { MutableInteractionSource() }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (page) Modifier.desktopHoverFill(corner = 0.dp) else Modifier)
+                    .desktopGlassPress(RectangleShape, interactionSource = accountInteraction, pressScale = 0.992f, hoverScale = 1f)
+                    .clickable(interactionSource = accountInteraction, indication = null, onClick = onOpenAccounts)
+                    .heightIn(min = if (page) 56.dp else 48.dp)
+                    .padding(horizontal = if (page) 16.dp else panelInset(14.dp), vertical = if (page) 12.dp else 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PanelRowLeadingIcon(icon = Icons.Rounded.Person, iconPainter = null, enabled = true)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        accountLabel?.takeIf(String::isNotBlank)
+                            ?: DesktopStrings["accounts", "Accounts"],
+                        color = DesktopInk,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!statusText.isNullOrBlank()) {
+                        Text(
+                            statusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (!lastError.isNullOrBlank()) DesktopDestructive else DesktopSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (syncing) {
+                    CircularProgressIndicator(
+                        color = DesktopAccent,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            DesktopCardRule(alwaysVisible = true)
+        }
+        PanelSwitchRow(
+            title = DesktopStrings["d_auto_resync_youtube", "Auto re-sync YouTube account"],
+            subtitle = DesktopStrings[
+                "d_auto_resync_youtube_subtitle",
+                "Automatically refresh your session, playlists, and liked songs when reconnecting or periodically",
+            ],
+            checked = autoResync,
+            icon = Icons.Rounded.Sync,
+            onCheckedChange = DesktopAccounts::setAutoResyncEnabled,
+        )
+        if (onResync != null && (signedIn || !accountLabel.isNullOrBlank())) {
+            DesktopCardRule(alwaysVisible = true)
+            val syncInteraction = remember { MutableInteractionSource() }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (page) Modifier.desktopHoverFill(corner = 0.dp) else Modifier)
+                    .desktopGlassPress(RectangleShape, interactionSource = syncInteraction, enabled = !syncing, pressScale = 0.992f, hoverScale = 1f)
+                    .clickable(interactionSource = syncInteraction, indication = null, enabled = !syncing, onClick = onResync)
+                    .heightIn(min = if (page) 52.dp else 44.dp)
+                    .padding(horizontal = if (page) 16.dp else panelInset(14.dp), vertical = if (page) 12.dp else 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PanelRowLeadingIcon(icon = Icons.Rounded.Refresh, iconPainter = null, enabled = !syncing)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        DesktopStrings["d_resync_youtube_now", "Re-sync now"],
+                        color = if (!syncing) DesktopInk else DesktopSecondary,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        DesktopStrings[
+                            "d_resync_youtube_now_subtitle",
+                            "Refresh session cookies, channel profile, library playlists, and liked tracks",
+                        ],
+                        style = MaterialTheme.typography.bodySmall,
+                        color = DesktopSecondary,
+                    )
+                }
             }
         }
     }

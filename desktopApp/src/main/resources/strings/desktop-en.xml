@@ -883,4 +883,20 @@
     <string name="d_party_cross_platform_notice_title">Cross-platform compatibility notice</string>
     <string name="d_party_cross_platform_notice_body">For optimal cross-platform Listen Together playback with BitChord Mobile, use YouTube Music tracks rather than OpenSubsonic or extension providers. Mobile cannot always access your OpenSubsonic server or desktop extensions and will automatically try matching the track separately using its own add-ons with limitations.</string>
     <string name="d_party_non_ytm_active">Current track uses %s. BitChord Mobile may not be able to access OpenSubsonic or extension providers and will fall back to searching its own add-ons separately with limitations.</string>
+    <string name="d_removed_from_playlist">Removed \"%1$s\" from playlist</string>
+    <string name="d_session_expired_sign_in_again">Session expired. Sign in again to sync.</string>
+    <string name="d_youtube_resyncing">Syncing YouTube account…</string>
+    <string name="d_youtube_last_synced">Last synced at %1$s</string>
+    <string name="d_not_signed_in">Not signed in</string>
+    <string name="d_youtube_music_account">YouTube Music account</string>
+    <string name="d_youtube_resync_footer">Keeps your YouTube Music session, library playlists, and liked tracks up to date automatically.</string>
+    <string name="d_auto_resync_youtube">Auto re-sync YouTube account</string>
+    <string name="d_auto_resync_youtube_subtitle">Automatically refresh your session, playlists, and liked songs when reconnecting or periodically</string>
+    <string name="d_resync_youtube_now">Re-sync now</string>
+    <string name="d_resync_youtube_now_subtitle">Refresh session cookies, channel profile, library playlists, and liked tracks</string>
+    <string name="d_youtube_resync_done">YouTube Music account synced</string>
+    <string name="d_youtube_resync_failed">Could not sync YouTube account right now</string>
+    <string name="d_download_include_lyrics_title">Include lyrics in lossless downloads</string>
+    <string name="d_download_include_lyrics_desc">Fetch and embed synced lyrics when downloading lossless tracks (FLAC, ALAC, WAV)</string>
+    <string name="d_log_copied">Log copied to clipboard</string>
 </resources>

@@ -113,6 +113,14 @@ class DesktopEmbeddedLyricsTest {
         assertNull(DesktopEmbeddedLyrics.sidecar(playlist))
     }
 
+    @Test
+    fun `a stem-matched lrc sidecar beside an audio file is read`() {
+        val dir = Files.createDirectory(scratch.resolve("wav-track"))
+        val audio = Files.write(dir.resolve("Track One.wav"), "RIFF0000WAVE".toByteArray())
+        Files.write(dir.resolve("Track One.lrc"), "[00:02.00]stem sidecar".toByteArray())
+        assertEquals("[00:02.00]stem sidecar", DesktopEmbeddedLyrics.sidecar(audio))
+    }
+
     // ── Reading a real file ───────────────────────────────────────────────
 
     @Test

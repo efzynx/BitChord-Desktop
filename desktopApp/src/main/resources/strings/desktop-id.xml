@@ -883,4 +883,20 @@
     <string name="d_party_cross_platform_notice_title">Peringatan kompatibilitas lintas platform</string>
     <string name="d_party_cross_platform_notice_body">Untuk pemutaran Listen Together lintas platform yang optimal dengan BitChord Mobile, gunakan lagu YouTube Music alih-alih OpenSubsonic atau penyedia ekstensi. Versi mobile tidak selalu dapat mengakses server OpenSubsonic atau ekstensi desktop Anda dan akan mencoba mencari lagu secara terpisah melalui add-on miliknya sendiri dengan keterbatasan.</string>
     <string name="d_party_non_ytm_active">Lagu saat ini menggunakan %s. BitChord Mobile mungkin tidak dapat mengakses OpenSubsonic atau penyedia ekstensi dan akan mencari secara terpisah melalui add-on miliknya sendiri dengan keterbatasan.</string>
+    <string name="d_removed_from_playlist">\"%1$s\" dihapus dari daftar putar</string>
+    <string name="d_session_expired_sign_in_again">Sesi berakhir. Masuk kembali untuk menyinkronkan.</string>
+    <string name="d_youtube_resyncing">Menyinkronkan akun YouTube…</string>
+    <string name="d_youtube_last_synced">Terakhir disinkronkan pada %1$s</string>
+    <string name="d_not_signed_in">Belum masuk</string>
+    <string name="d_youtube_music_account">Akun YouTube Music</string>
+    <string name="d_youtube_resync_footer">Menjaga sesi YouTube Music, daftar putar perpustakaan, dan lagu yang disukai tetap mutakhir secara otomatis.</string>
+    <string name="d_auto_resync_youtube">Sinkronisasi ulang otomatis akun YouTube</string>
+    <string name="d_auto_resync_youtube_subtitle">Perbarui sesi, daftar putar, dan lagu yang disukai secara otomatis saat terhubung kembali atau secara berkala</string>
+    <string name="d_resync_youtube_now">Sinkronkan ulang sekarang</string>
+    <string name="d_resync_youtube_now_subtitle">Perbarui cookie sesi, profil saluran, daftar putar perpustakaan, dan lagu yang disukai</string>
+    <string name="d_youtube_resync_done">Akun YouTube Music tersinkron</string>
+    <string name="d_youtube_resync_failed">Tidak dapat menyinkronkan akun YouTube saat ini</string>
+    <string name="d_download_include_lyrics_title">Sertakan lirik saat mengunduh lagu lossless</string>
+    <string name="d_download_include_lyrics_desc">Ambil dan sematkan lirik sinkron saat mengunduh lagu lossless (FLAC, ALAC, WAV)</string>
+    <string name="d_log_copied">Log disalin ke papan klip</string>
 </resources>

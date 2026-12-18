@@ -883,4 +883,20 @@
     <string name="d_party_cross_platform_notice_title">Avviso di compatibilità multipiattaforma</string>
     <string name="d_party_cross_platform_notice_body">Per una riproduzione Listen Together multipiattaforma ottimale con BitChord Mobile, usa brani di YouTube Music invece di OpenSubsonic o provider di estensioni. La versione mobile non può sempre accedere al tuo server OpenSubsonic o alle estensioni desktop e proverà a cercare il brano separatamente con i propri componenti aggiuntivi con limitazioni.</string>
     <string name="d_party_non_ytm_active">Il brano corrente usa %s. BitChord Mobile potrebbe non riuscire ad accedere a OpenSubsonic o ai provider di estensioni e passerà alla ricerca separata nei propri componenti aggiuntivi con limitazioni.</string>
+    <string name="d_removed_from_playlist">\"%1$s\" rimosso dalla playlist</string>
+    <string name="d_session_expired_sign_in_again">Sessione scaduta. Accedi di nuovo per sincronizzare.</string>
+    <string name="d_youtube_resyncing">Sincronizzazione account YouTube…</string>
+    <string name="d_youtube_last_synced">Ultima sincronizzazione alle %1$s</string>
+    <string name="d_not_signed_in">Accesso non effettuato</string>
+    <string name="d_youtube_music_account">Account YouTube Music</string>
+    <string name="d_youtube_resync_footer">Mantiene aggiornati automaticamente la sessione YouTube Music, le playlist della libreria e i brani preferiti.</string>
+    <string name="d_auto_resync_youtube">Risincronizzazione automatica account YouTube</string>
+    <string name="d_auto_resync_youtube_subtitle">Aggiorna automaticamente sessione, playlist e brani preferiti alla riconnessione o periodicamente</string>
+    <string name="d_resync_youtube_now">Risincronizza ora</string>
+    <string name="d_resync_youtube_now_subtitle">Aggiorna cookie di sessione, profilo del canale, playlist della libreria e brani preferiti</string>
+    <string name="d_youtube_resync_done">Account YouTube Music sincronizzato</string>
+    <string name="d_youtube_resync_failed">Impossibile sincronizzare l\'account YouTube al momento</string>
+    <string name="d_download_include_lyrics_title">Includi i testi nei download lossless</string>
+    <string name="d_download_include_lyrics_desc">Recupera e incorpora i testi sincronizzati durante il download di tracce lossless (FLAC, ALAC, WAV)</string>
+    <string name="d_log_copied">Log copiato negli appunti</string>
 </resources>

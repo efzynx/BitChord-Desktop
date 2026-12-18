@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.music.bitchord.ui.player.PlayerPlatform
 import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.TrackLog
+import com.music.bitchord.data.YouTubeAddressFamily
 import com.music.bitchord.data.innertube.InnerTubeXResolver
 import com.music.bitchord.data.innertube.StreamResolver
 import com.music.bitchord.data.innertube.potoken.PoTokenGenerator
@@ -64,9 +65,33 @@ fun main(args: Array<String> = emptyArray()) {
     TrackLog.echo = { level, tag, message, error ->
         DesktopTrackLog.log("$tag/$level: $message" + (error?.let { " (${it.message})" } ?: ""))
     }
+    TrackLog.headerLines = {
+        listOf(
+            "os=${DesktopSystemInfo.osName} (${DesktopSystemInfo.osArch}) version=${DesktopSystemInfo.appVersion} upstream=${DesktopSystemInfo.BASE_UPSTREAM_VERSION}",
+        )
+    }
+    TrackLog.sourcesLine = {
+        val enabled = DesktopPersistence().sourceConfigs()
+            .filter { it.enabled }
+            .joinToString(", ") { it.displayName }
+        enabled.takeIf { it.isNotBlank() }?.let { "sources: $it" }
+    }
     StreamResolver.maxKbps = {
         DesktopStreamClient.ceiling.get() ?: DesktopSourceRegistry.ceiling(null).maxKbps
     }
+    YouTubeAddressFamily.networkKey = { DesktopNetworkMonitor.networkKey() }
+    YouTubeAddressFamily.install(
+        object : YouTubeAddressFamily.Store {
+            private val file = DesktopMediaCache.directory.resolve("youtube_ipv4_networks.txt").toFile()
+            override fun read(): String? = runCatching { file.takeIf { it.isFile }?.readText() }.getOrNull()
+            override fun write(value: String) {
+                runCatching {
+                    file.parentFile?.mkdirs()
+                    file.writeText(value)
+                }
+            }
+        },
+    )
     InnerTubeXResolver.init(
         filesDir = DesktopMediaCache.directory.toFile(),
         store = DesktopInnerTubeXStore,

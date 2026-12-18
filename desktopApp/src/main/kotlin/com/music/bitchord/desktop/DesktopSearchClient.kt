@@ -37,7 +37,7 @@ object DesktopSearchClient {
         return YtMusicRepository.search(query.trim(), filter)
     }
 
-    suspend fun home(): Result<HomeFeed> = YtMusicRepository.home()
+    suspend fun home(chipParams: String? = null): Result<HomeFeed> = YtMusicRepository.home(chipParams)
 
     suspend fun moreHome(token: String): Result<HomeFeed> = YtMusicRepository.moreHome(token)
 

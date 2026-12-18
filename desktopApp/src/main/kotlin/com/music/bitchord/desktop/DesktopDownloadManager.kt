@@ -225,12 +225,61 @@ object DesktopDownloadManager {
             null
         }
         DesktopTrackLog.log("downloaded '${song.title}' -> ${normalizedTarget.fileName}")
-        val taggedSong = withTimeoutOrNull(12_000L) {
-            DesktopDownloadTagger.embedMetadata(normalizedTarget, song, fallbackResolved, streamMeta)
-        } ?: song
+        val enrichedForLyrics = DesktopDownloadTagger.enrichSong(song, fallbackResolved, streamMeta)
+        val isLossless = isLosslessTrack(normalizedTarget, streamFormat)
+        val embeddableLyrics = if (isLossless && DesktopPersistence().downloadIncludeLyrics()) {
+            DesktopDownloadTagger.fetchEmbeddableLyrics(enrichedForLyrics, normalizedTarget)
+        } else {
+            null
+        }
+        val tagOutcome = withTimeoutOrNull(12_000L) {
+            DesktopDownloadTagger.embedMetadataDetailed(
+                target = normalizedTarget,
+                song = song,
+                resolvedSong = fallbackResolved,
+                streamMeta = streamMeta,
+                lyricsLrc = embeddableLyrics?.plain.orEmpty(),
+            )
+        } ?: DesktopDownloadTagger.EmbedOutcome(song, tagWritten = false)
+        if (embeddableLyrics != null && (!tagOutcome.tagWritten || normalizedTarget.extension.equals("wav", ignoreCase = true))) {
+            writeLyricsSidecar(normalizedTarget, embeddableLyrics.enhanced ?: embeddableLyrics.plain)
+        }
+        val taggedSong = tagOutcome.song
         val completed = finishedSong(taggedSong, normalizedTarget, streamFormat)
         withTimeoutOrNull(8_000L) { DesktopArtworkCache.cacheForOffline(completed.thumbnailUrl) }
         return completed
+    }
+
+    internal fun isLosslessTrack(
+        target: Path,
+        streamFormat: DesktopStreamFormat? = null,
+    ): Boolean {
+        if (streamFormat?.isLossless == true) return true
+        val ext = target.extension.lowercase()
+        if (ext in LOSSLESS_EXTENSIONS) return true
+        val attrs = runCatching { Files.readAttributes(target, BasicFileAttributes::class.java) }.getOrNull()
+        if (attrs != null) {
+            val probed = DesktopLocalMetadata.probeCached(
+                target,
+                attrs.lastModifiedTime().toInstant().epochSecond,
+                attrs.size(),
+            )
+            if (DesktopStreamFormat(codec = probed.codec).isLossless) return true
+        }
+        return false
+    }
+
+    private fun writeLyricsSidecar(target: Path, lrcContent: String) {
+        if (lrcContent.isBlank()) return
+        val stem = target.fileName.toString().substringBeforeLast('.', "")
+        if (stem.isBlank()) return
+        val sidecar = target.parent?.resolve("$stem.lrc") ?: return
+        runCatching {
+            Files.writeString(sidecar, lrcContent)
+            DesktopTrackLog.log("lyrics: saved sidecar '${sidecar.fileName}'")
+        }.onFailure { err ->
+            DesktopTrackLog.log("lyrics: could not write sidecar '${sidecar.fileName}': ${err.message}")
+        }
     }
 
     private fun finishedSong(
@@ -329,6 +378,13 @@ object DesktopDownloadManager {
                     DesktopTrackLog.log("could not delete the download of '${song.title}': ${it.message}")
                 }
             }
+            runCatching { Files.deleteIfExists(directory.resolve("$stem.lrc")) }
+        }
+        explicit?.let { audio ->
+            val audioStem = audio.fileName.toString().substringBeforeLast('.', "")
+            if (audioStem.isNotBlank()) {
+                runCatching { Files.deleteIfExists(audio.parent?.resolve("$audioStem.lrc")) }
+            }
         }
         return deletedAny
     }
@@ -343,6 +399,7 @@ object DesktopDownloadManager {
     }.replace(ILLEGAL_FILENAME, "_").trim().take(180).ifBlank { song.videoId }
 
     private val KNOWN_EXTENSIONS = listOf("flac", "m4a", "opus", "ogg", "wav", "aac", "mp3", "webm")
+    private val LOSSLESS_EXTENSIONS = setOf("flac", "alac", "wav", "aiff", "aif", "wv", "ape")
 
     private fun DesktopStreamFormat.fileExtension(): String {
         val codec = codec.orEmpty().substringAfterLast('/').substringBefore(';').lowercase()

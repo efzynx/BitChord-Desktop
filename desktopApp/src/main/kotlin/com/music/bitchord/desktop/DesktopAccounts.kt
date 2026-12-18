@@ -2,6 +2,11 @@ package com.music.bitchord.desktop
 
 import com.music.bitchord.data.model.Account
 import com.music.bitchord.data.model.AccountChannel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -45,9 +50,37 @@ internal object DesktopAccounts {
     private const val KEY_ACCOUNTS = "google_accounts_v1"
     private const val KEY_ACTIVE_ACCOUNT = "active_google_account_v1"
     private const val KEY_ACTIVE_PROFILE = "active_google_profile_v1"
+    internal const val KEY_AUTO_RESYNC_YOUTUBE = "auto_resync_youtube"
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val persistence get() = DesktopPersistence()
+    private val resyncMutex = Mutex()
+
+    private val _autoResyncEnabled = MutableStateFlow(persistence.boolean(KEY_AUTO_RESYNC_YOUTUBE, true))
+    val autoResyncEnabled: StateFlow<Boolean> = _autoResyncEnabled.asStateFlow()
+
+    private val _syncing = MutableStateFlow(false)
+    val syncing: StateFlow<Boolean> = _syncing.asStateFlow()
+
+    private val _lastSyncAtMs = MutableStateFlow(0L)
+    val lastSyncAtMs: StateFlow<Long> = _lastSyncAtMs.asStateFlow()
+
+    private val _lastSyncError = MutableStateFlow<String?>(null)
+    val lastSyncError: StateFlow<String?> = _lastSyncError.asStateFlow()
+
+    enum class ResyncOutcome {
+        NO_ACCOUNT,
+        SYNCED,
+        RENEWED_FROM_BROWSER,
+        SIGNED_OUT,
+        NETWORK_ERROR,
+    }
+
+    fun setAutoResyncEnabled(enabled: Boolean) {
+        if (_autoResyncEnabled.value == enabled) return
+        _autoResyncEnabled.value = enabled
+        persistence.saveBoolean(KEY_AUTO_RESYNC_YOUTUBE, enabled)
+    }
 
     fun accounts(): List<DesktopGoogleAccount> {
         val raw = DesktopPreferenceChunks.read(persistence.preferences, KEY_ACCOUNTS) ?: return emptyList()
@@ -92,20 +125,125 @@ internal object DesktopAccounts {
             DesktopYouTubeAuth.adopt(null)
             return null
         }
-        DesktopYouTubeSession.adoptSessionScope(stored.cookie)?.let { live ->
-            val session = healedIdentity(account, profile, stored, live)
-            DesktopYouTubeAuth.adopt(session)
-            return session
+        return when (val probe = DesktopYouTubeSession.probeSessionScope(stored.cookie)) {
+            is DesktopYouTubeSession.SessionScopeResult.Live -> {
+                val session = healedIdentity(account, profile, stored, probe.session)
+                DesktopYouTubeAuth.adopt(session)
+                _lastSyncAtMs.value = System.currentTimeMillis()
+                _lastSyncError.value = null
+                session
+            }
+            is DesktopYouTubeSession.SessionScopeResult.NetworkError -> {
+                // Keep the stored session while offline/reconnecting rather than signing out.
+                DesktopTrackLog.log("youtube: retaining stored session while offline (${probe.reason})")
+                DesktopYouTubeAuth.adopt(stored)
+                stored
+            }
+            DesktopYouTubeSession.SessionScopeResult.SignedOut -> {
+                DesktopTrackLog.log("the stored session has expired; looking for a fresh one in the browser it came from")
+                val renewed = renewFromBrowser(account, profile)
+                if (renewed == null) {
+                    DesktopTrackLog.log("could not renew the session; browsing as a guest until it is signed in again")
+                    DesktopYouTubeAuth.adopt(null)
+                } else {
+                    _lastSyncAtMs.value = System.currentTimeMillis()
+                    _lastSyncError.value = null
+                }
+                renewed
+            }
         }
+    }
 
-        DesktopTrackLog.log("the stored session has expired; looking for a fresh one in the browser it came from")
-        val renewed = renewFromBrowser(account)
-        if (renewed == null) {
-            // Anonymous rather than broken.
-            DesktopTrackLog.log("could not renew the session; browsing as a guest until it is signed in again")
-            DesktopYouTubeAuth.adopt(null)
+    /**
+     * Re-validates the active YouTube session, renews cookies from the source browser if expired,
+     * and refreshes account profile metadata and channel switchers.
+     */
+    suspend fun resync(forceBrowserRenewal: Boolean = false): ResyncOutcome = resyncMutex.withLock {
+        val account = active() ?: return@withLock ResyncOutcome.NO_ACCOUNT
+        val profile = activeProfile()
+        val stored = sessionFor(account, profile)
+        _syncing.value = true
+        _lastSyncError.value = null
+        try {
+            var outcome = ResyncOutcome.SYNCED
+            val activeSession: DesktopYouTubeAuth.Session? = if (stored != null && !forceBrowserRenewal) {
+                when (val probe = DesktopYouTubeSession.probeSessionScope(stored.cookie)) {
+                    is DesktopYouTubeSession.SessionScopeResult.Live -> {
+                        healedIdentity(account, profile, stored, probe.session)
+                    }
+                    is DesktopYouTubeSession.SessionScopeResult.NetworkError -> {
+                        _lastSyncError.value = probe.reason
+                        return@withLock ResyncOutcome.NETWORK_ERROR
+                    }
+                    DesktopYouTubeSession.SessionScopeResult.SignedOut -> {
+                        outcome = ResyncOutcome.RENEWED_FROM_BROWSER
+                        renewFromBrowser(account, profile)
+                    }
+                }
+            } else {
+                outcome = ResyncOutcome.RENEWED_FROM_BROWSER
+                renewFromBrowser(account, profile)
+            }
+
+            if (activeSession == null) {
+                DesktopYouTubeAuth.adopt(null)
+                _lastSyncError.value = DesktopStrings["d_session_expired_sign_in_again", "Session expired. Sign in again to sync."]
+                return@withLock ResyncOutcome.SIGNED_OUT
+            }
+
+            DesktopYouTubeAuth.adopt(activeSession)
+            refreshAccountMetadata(account, activeSession)
+            _lastSyncAtMs.value = System.currentTimeMillis()
+            _lastSyncError.value = null
+            DesktopTrackLog.log("youtube: account re-sync completed (${outcome.name.lowercase()})")
+            outcome
+        } finally {
+            _syncing.value = false
         }
-        return renewed
+    }
+
+    private suspend fun refreshAccountMetadata(
+        account: DesktopGoogleAccount,
+        session: DesktopYouTubeAuth.Session,
+    ) {
+        val details = DesktopSearchClient.accountMenu().getOrNull()?.let(DesktopAccountParser::account)
+        val channels = DesktopSearchClient.accountsList().getOrNull()?.let(DesktopAccountParser::channels).orEmpty()
+        if (details == null && channels.isEmpty()) return
+        val currentAccount = accounts().firstOrNull { it.accountId == account.accountId } ?: account
+        val updatedProfiles = if (channels.isNotEmpty()) {
+            channels.map { channel ->
+                DesktopYouTubeProfile(
+                    profileId = channel.pageId ?: channel.dataSyncId ?: "profile:" + digest(channel.name).take(16),
+                    name = channel.name,
+                    handle = channel.subtitle,
+                    avatar = channel.thumbnailUrl,
+                    pageId = channel.pageId,
+                    dataSyncId = channel.dataSyncId,
+                    authUser = session.authUser,
+                    isBrandAccount = channel.pageId != null,
+                )
+            }
+        } else {
+            currentAccount.profiles
+        }
+        val preferredProfileId = activeProfileId() ?: currentAccount.activeProfileId
+        val matchedProfile = updatedProfiles.firstOrNull { it.profileId == preferredProfileId }
+            ?: updatedProfiles.firstOrNull { it.pageId != null && it.pageId == session.pageId }
+            ?: updatedProfiles.firstOrNull { it.dataSyncId != null && it.dataSyncId == session.dataSyncId }
+            ?: updatedProfiles.firstOrNull()
+        val updated = currentAccount.copy(
+            name = details?.name?.takeIf(String::isNotBlank) ?: currentAccount.name,
+            email = details?.email?.takeIf(String::isNotBlank) ?: currentAccount.email,
+            avatar = details?.thumbnailUrl?.takeIf(String::isNotBlank) ?: currentAccount.avatar,
+            profiles = updatedProfiles,
+            activeProfileId = matchedProfile?.profileId ?: currentAccount.activeProfileId,
+        )
+        if (updated != currentAccount) {
+            write(accounts().map { if (it.accountId == updated.accountId) updated else it })
+        }
+        if (matchedProfile != null && matchedProfile.profileId != activeProfileId()) {
+            persistence.saveString(KEY_ACTIVE_PROFILE, matchedProfile.profileId)
+        }
     }
 
     /**
@@ -184,7 +322,10 @@ internal object DesktopAccounts {
     }
 
     /** Reads the source browser's cookies again and saves them if they are live. */
-    private suspend fun renewFromBrowser(account: DesktopGoogleAccount): DesktopYouTubeAuth.Session? {
+    private suspend fun renewFromBrowser(
+        account: DesktopGoogleAccount,
+        profileHint: DesktopYouTubeProfile? = null,
+    ): DesktopYouTubeAuth.Session? {
         val candidates = DesktopBrowserCookies.profiles()
         // The one it came from first, then any other holding a live session for the *same account*
         // — matched on the id the shell reports, not on the path.
@@ -196,11 +337,22 @@ internal object DesktopAccounts {
             val belongs = scope.dataSyncId == account.accountId ||
                 (account.sourceProfile != null && profile.database.toString() == account.sourceProfile)
             if (!belongs) continue
-            DesktopYouTubeAuth.adopt(scope)
+            val targetBrandPageId = profileHint?.pageId?.takeIf { it.isNotBlank() }
+            val resolvedSession = if (targetBrandPageId != null) {
+                DesktopYouTubeAuth.Session(
+                    cookie = jar,
+                    authUser = scope.authUser,
+                    pageId = targetBrandPageId,
+                    dataSyncId = profileHint.dataSyncId ?: scope.dataSyncId,
+                )
+            } else {
+                scope
+            }
+            DesktopYouTubeAuth.adopt(resolvedSession)
             writeCookie(account.accountId, jar)
             rememberSource(account, profile.database.toString())
             DesktopTrackLog.log("renewed the session from ${profile.label}")
-            return scope
+            return resolvedSession
         }
         return null
     }

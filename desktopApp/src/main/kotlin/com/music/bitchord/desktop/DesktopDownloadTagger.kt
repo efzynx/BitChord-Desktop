@@ -1,6 +1,11 @@
 package com.music.bitchord.desktop
 
+import com.music.bitchord.data.lyrics.toEnhancedLrc
+import com.music.bitchord.data.lyrics.toLrc
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.durationMillis
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import java.nio.file.Files
@@ -47,11 +52,63 @@ internal object DesktopDownloadTagger {
         )
     }
 
+    internal data class EmbeddableLyrics(val plain: String, val enhanced: String?)
+
+    internal data class EmbedOutcome(val song: Song, val tagWritten: Boolean)
+
+    private const val MAX_LRC_CHARS = 64_000
+    private const val LYRICS_LOOKUP_TIMEOUT_MS = 15_000L
+
+    internal suspend fun fetchEmbeddableLyrics(
+        song: Song,
+        audioFile: Path? = null,
+    ): EmbeddableLyrics? {
+        val knownDurationMs = song.durationMillis()
+        val durationMs = if (knownDurationMs > 0L) {
+            knownDurationMs
+        } else if (audioFile != null && DesktopExtensionBridge.available && Files.isRegularFile(audioFile)) {
+            runCatching {
+                DesktopExtensionBridge.readAudioTags(audioFile.toFile()).getOrNull()?.durationMs ?: 0L
+            }.getOrDefault(0L)
+        } else {
+            0L
+        }
+        val lookupSong = if (audioFile != null) {
+            // Ensure lookup ignores any pre-existing localPath/localUri so it queries providers.
+            song.copy(localPath = null, localUri = null)
+        } else {
+            song
+        }
+        val found = try {
+            withTimeoutOrNull(LYRICS_LOOKUP_TIMEOUT_MS) {
+                DesktopLyricsClient.lookup(lookupSong, durationMs = durationMs).getOrNull()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            DesktopTrackLog.log("lyrics: download lookup skipped for '${song.title}': ${e.message}")
+            null
+        } ?: return null
+
+        if (found.lines.none { it.text.isNotBlank() }) return null
+        val plain = found.lines.toLrc()
+        if (plain.isBlank() || plain.length > MAX_LRC_CHARS) return null
+        val enhanced = found.lines.toEnhancedLrc().takeIf {
+            it.isNotBlank() && it.length <= MAX_LRC_CHARS * 2
+        }
+        DesktopTrackLog.log(
+            "lyrics: including ${found.source} lyrics for lossless download '${song.title}'" +
+                if (enhanced != null) " (word-synced)" else "",
+        )
+        return EmbeddableLyrics(plain = plain, enhanced = enhanced)
+    }
+
     internal fun buildPayload(
         enrichedSong: Song,
         resolvedSong: Song? = null,
         streamMeta: DesktopStreamMetadata? = null,
         coverPath: String = "",
+        lyrics: String = "",
     ): DesktopExtensionAudioTagPayload {
         val cachedSongMeta = DesktopExtensionSource.cachedTrackMeta(enrichedSong.videoId)
         val cachedResolvedMeta = resolvedSong?.let { DesktopExtensionSource.cachedTrackMeta(it.videoId) }
@@ -143,6 +200,7 @@ internal object DesktopDownloadTagger {
             upc = upc,
             externalUrl = externalUrl,
             providerId = providerId,
+            lyrics = lyrics,
             coverPath = coverPath,
         )
     }
@@ -181,12 +239,22 @@ internal object DesktopDownloadTagger {
         song: Song,
         resolvedSong: Song? = null,
         streamMeta: DesktopStreamMetadata? = null,
-    ): Song {
+        lyricsLrc: String = "",
+    ): Song = embedMetadataDetailed(target, song, resolvedSong, streamMeta, lyricsLrc).song
+
+    suspend fun embedMetadataDetailed(
+        target: Path,
+        song: Song,
+        resolvedSong: Song? = null,
+        streamMeta: DesktopStreamMetadata? = null,
+        lyricsLrc: String = "",
+    ): EmbedOutcome {
         val enriched = enrichSong(song, resolvedSong, streamMeta)
         if (!DesktopExtensionBridge.available || !Files.isRegularFile(target)) {
-            return enriched
+            return EmbedOutcome(enriched, tagWritten = false)
         }
         var tempCover: Path? = null
+        var tagWritten = false
         try {
             val coverUrl = enriched.thumbnailUrl
             val rawCover = DesktopArtworkCache.fetchArtworkBytes(coverUrl)
@@ -200,9 +268,10 @@ internal object DesktopDownloadTagger {
             } else {
                 ""
             }
-            val payload = buildPayload(enriched, resolvedSong, streamMeta, coverPath)
+            val payload = buildPayload(enriched, resolvedSong, streamMeta, coverPath, lyrics = lyricsLrc)
             DesktopExtensionBridge.writeAudioTags(target.toFile(), payload)
                 .onSuccess { res ->
+                    tagWritten = res.written
                     if (!res.written && res.reason.isNotBlank()) {
                         DesktopTrackLog.log("tagger skipped '${target.fileName}': ${res.reason}")
                     }
@@ -215,6 +284,6 @@ internal object DesktopDownloadTagger {
         } finally {
             tempCover?.let { runCatching { Files.deleteIfExists(it) } }
         }
-        return enriched
+        return EmbedOutcome(enriched, tagWritten = tagWritten)
     }
 }

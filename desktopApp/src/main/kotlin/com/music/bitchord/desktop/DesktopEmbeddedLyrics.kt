@@ -58,8 +58,14 @@ internal object DesktopEmbeddedLyrics {
      * these packages, since nothing else here saves a playlist to disk.
      */
     internal fun sidecar(path: Path): String? {
-        if (!path.fileName.toString().endsWith(".m3u8", ignoreCase = true)) return null
-        val file = path.parent?.resolve("lyrics.lrc") ?: return null
+        val fileName = path.fileName?.toString().orEmpty()
+        val file = when {
+            fileName.endsWith(".m3u8", ignoreCase = true) -> path.parent?.resolve("lyrics.lrc")
+            else -> {
+                val stem = fileName.substringBeforeLast('.', "")
+                if (stem.isBlank()) null else path.parent?.resolve("$stem.lrc")
+            }
+        } ?: return null
         if (!Files.isRegularFile(file)) return null
         val size = runCatching { Files.size(file) }.getOrDefault(0L)
         if (size !in 1..MAX_TAG_BYTES.toLong()) return null

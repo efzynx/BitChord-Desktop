@@ -125,6 +125,8 @@ internal data class DesktopSettingsUiState(
     val onDownloadQualityChange: (String) -> Unit,
     val downloadAutoSwitch: Boolean,
     val onDownloadAutoSwitchChange: (Boolean) -> Unit,
+    val downloadIncludeLyrics: Boolean,
+    val onDownloadIncludeLyricsChange: (Boolean) -> Unit,
     val autoDownloadLiked: Boolean,
     val onAutoDownloadLikedChange: (Boolean) -> Unit,
     val audioQuality: DesktopAudioQuality,

@@ -126,6 +126,7 @@ internal fun DesktopAccountSelector(
     onSelect: (DesktopGoogleAccount, DesktopYouTubeProfile) -> Unit,
     onAddAccount: () -> Unit,
     onRemoveAccount: (DesktopGoogleAccount) -> Unit,
+    onResyncAccount: (() -> Unit)? = null,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -167,7 +168,18 @@ internal fun DesktopAccountSelector(
                     color = DesktopInk,
                 )
                 Spacer(Modifier.weight(1f))
-                if (busy) CircularProgressIndicator(color = DesktopAccent, modifier = Modifier.size(16.dp))
+                if (busy) {
+                    CircularProgressIndicator(color = DesktopAccent, modifier = Modifier.size(16.dp))
+                } else if (accounts.isNotEmpty() && onResyncAccount != null) {
+                    IconButton(onClick = onResyncAccount, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            Icons.Rounded.Refresh,
+                            DesktopStrings["d_resync_youtube_now", "Re-sync now"],
+                            tint = DesktopSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
             }
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
                 if (accounts.isEmpty()) {

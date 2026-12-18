@@ -245,6 +245,30 @@ class DesktopDownloadTaggerTest {
         }
     }
 
+    @Test
+    fun buildPayloadCarriesLyricsWhenProvidedAndLosslessDetectorMatchesExtensionsAndCodecs() {
+        val song = Song(videoId = "yt789", title = "Lossless Song", artist = "Artist", thumbnailUrl = null)
+        val payload = DesktopDownloadTagger.buildPayload(
+            enrichedSong = song,
+            lyrics = "[00:10.00]Hello world",
+        )
+        assertEquals("[00:10.00]Hello world", payload.lyrics)
+
+        val tempDir = Files.createTempDirectory("bitchord-lossless-detect")
+        try {
+            val flacFile = tempDir.resolve("track.flac")
+            val wavFile = tempDir.resolve("track.wav")
+            val alacM4a = tempDir.resolve("track.m4a")
+            val opusFile = tempDir.resolve("track.opus")
+            assertTrue(DesktopDownloadManager.isLosslessTrack(flacFile))
+            assertTrue(DesktopDownloadManager.isLosslessTrack(wavFile))
+            assertTrue(DesktopDownloadManager.isLosslessTrack(alacM4a, DesktopStreamFormat(codec = "alac")))
+            assertTrue(!DesktopDownloadManager.isLosslessTrack(opusFile, DesktopStreamFormat(codec = "opus")))
+        } finally {
+            tempDir.toFile().deleteRecursively()
+        }
+    }
+
     private fun minimalFlacBytes(): ByteArray = byteArrayOf(
         'f'.code.toByte(), 'L'.code.toByte(), 'a'.code.toByte(), 'C'.code.toByte(),
         0x80.toByte(), 0x00, 0x00, 34,

@@ -222,6 +222,25 @@ internal fun LazyListScope.desktopSettingsDownloadsSection(
                     onClick = { state.onDownloadAutoSwitchChange(!state.downloadAutoSwitch) },
                 )
             }
+            val includeLyricsTitle = DesktopStrings["d_download_include_lyrics_title", "Include lyrics in lossless downloads"]
+            row(includeLyricsTitle, "lyrics", "lrc", "lossless", "flac", "alac", "embed", "download") {
+                DesktopSettingsRow(
+                    icon = BitChordIcons.LyricsQuote,
+                    title = includeLyricsTitle,
+                    subtitle = DesktopStrings[
+                        "d_download_include_lyrics_desc",
+                        "Fetch and embed synced lyrics when downloading lossless tracks (FLAC, ALAC, WAV)",
+                    ],
+                    trailing = {
+                        Switch(
+                            checked = state.downloadIncludeLyrics,
+                            onCheckedChange = state.onDownloadIncludeLyricsChange,
+                            colors = desktopSwitchColors(),
+                        )
+                    },
+                    onClick = { state.onDownloadIncludeLyricsChange(!state.downloadIncludeLyrics) },
+                )
+            }
             val autoDlTitle = DesktopStrings["d_auto_download_liked_title", "Auto-download liked songs"]
             row(autoDlTitle, "liked", "offline") {
                 DesktopSettingsRow(

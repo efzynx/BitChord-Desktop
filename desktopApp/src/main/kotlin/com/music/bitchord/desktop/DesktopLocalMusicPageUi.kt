@@ -734,6 +734,7 @@ internal fun DesktopLocalMusicPage(
                         titles = drillTitles,
                         descending = drillDesc,
                         contentPadding = drillPadding,
+                        headerClearance = drillHeaderDp + 20.dp,
                     )
                 }
                 val drillShape = RoundedCornerShape(20.dp)
@@ -1120,6 +1121,7 @@ internal fun DesktopLocalMusicPage(
                         indexOffset = scrubberSpec.second,
                         descending = scrubberSpec.third,
                         contentPadding = mainScrollPadding,
+                        headerClearance = controlsHeightDp + 20.dp,
                     )
                 }
                 val stickyShape = RoundedCornerShape(20.dp)

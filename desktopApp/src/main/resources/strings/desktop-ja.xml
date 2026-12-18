@@ -883,4 +883,20 @@
     <string name="d_party_cross_platform_notice_title">クロスプラットフォーム互換性に関する注意</string>
     <string name="d_party_cross_platform_notice_body">BitChord Mobile との最適なクロスプラットフォーム Listen Together 再生には、OpenSubsonic や拡張機能プロバイダーではなく YouTube Music の楽曲を使用してください。モバイル版は OpenSubsonic サーバーやデスクトップ拡張機能にアクセスできない場合があり、独自のアドオンで個別に楽曲を検索するため制限があります。</string>
     <string name="d_party_non_ytm_active">現在の楽曲は %s を使用しています。BitChord Mobile は OpenSubsonic や拡張機能プロバイダーにアクセスできない場合があり、独自のアドオンでの個別検索にフォールバックするため制限があります。</string>
+    <string name="d_removed_from_playlist">プレイリストから「%1$s」を削除しました</string>
+    <string name="d_session_expired_sign_in_again">セッションの有効期限が切れました。同期するには再度サインインしてください。</string>
+    <string name="d_youtube_resyncing">YouTube アカウントを同期中…</string>
+    <string name="d_youtube_last_synced">最終同期: %1$s</string>
+    <string name="d_not_signed_in">未サインイン</string>
+    <string name="d_youtube_music_account">YouTube Music アカウント</string>
+    <string name="d_youtube_resync_footer">YouTube Music のセッション、ライブラリのプレイリスト、高く評価した曲を自動的に最新に保ちます。</string>
+    <string name="d_auto_resync_youtube">YouTube アカウントの自動再同期</string>
+    <string name="d_auto_resync_youtube_subtitle">再接続時または定期的にセッション、プレイリスト、お気に入りの曲を自動更新します</string>
+    <string name="d_resync_youtube_now">今すぐ再同期</string>
+    <string name="d_resync_youtube_now_subtitle">セッション Cookie、チャンネルプロフィール、ライブラリのプレイリスト、お気に入りの曲を更新します</string>
+    <string name="d_youtube_resync_done">YouTube Music アカウントを同期しました</string>
+    <string name="d_youtube_resync_failed">現在 YouTube アカウントを同期できません</string>
+    <string name="d_download_include_lyrics_title">ロスレスダウンロードに歌詞を含める</string>
+    <string name="d_download_include_lyrics_desc">ロスレストラック（FLAC、ALAC、WAV）のダウンロード時に同期歌詞を取得して埋め込みます</string>
+    <string name="d_log_copied">ログをクリップボードにコピーしました</string>
 </resources>
