@@ -241,7 +241,7 @@ Thanks to everyone contributing code, bug reports, and ideas to **BitChord Deskt
   &nbsp;
   <a href="https://github.com/everyoneexe"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/contributors/everyoneexe.svg?v=56b931fa" alt="everyoneexe - Code · Issues" height="52" /></a>
   &nbsp;
-  <a href="https://github.com/Dhisaan"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/contributors/Dhisaan.svg?v=5e5c5255" alt="Dhisaan - Issues" height="52" /></a>
+  <a href="https://github.com/Dhisaan"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/contributors/Dhisaan.svg?v=1f5b76b8" alt="Dhisaan - Issues" height="52" /></a>
   &nbsp;
   <a href="https://github.com/holymoly99-ui"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/contributors/holymoly99-ui.svg?v=dd5118b8" alt="holymoly99-ui - Issues" height="52" /></a>
   &nbsp;
