@@ -237,7 +237,7 @@ Thanks to everyone contributing code, bug reports, and ideas to **BitChord Deskt
 
 <!-- CONTRIBUTORS:START -->
 <p align="center">
-  <a href="https://github.com/efzynx"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/contributors/efzynx.svg?v=a5fd673f" alt="efzynx - Maintainer" height="52" /></a>
+  <a href="https://github.com/efzynx"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/contributors/efzynx.svg?v=5e54e75f" alt="efzynx - Maintainer" height="52" /></a>
   &nbsp;
   <a href="https://github.com/evyrx"><img src="https://raw.githubusercontent.com/efzynx/BitChord-Desktop/assets/contributors/evyrx.svg?v=6fd279f0" alt="evyrx - Code · Issues" height="52" /></a>
   &nbsp;
